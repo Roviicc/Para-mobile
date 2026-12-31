@@ -1,6 +1,13 @@
 plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.android.lint)
     alias(libs.plugins.kotlin.multiplatform)
+}
+
+lint {
+    warningsAsErrors = true
+    // A new release of a library must not turn an unrelated pull request red.
+    disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
 }
 
 kotlin {
