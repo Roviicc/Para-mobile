@@ -15,8 +15,8 @@ public interface FareTables {
     /** The rules that price a mode by distance, the newest last. Empty when none does. */
     public fun roadRules(mode: TransportMode): List<RoadFareRule>
 
-    /** A train line's fares between its stations. */
-    public fun railTable(line: RailLine): RailFareTable
+    /** A train line's fares between its stations, the newest last. Empty when none is known. */
+    public fun railTables(line: RailLine): List<RailFareTable>
 }
 
 /**
@@ -33,7 +33,8 @@ public data class RoadFareRule(
 
 /**
  * A train line's full fares, from each station (a row) to each (a column), in whole pesos. The
- * stations are in the order of the line's own list (Stations.kt).
+ * stations are in the order of the line's own list (Stations.kt), and all of them have to be there.
+ * A change of any part of this, such as the end of a half fare, is another table from its day.
  *
  * @property from the first day the fares apply, or null when they have always been these.
  * @property cardPesos a beep card's.
