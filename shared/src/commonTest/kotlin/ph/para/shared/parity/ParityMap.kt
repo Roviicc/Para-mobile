@@ -7,6 +7,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import ph.para.shared.data.readIndexFile
 import ph.para.shared.data.readLineFile
+import ph.para.shared.model.Direction
+import ph.para.shared.model.Hotspot
 import ph.para.shared.model.LineFile
 import ph.para.shared.model.PublishedMap
 
@@ -16,6 +18,10 @@ internal class ParityMap private constructor(
     val published: PublishedMap,
     val lineFiles: Map<String, LineFile>,
 ) {
+    fun direction(id: String): Direction = published.directions.first { it.id == id }
+
+    fun hotspot(id: String): Hotspot = published.hotspots.first { it.id == id }
+
     companion object {
         val kept: ParityMap by lazy { read("map-kept.json") }
         val madeUp: ParityMap by lazy { read("map-made-up.json") }

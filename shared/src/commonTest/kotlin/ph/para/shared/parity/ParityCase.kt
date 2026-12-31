@@ -6,11 +6,14 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import ph.para.shared.model.LngLat
 import kotlin.math.abs
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -32,7 +35,30 @@ internal class ParityCase(
     val rule: String?,
     val input: JsonObject,
     val expected: JsonElement,
-)
+) {
+    /** The map the case asks about. */
+    val map: ParityMap
+        get() =
+            when (val name = text("map")) {
+                "kept" -> ParityMap.kept
+                "made-up" -> ParityMap.madeUp
+                else -> error("No map called $name")
+            }
+
+    fun textOrNull(field: String): String? = input.getValue(field).jsonPrimitive.contentOrNull
+
+    fun text(field: String): String = checkNotNull(textOrNull(field)) { "$field is null" }
+
+    fun flag(field: String): Boolean = input.getValue(field).jsonPrimitive.boolean
+
+    /** A `[lng, lat]` of the input, or null. */
+    fun point(field: String): LngLat? = pointOf(input.getValue(field))
+}
+
+internal fun pointOf(element: JsonElement): LngLat? =
+    (element as? JsonArray)?.let { (lng, lat) ->
+        LngLat(lng.jsonPrimitive.double, lat.jsonPrimitive.double)
+    }
 
 internal fun parityCases(file: String): List<ParityCase> =
     Json
