@@ -39,11 +39,15 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            // The reader takes a file's JsonObject, so the apps see its type.
-            api(libs.kotlinx.serialization.json)
+            // Each app gives its own client, and collects the map as a Flow.
+            api(libs.kotlinx.coroutines.core)
+            api(libs.ktor.client.core)
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
     }
 }

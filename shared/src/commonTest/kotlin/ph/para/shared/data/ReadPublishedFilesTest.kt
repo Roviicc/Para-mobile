@@ -51,10 +51,12 @@ class ReadPublishedFilesTest {
     }
 
     @Test
-    fun aWordThatIsNotAJsonNumberIsNone() {
-        for (word in listOf("12d", "0x1p3", "NaN", "01", "+1", "1.", "Infinity")) {
-            val direction = DIRECTION.replace("12.5", word)
-            assertEquals(1, read(direction = direction).directions.size, word)
+    fun aWordJsonDoesNotHaveIsNoFile() {
+        for (word in listOf("12d", "0x1p3", "NaN", "01", "+1", "1.", "Infinity", "hello")) {
+            assertNull(jsonObjectOrNull("""{"rows":[{"metres":$word}]}"""), word)
+        }
+        for (word in listOf("12", "-0.5", "1e3", "2.5E-7", "null", "true", "\"hello\"")) {
+            assertNotNull(jsonObjectOrNull("""{"rows":[{"metres":$word}]}"""), word)
         }
     }
 
