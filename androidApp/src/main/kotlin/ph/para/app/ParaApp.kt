@@ -1,12 +1,11 @@
 package ph.para.app
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ph.para.app.spike.MapSpikeScreen
 
-/** Empty until the owner's Figma gives it a screen. */
+/** Shows the map spike until the owner's Figma gives the app a screen. */
 @Composable
 fun ParaApp(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize())
+    MapSpikeScreen(modifier)
 }
