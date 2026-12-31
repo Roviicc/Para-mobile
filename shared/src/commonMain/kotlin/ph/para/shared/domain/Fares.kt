@@ -72,7 +72,7 @@ public class Fares(
     /**
      * The fare between two stations of a train line, by any of their names: a range from the beep
      * card's to the single journey ticket's. Null for a station the line does not have, for the
-     * same one twice, and for a date before the tables start.
+     * same one twice, and for a date before the tables or the discount start.
      */
     public fun byStation(
         line: RailLine,
@@ -83,13 +83,13 @@ public class Fares(
         val start = from?.let { stationIndex(line, it) }
         val end = to?.let { stationIndex(line, it) }
         if (start == null || end == null || start == end) return null
-        return tables.railTable(line).takeIf { it.isInForce(date) }?.fareBetween(start, end, date)
+        return tables
+            .railTables(line)
+            .lastOrNull { it.from == null || it.from <= date }
+            ?.takeIf { date >= it.discountFrom }
+            ?.fareBetween(start, end, date)
     }
 }
-
-/** Whether both fares, the regular and the discounted, are known on `date`. */
-private fun RailFareTable.isInForce(date: String): Boolean =
-    date >= discountFrom && (from == null || date >= from)
 
 private fun RailFareTable.fareBetween(
     start: Int,

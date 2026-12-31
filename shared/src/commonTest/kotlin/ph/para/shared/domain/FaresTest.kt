@@ -5,6 +5,7 @@ import ph.para.shared.model.TransportMode
 import ph.para.shared.parity.ParityMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class FaresTest {
@@ -55,10 +56,52 @@ class FaresTest {
     fun everyRailTableHasAFareBetweenEveryTwoStations() {
         val stations = mapOf(RailLine.Lrt1 to 25, RailLine.Lrt2 to 13, RailLine.Mrt3 to 13)
         for ((line, count) in stations) {
-            val table = FaresInCode.railTable(line)
-            for (matrix in listOf(table.cardPesos, table.ticketPesos)) {
+            val tables = FaresInCode.railTables(line)
+            for (matrix in tables.flatMap { listOf(it.cardPesos, it.ticketPesos) }) {
                 assertEquals(List(count) { count }, matrix.map { it.size }, line.code)
             }
         }
+    }
+
+    @Test
+    fun aTrainsNewFareWaitsForItsDay() {
+        val today = FaresInCode.railTables(RailLine.Mrt3).single()
+        val fares =
+            Fares(
+                object : FareTables by FaresInCode {
+                    override fun railTables(line: RailLine) =
+                        listOf(today, today.copy(from = "2027-02-01", halfForAllFrom = null))
+                },
+            )
+        val wholeLine = { date: String ->
+            fares.byStation(RailLine.Mrt3, from = "North Avenue", to = "Taft Avenue", date = date)
+        }
+        assertEquals(Fare(regular = "₱14", discounted = "₱14"), wholeLine("2027-01-31"))
+        assertEquals(Fare(regular = "₱28", discounted = "₱14"), wholeLine("2027-02-01"))
+    }
+
+    @Test
+    fun aStationIsFoundByItsOtherNames() {
+        val otherNames =
+            listOf(
+                Triple(RailLine.Lrt1, "United Nations", "UN Avenue"),
+                Triple(RailLine.Lrt1, "Central Terminal", "Central"),
+                Triple(RailLine.Lrt1, "Doroteo Jose", "D. Jose"),
+                Triple(RailLine.Lrt1, "Monumento", "Yamaha Monumento"),
+                Triple(RailLine.Lrt1, "Fernando Poe Jr.", "Roosevelt"),
+                Triple(RailLine.Lrt2, "Betty Go - Belmonte", "Betty Go-Belmonte"),
+                Triple(RailLine.Lrt2, "Cubao", "Araneta Center-Cubao"),
+                Triple(RailLine.Mrt3, "Kamuning", "GMA-Kamuning"),
+                Triple(RailLine.Mrt3, "Cubao", "Araneta Center - Cubao"),
+            )
+        for ((line, name, other) in otherNames) {
+            assertNotNull(stationIndex(line, name), name)
+            assertEquals(stationIndex(line, name), stationIndex(line, other), other)
+        }
+    }
+
+    @Test
+    fun aFewCentavosKeepTheirZero() {
+        assertEquals("₱18.05", peso(1805))
     }
 }

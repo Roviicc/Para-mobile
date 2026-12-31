@@ -167,10 +167,10 @@ public object FaresInCode : FareTables {
             -> emptyList()
         }
 
-    override fun railTable(line: RailLine): RailFareTable =
+    override fun railTables(line: RailLine): List<RailFareTable> =
         when (line) {
-            RailLine.Lrt1 -> LRT1
-            RailLine.Lrt2 -> LRT2
-            RailLine.Mrt3 -> MRT3
+            RailLine.Lrt1 -> listOf(LRT1)
+            RailLine.Lrt2 -> listOf(LRT2)
+            RailLine.Mrt3 -> listOf(MRT3)
         }
 }
