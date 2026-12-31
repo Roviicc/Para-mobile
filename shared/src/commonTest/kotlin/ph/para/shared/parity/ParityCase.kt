@@ -49,6 +49,8 @@ internal class ParityCase(
 
     fun text(field: String): String = checkNotNull(textOrNull(field)) { "$field is null" }
 
+    fun number(field: String): Double = input.getValue(field).jsonPrimitive.double
+
     fun flag(field: String): Boolean = input.getValue(field).jsonPrimitive.boolean
 
     /** A `[lng, lat]` of the input, or null. */
