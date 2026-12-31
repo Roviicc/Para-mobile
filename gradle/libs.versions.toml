@@ -1,0 +1,28 @@
+[versions]
+# Kotlin 2.5.0 is tested up to AGP 9.4.1 and Gradle 9.8.1: move the three together.
+agp = "9.4.1"
+kotlin = "2.5.0"
+android-compileSdk = "37"
+android-compileSdkMinor = "1"
+android-minSdk = "26"
+android-targetSdk = "37"
+androidx-activity = "1.13.1"
+compose-bom = "2026.12.00"
+detekt = "1.23.8"
+ktlint-tool = "1.8.0"
+ktlint-gradle = "15.0.1"
+
+[libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+android-lint = { id = "com.android.lint", version.ref = "agp" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
