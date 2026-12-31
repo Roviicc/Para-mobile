@@ -15,7 +15,7 @@ import ph.para.shared.model.LinePass
  *
  * @throws UnreadableFileException when the file is not the direction's own.
  */
-public fun readLineFile(
+internal fun readLineFile(
     file: JsonObject,
     directionId: String,
 ): LineFile {

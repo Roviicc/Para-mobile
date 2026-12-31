@@ -1,5 +1,7 @@
 package ph.para.shared.data
 
+import io.ktor.http.encodeURLPathPart
+
 /**
  * Where the published map and the basemap are served.
  *
@@ -17,7 +19,8 @@ public object PublishedMapAddresses {
     public const val INDEX_URL: String = "$SITE/data/index.v$INDEX_SCHEMA.json"
 
     /** One direction's full line. */
-    public fun lineUrl(directionId: String): String = "$SITE/data/lines/$directionId.json"
+    public fun lineUrl(directionId: String): String =
+        "$SITE/data/lines/${directionId.encodeURLPathPart()}.json"
 
     /** A basemap style, which names its own tiles, sprite and glyphs. */
     public fun styleUrl(style: BasemapStyle): String = "$TILES/styles/${style.fileName}"

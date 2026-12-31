@@ -8,6 +8,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -18,25 +19,32 @@ import kotlinx.serialization.json.JsonPrimitive
 internal val publishedJson = Json { ignoreUnknownKeys = true }
 
 /**
- * The JSON object `text` holds, or null when it is not one, such as the page the site answers
- * with for a file it does not have.
+ * The JSON `text` holds, or null when it is none, such as the page the site answers with for a file
+ * it does not have.
  */
-internal fun jsonObjectOrNull(text: String): JsonObject? =
+internal fun jsonOrNull(text: String): JsonElement? =
     try {
-        publishedJson.parseToJsonElement(text) as? JsonObject
+        publishedJson.parseToJsonElement(text).takeIf(::isJson)
     } catch (_: SerializationException) {
         null
     }
 
-/** kotlinx.serialization reads any unquoted word, and Kotlin takes `12d` and `0x1p3` as numbers. */
-private val JSON_NUMBER = Regex("""-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?""")
+private val JSON_WORD =
+    Regex("""null|true|false|-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?""")
+
+/** Whether every unquoted word is one JSON has. kotlinx.serialization takes any. */
+private fun isJson(element: JsonElement): Boolean =
+    when (element) {
+        is JsonObject -> element.values.all(::isJson)
+        is JsonArray -> element.all(::isJson)
+        is JsonPrimitive -> element.isString || JSON_WORD.matches(element.content)
+    }
 
 /** The value as a number, or null when it is anything else. A quoted number is text. */
 internal fun JsonElement.numberOrNull(): Double? =
     (this as? JsonPrimitive)
         ?.takeUnless { it.isString }
         ?.content
-        ?.takeIf(JSON_NUMBER::matches)
         ?.toDoubleOrNull()
         ?.takeIf { it.isFinite() }
 

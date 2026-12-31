@@ -42,7 +42,7 @@ private class Readable<T>(
  *
  * @throws RefusedFileException when the file is refused.
  */
-public fun readIndexFile(file: JsonObject): PublishedMap {
+internal fun readIndexFile(file: JsonObject): PublishedMap {
     val publishedAt = file["published_at"]?.textOrNull() ?: throw notAMap("published_at")
     val variants = rowsOf(file, "variants")
     val stops = rowsOf(file, "stops")

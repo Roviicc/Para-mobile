@@ -1,5 +1,6 @@
 package ph.para.shared.data
 
+import kotlinx.serialization.json.jsonObject
 import ph.para.shared.model.Bound
 import ph.para.shared.model.Confidence
 import ph.para.shared.model.Direction
@@ -62,7 +63,7 @@ class ReadEveryFieldTest {
                 links = listOf(HotspotLink(directionId = "v", hotspotId = "s", sequence = 7.0)),
                 skipped = 0,
             )
-        assertEquals(expected, readIndexFile(assertNotNull(jsonObjectOrNull(file))))
+        assertEquals(expected, readIndexFile(assertNotNull(jsonOrNull(file)).jsonObject))
     }
 
     private val direction =

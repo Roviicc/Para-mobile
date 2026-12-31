@@ -1,0 +1,141 @@
+package ph.para.shared.data
+
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonObject
+
+/** A file's copy on the phone, read. */
+internal class Kept<T>(
+    val value: T,
+    val etag: String?,
+)
+
+/** What came of asking for a file. */
+internal sealed interface Answer<out T> {
+    /**
+     * The file as it is now.
+     *
+     * @property toKeep what to keep of it, or null when the copy kept is the same.
+     */
+    class Fresh<T>(
+        val value: T,
+        val toKeep: KeptFile?,
+    ) : Answer<T>
+
+    /** No network, a server's error, or a page in place of the file. */
+    class None(
+        val reason: String,
+        val cause: Throwable? = null,
+    ) : Answer<Nothing>
+}
+
+/** Asks for one published file at a time, and keeps the last good copy of each. */
+internal class MapFiles(
+    private val client: HttpClient,
+    private val store: MapFileStore,
+) {
+    /** The copy kept of a file. Null when there is none, or this build can't read it. */
+    suspend fun <T> kept(
+        url: String,
+        read: (JsonObject) -> T,
+    ): Kept<T>? {
+        val file = attempt { store.read(url) }.getOrNull()
+        val json = file?.text?.let(::jsonOrNull) as? JsonObject ?: return null
+        return try {
+            Kept(read(json), file.etag?.takeIf(::canBeSent))
+        } catch (_: RefusedFileException) {
+            // Kept by a build that read another shape: as good as none.
+            null
+        }
+    }
+
+    /**
+     * Asks whether the file changed since `kept`.
+     *
+     * @throws RefusedFileException when it is JSON, but not a file this build takes.
+     */
+    suspend fun <T> ask(
+        url: String,
+        kept: Kept<T>?,
+        read: (JsonObject) -> T,
+    ): Answer<T> {
+        val response =
+            attempt { request(url, kept?.etag) }
+                .getOrElse { return Answer.None("$url did not answer", it) }
+        return when {
+            response.status == HttpStatusCode.NotModified && kept != null -> {
+                Answer.Fresh(kept.value, toKeep = null)
+            }
+
+            response.status == HttpStatusCode.OK -> {
+                fresh(url, response, read)
+            }
+
+            else -> {
+                Answer.None("$url answered ${response.status}")
+            }
+        }
+    }
+
+    /** Keeps a file in place of the copy before. A phone that can't, such as a full one, goes on. */
+    suspend fun keep(
+        url: String,
+        file: KeptFile,
+    ) {
+        attempt { store.write(url, file) }
+    }
+
+    private class Response(
+        val status: HttpStatusCode,
+        val file: KeptFile,
+    )
+
+    private suspend fun request(
+        url: String,
+        etag: String?,
+    ): Response {
+        val response =
+            client.get(url) {
+                // Any status is an answer here, whatever the app's client is set to.
+                expectSuccess = false
+                etag?.let { header(HttpHeaders.IfNoneMatch, it) }
+            }
+        val file = KeptFile(response.bodyAsText(), response.headers[HttpHeaders.ETag])
+        return Response(response.status, file)
+    }
+
+    private fun <T> fresh(
+        url: String,
+        response: Response,
+        read: (JsonObject) -> T,
+    ): Answer<T> {
+        val json =
+            jsonOrNull(response.file.text) ?: return Answer.None("$url answered with no JSON")
+        if (json !is JsonObject) throw UnreadableFileException("$url is not a published file")
+        return Answer.Fresh(read(json), toKeep = response.file)
+    }
+}
+
+/** Whether a header can hold the ETag. One it can't would fail each time, and never be replaced. */
+private fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }
+
+/**
+ * What `block` gives, or whatever it failed with but a cancellation. An engine fails in ways of its
+ * own on each platform, and for an answer it can't make sense of. None may cost a commuter the map
+ * the phone already holds.
+ */
+@Suppress("TooGenericExceptionCaught") // There is no list of what an engine or a store may throw.
+private suspend fun <T> attempt(block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
