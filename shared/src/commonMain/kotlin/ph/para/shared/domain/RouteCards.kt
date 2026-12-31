@@ -97,8 +97,13 @@ private fun cardKey(
 private fun rankOf(card: RouteCard): Int =
     when (card.railway) {
         null -> card.livery.ordinal
+
         Vehicle.Ferry -> Livery.entries.size + 1
-        else -> Livery.entries.size
+
+        Vehicle.Lrt1, Vehicle.Lrt2, Vehicle.Mrt3, Vehicle.EdsaCarousel -> Livery.entries.size
+
+        // No road vehicle is a railway.
+        Vehicle.Jeepney, Vehicle.EJeep, Vehicle.Bus, Vehicle.UvExpress -> card.livery.ordinal
     }
 
 /** The drawn directions one way round, by the place each leaves from, in the order met. */
