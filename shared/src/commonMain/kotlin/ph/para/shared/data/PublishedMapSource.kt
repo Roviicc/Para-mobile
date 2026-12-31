@@ -71,23 +71,28 @@ public class PublishedMapSource(
             val kept = files.kept(url, ::readIndexFile)
             val notRefreshed = kept?.let { LoadedMap(it.value, Freshness.NotRefreshed) }
             if (kept != null) send(LoadedMap(kept.value, Freshness.Checking))
+            var isCalledNotRefreshed = false
             val late =
                 launch {
                     delay(ANSWER_WITHIN)
-                    notRefreshed?.let { send(it) }
+                    notRefreshed?.let {
+                        isCalledNotRefreshed = true
+                        send(it)
+                    }
                 }
             val answer = files.ask(url, kept, ::readIndexFile)
             // Finished with before the answer is sent, so it can never come after it.
-            val wasLate = late.isCompleted
             late.cancelAndJoin()
             when (answer) {
                 is Answer.Fresh -> {
+                    // Kept first: a screen that has what it wanted may stop listening.
+                    answer.toKeep?.let { files.keep(url, it) }
                     send(LoadedMap(answer.value, Freshness.Fresh))
                 }
 
                 is Answer.None -> {
                     val copy = notRefreshed ?: throw unavailable(answer)
-                    if (!wasLate) send(copy)
+                    if (!isCalledNotRefreshed) send(copy)
                 }
             }
         }.flowOn(dispatcher)
@@ -105,9 +110,18 @@ public class PublishedMapSource(
             val ask = suspend { files.ask(url, kept) { readLineFile(it, directionId) } }
             val answer = if (kept == null) ask() else withTimeoutOrNull(ANSWER_WITHIN) { ask() }
             when (answer) {
-                is Answer.Fresh -> answer.value
-                is Answer.None -> kept?.value ?: throw unavailable(answer)
-                null -> checkNotNull(kept).value
+                is Answer.Fresh -> {
+                    answer.toKeep?.let { files.keep(url, it) }
+                    answer.value
+                }
+
+                is Answer.None -> {
+                    kept?.value ?: throw unavailable(answer)
+                }
+
+                null -> {
+                    checkNotNull(kept).value
+                }
             }
         }
 

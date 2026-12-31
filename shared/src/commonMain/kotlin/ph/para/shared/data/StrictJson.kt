@@ -19,12 +19,12 @@ import kotlinx.serialization.json.JsonPrimitive
 internal val publishedJson = Json { ignoreUnknownKeys = true }
 
 /**
- * The JSON object `text` holds, or null when it is not one, such as the page the site answers
- * with for a file it does not have.
+ * The JSON `text` holds, or null when it is none, such as the page the site answers with for a file
+ * it does not have.
  */
-internal fun jsonObjectOrNull(text: String): JsonObject? =
+internal fun jsonOrNull(text: String): JsonElement? =
     try {
-        (publishedJson.parseToJsonElement(text) as? JsonObject)?.takeIf(::isJson)
+        publishedJson.parseToJsonElement(text).takeIf(::isJson)
     } catch (_: SerializationException) {
         null
     }

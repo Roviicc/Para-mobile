@@ -2,6 +2,7 @@ package ph.para.shared.data
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import ph.para.shared.model.BesideStop
 import ph.para.shared.model.Bound
 import ph.para.shared.model.PublishedMap
@@ -15,7 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReadPublishedFilesTest {
-    private fun jsonObject(text: String): JsonObject = assertNotNull(jsonObjectOrNull(text))
+    private fun jsonObject(text: String): JsonObject = assertNotNull(jsonOrNull(text)).jsonObject
 
     private fun indexWith(
         direction: String = DIRECTION,
@@ -53,10 +54,10 @@ class ReadPublishedFilesTest {
     @Test
     fun aWordJsonDoesNotHaveIsNoFile() {
         for (word in listOf("12d", "0x1p3", "NaN", "01", "+1", "1.", "Infinity", "hello")) {
-            assertNull(jsonObjectOrNull("""{"rows":[{"metres":$word}]}"""), word)
+            assertNull(jsonOrNull("""{"rows":[{"metres":$word}]}"""), word)
         }
         for (word in listOf("12", "-0.5", "1e3", "2.5E-7", "null", "true", "\"hello\"")) {
-            assertNotNull(jsonObjectOrNull("""{"rows":[{"metres":$word}]}"""), word)
+            assertNotNull(jsonOrNull("""{"rows":[{"metres":$word}]}"""), word)
         }
     }
 
@@ -112,11 +113,10 @@ class ReadPublishedFilesTest {
 
     @Test
     fun aPageInPlaceOfAFileIsNotJson() {
-        assertNull(jsonObjectOrNull("<!doctype html><html><body>Para</body></html>"))
-        assertNull(jsonObjectOrNull("<html></html>"))
-        assertNull(jsonObjectOrNull(""))
-        assertNull(jsonObjectOrNull("""{"schema":6,"""))
-        assertNull(jsonObjectOrNull("[]"))
+        assertNull(jsonOrNull("<!doctype html><html><body>Para</body></html>"))
+        assertNull(jsonOrNull("<html></html>"))
+        assertNull(jsonOrNull(""))
+        assertNull(jsonOrNull("""{"schema":6,"""))
     }
 
     @Test

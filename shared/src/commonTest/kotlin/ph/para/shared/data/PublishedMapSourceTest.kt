@@ -5,14 +5,20 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.respondRedirect
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
@@ -23,6 +29,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private typealias Site = suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
@@ -33,10 +41,11 @@ private const val PAGE = "<!doctype html><html><body>Para</body></html>"
 class PublishedMapSourceTest {
     private class MemoryStore(
         val files: MutableMap<String, KeptFile> = mutableMapOf(),
-        val isBroken: Boolean = false,
+        val failure: Exception? = null,
+        val writeTakes: Duration = Duration.ZERO,
     ) : MapFileStore {
         override suspend fun read(url: String): KeptFile? {
-            if (isBroken) throw IOException("No reading")
+            failure?.let { throw it }
             return files[url]
         }
 
@@ -44,7 +53,8 @@ class PublishedMapSourceTest {
             url: String,
             file: KeptFile,
         ) {
-            if (isBroken) throw IOException("No room")
+            failure?.let { throw it }
+            delay(writeTakes)
             files[url] = file
         }
     }
@@ -88,6 +98,10 @@ class PublishedMapSourceTest {
             "no network" to { _ -> throw IOException("No network") },
             "a server's error" to { _ -> respond("{}", HttpStatusCode.InternalServerError) },
             "a page in place of the file" to { _ -> respond(PAGE) },
+            "a redirect that never ends" to { request ->
+                respondRedirect(request.url.toString())
+            },
+            "an error of the engine's own" to { _ -> throw IllegalStateException("Engine") },
             "a file cut short" to { _ -> respond(index("new").dropLast(4)) },
         )
 
@@ -181,6 +195,82 @@ class PublishedMapSourceTest {
             )
         }
 
+    /** When each state came, in seconds from asking. */
+    @OptIn(ExperimentalCoroutinesApi::class) // For the test's clock.
+    private suspend fun TestScope.timesOf(source: PublishedMapSource): List<Pair<Freshness, Long>> =
+        source.map().map { it.freshness to currentTime / 1000 }.toList()
+
+    @Test
+    fun theCopyComesAtOnceAndIsCalledNotRefreshedAtThreeSeconds() =
+        runTest {
+            val source =
+                sourceOf(storeWith(index("old"))) {
+                    delay(10.seconds)
+                    file(index("new"))
+                }
+            assertEquals(
+                listOf(
+                    Freshness.Checking to 0L,
+                    Freshness.NotRefreshed to 3L,
+                    Freshness.Fresh to 10L,
+                ),
+                timesOf(source),
+            )
+        }
+
+    @Test
+    fun aSlowWriteDoesNotCallAFreshMapOld() =
+        runTest {
+            val slow = MemoryStore(storeWith(index("old")).files, writeTakes = 10.seconds)
+            val source =
+                sourceOf(slow) {
+                    delay(2.seconds)
+                    file(index("new"))
+                }
+            assertEquals(
+                listOf("old" to Freshness.Checking, "new" to Freshness.Fresh),
+                source.seen(),
+            )
+        }
+
+    @Test
+    fun anETagThatCannotBeSentIsAFailureLikeAnyOther() =
+        runTest {
+            val store = MemoryStore(mutableMapOf(INDEX to KeptFile(index("old"), etag = "a\nb")))
+            val source = sourceOf(store) { file(index("new")) }
+            assertEquals(
+                listOf("old" to Freshness.Checking, "old" to Freshness.NotRefreshed),
+                source.seen(),
+            )
+        }
+
+    @Test
+    fun aScreenThatStopsListeningStopsTheAsking() =
+        runTest {
+            var isStopped = false
+            val source =
+                sourceOf(storeWith(index("old"))) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        isStopped = true
+                    }
+                }
+            val listening = launch { source.map().collect() }
+            delay(1.seconds)
+            assertEquals(1, asked.size)
+            listening.cancelAndJoin()
+            assertTrue(isStopped)
+        }
+
+    @Test
+    fun jsonThatIsNoMapIsSaidAsItIs() =
+        runTest {
+            val store = storeWith(index("old"))
+            assertFailsWith<UnreadableFileException> { sourceOf(store) { file("[]") }.seen() }
+            assertEquals(index("old"), store.files[INDEX]?.text)
+        }
+
     @Test
     fun aMapForANewerAppIsSaidAsItIsAndNotKept() =
         runTest {
@@ -201,8 +291,10 @@ class PublishedMapSourceTest {
     @Test
     fun aPhoneWithNoRoomStillShowsTheMap() =
         runTest {
-            val source = sourceOf(MemoryStore(isBroken = true)) { file(index("new")) }
-            assertEquals(listOf("new" to Freshness.Fresh), source.seen())
+            for (failure in listOf(IOException("No room"), IllegalStateException("Broken"))) {
+                val source = sourceOf(MemoryStore(failure = failure)) { file(index("new")) }
+                assertEquals(listOf("new" to Freshness.Fresh), source.seen())
+            }
         }
 
     @Test

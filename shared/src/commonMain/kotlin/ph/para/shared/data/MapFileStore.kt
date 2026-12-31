@@ -10,7 +10,11 @@ public data class KeptFile(
     val etag: String?,
 )
 
-/** Where the last good copies of the published files are kept. Each app gives its own. */
+/**
+ * Where the last good copies of the published files are kept. Each app gives its own.
+ *
+ * A read that fails counts as no copy, and a write that fails keeps none. Neither stops the map.
+ */
 public interface MapFileStore {
     /** The copy kept for this address, or null when there is none. */
     public suspend fun read(url: String): KeptFile?
