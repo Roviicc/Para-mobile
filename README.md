@@ -22,8 +22,9 @@ You need JDK 21 and the Android SDK (Android Studio installs one). Point `ANDROI
 ```sh
 ./gradlew :androidApp:assembleDebug                      # the app
 ./gradlew :androidApp:installDebug                       # on a connected phone
+./gradlew :shared:compileCommonMainKotlinMetadata        # commonMain uses nothing from one platform
 ./gradlew :shared:jvmTest :shared:testAndroidHostTest    # the core's tests
-./gradlew ktlintCheck detekt :androidApp:lintDebug       # what CI checks
+./gradlew ktlintCheck detekt :androidApp:lintDebug :shared:lint    # what CI checks
 ./gradlew ktlintFormat                                   # fixes formatting
 ```
 
@@ -38,4 +39,4 @@ You need JDK 21 and the Android SDK (Android Studio installs one). Point `ANDROI
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The map data the apps read is not part of it: Para's routes are © Para contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), and the basemap is © OpenStreetMap contributors and © OpenMapTiles.
+The code is under the [MIT licence](LICENSE). The map data the apps read is not part of it: Para's routes are © Para contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), its signboard pictures are under [CC BY-NC-ND](https://github.com/ParaOrg/Para/blob/staging/public/data/signboards/LICENSE.md), and the basemap is © OpenStreetMap contributors and © OpenMapTiles.

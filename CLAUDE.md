@@ -101,7 +101,7 @@ shared/       The core. No Android UI, no Compose, no MapLibre.
 - Comment *why*, not *what*. Don't record history: that goes in the commit message and the pull request.
 - `TODO` comments say what is missing and why.
 - Delete commented-out code.
-- Suppress a lint rule on one declaration only, with a comment that says why. Never for a whole file.
+- Suppress a lint rule on one declaration only, with a comment that says why. Never for a whole file. A rule that can't fit this project is turned off in the build or the linter's config, with its reason beside it.
 
 ## Pull requests
 
@@ -111,7 +111,7 @@ shared/       The core. No Android UI, no Compose, no MapLibre.
 
 ## Definition of done
 
-- [ ] `./gradlew ktlintCheck detekt :androidApp:lintDebug` passes, and so do the tests for what changed.
+- [ ] `./gradlew ktlintCheck detekt :androidApp:lintDebug :shared:lint :shared:compileCommonMainKotlinMetadata` passes, and so do the tests for what changed.
 - [ ] No new `!!`, unchecked cast or suppressed rule without its reason.
 - [ ] Imports follow the layers above.
 - [ ] Loading, error and empty are handled for any loaded data.
