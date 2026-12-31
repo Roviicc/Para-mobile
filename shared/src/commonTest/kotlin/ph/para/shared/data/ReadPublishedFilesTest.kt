@@ -51,6 +51,14 @@ class ReadPublishedFilesTest {
     }
 
     @Test
+    fun aWordThatIsNotAJsonNumberIsNone() {
+        for (word in listOf("12d", "0x1p3", "NaN", "01", "+1", "1.", "Infinity")) {
+            val direction = DIRECTION.replace("12.5", word)
+            assertEquals(1, read(direction = direction).directions.size, word)
+        }
+    }
+
+    @Test
     fun aRowOfTheWrongTypesIsLeftOut() {
         assertEquals(0, read().skipped)
         val unreadable =

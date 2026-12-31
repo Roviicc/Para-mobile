@@ -52,21 +52,33 @@ internal fun parityCases(file: String): List<ParityCase> =
 
 /**
  * Asks the core every case of `file` that `answer` takes, and fails with the ones it answers
- * otherwise. `count` is how many it must be asked, so that no case is passed over unseen. Both
- * answers go through `prepare` before they are compared.
+ * otherwise. `count` is how many it must be asked, so that no case is passed over unseen.
+ *
+ * `isCopied` is for an answer that only copies a file's own values. No last digit is forgiven then,
+ * and a null field is one the website leaves out, as the file did.
  */
 internal fun checkParity(
     file: String,
     count: Int,
     isAsked: (ParityCase) -> Boolean = { true },
-    prepare: (JsonElement) -> JsonElement = { it },
+    isCopied: Boolean = false,
     answer: (ParityCase) -> JsonElement,
 ) {
     val cases = parityCases(file).filter(isAsked)
     val wrong =
         cases.mapNotNull { case ->
-            differenceOf(prepare(case.expected), prepare(answer(case)))
-                ?.let { "#${case.number} ${case.input}\n  $it" }
+            val answered = answer(case)
+            val difference =
+                if (isCopied) {
+                    differenceOf(
+                        withoutNulls(case.expected),
+                        withoutNulls(answered),
+                        isExact = true,
+                    )
+                } else {
+                    differenceOf(case.expected, answered)
+                }
+            difference?.let { "#${case.number} ${case.input}\n  $it" }
         }
     assertTrue(
         wrong.isEmpty(),
@@ -79,16 +91,17 @@ internal fun checkParity(
 internal fun differenceOf(
     expected: JsonElement,
     actual: JsonElement,
+    isExact: Boolean = false,
     path: String = "",
     within: Double = 0.0,
 ): String? =
     when {
         expected is JsonObject && actual is JsonObject -> {
-            objectDifference(expected, actual, path)
+            objectDifference(expected, actual, isExact, path)
         }
 
         expected is JsonArray && actual is JsonArray -> {
-            listDifference(expected, actual, path, within)
+            listDifference(expected, actual, isExact, path, within)
         }
 
         isNumber(expected) && isNumber(actual) -> {
@@ -108,29 +121,32 @@ internal fun differenceOf(
 private fun objectDifference(
     expected: JsonObject,
     actual: JsonObject,
+    isExact: Boolean,
     path: String,
 ): String? {
     if (expected.keys != actual.keys) return "$path: fields ${expected.keys}, was ${actual.keys}"
     return expected.keys.firstNotNullOfOrNull { key ->
         val within =
-            when (key) {
-                in METRES -> METRES_WITHIN
-                in COORDINATES -> DEGREES_WITHIN
+            when {
+                isExact -> 0.0
+                key in METRES -> METRES_WITHIN
+                key in COORDINATES -> DEGREES_WITHIN
                 else -> 0.0
             }
-        differenceOf(expected.getValue(key), actual.getValue(key), "$path.$key", within)
+        differenceOf(expected.getValue(key), actual.getValue(key), isExact, "$path.$key", within)
     }
 }
 
 private fun listDifference(
     expected: JsonArray,
     actual: JsonArray,
+    isExact: Boolean,
     path: String,
     within: Double,
 ): String? {
     if (expected.size != actual.size) return "$path: expected $expected, was $actual"
     return expected.indices.firstNotNullOfOrNull { i ->
-        differenceOf(expected[i], actual[i], "$path[$i]", within)
+        differenceOf(expected[i], actual[i], isExact, "$path[$i]", within)
     }
 }
 
