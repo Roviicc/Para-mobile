@@ -13,3 +13,6 @@ style:
   MagicNumber:
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
+  ReturnCount:
+    # A rule reads best when each case with no answer leaves at the top.
+    excludeGuardClauses: true

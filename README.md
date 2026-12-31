@@ -10,6 +10,7 @@ The website, the studio where routes are drawn, and the nightly publish live in 
 | --- | --- |
 | `shared/` | The core: reading the published map, and the rules that work on it |
 | `androidApp/` | The Android app |
+| `parity-fixtures/` | Questions with the website's own answers, which the core must give too |
 | `config/` | detekt's rules |
 | `docs/adr/` | Decisions |
 
