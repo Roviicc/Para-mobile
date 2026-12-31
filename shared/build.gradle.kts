@@ -1,7 +1,10 @@
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+
 plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.android.lint)
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 lint {
@@ -35,8 +38,31 @@ kotlin {
     iosSimulatorArm64()
 
     sourceSets {
+        commonMain.dependencies {
+            // The reader takes a file's JsonObject, so the apps see its type.
+            api(libs.kotlinx.serialization.json)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
     }
+}
+
+// The tests read the parity cases as files, so a case that changes runs them again.
+val parityFixtures = rootProject.layout.projectDirectory.dir("parity-fixtures")
+tasks.withType<Test>().configureEach {
+    inputs
+        .dir(parityFixtures)
+        .withPropertyName("parityFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("para.parityFixtures", parityFixtures.asFile.path)
+}
+
+tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+    inputs
+        .dir(parityFixtures)
+        .withPropertyName("parityFixtures")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // The simulator hands on only what starts so, without the start.
+    environment("SIMCTL_CHILD_PARA_PARITY_FIXTURES", parityFixtures.asFile.path)
 }
