@@ -3,8 +3,6 @@ package ph.para.shared.domain
 import ph.para.shared.model.Bound
 import ph.para.shared.model.Direction
 import ph.para.shared.model.LngLat
-import ph.para.shared.model.haversine
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 
@@ -22,9 +20,6 @@ public typealias WayRule = (direction: Direction, all: List<Direction>) -> Boole
 
 /** How much nearer the commuter one end must be to decide, so a few steps never turn a route. */
 private const val NEARER_BY_M = 500
-
-/** Half a turn in degrees, twice: the cosine is of two latitudes' mean. */
-private const val TWO_HALF_TURNS_DEG = 360
 
 private class RouteEnds(
     val head: LngLat,
@@ -69,7 +64,7 @@ private fun boundBetween(
     from: LngLat,
     to: LngLat,
 ): Bound? {
-    val east = (to.lng - from.lng) * cos((from.lat + to.lat) * PI / TWO_HALF_TURNS_DEG)
+    val east = (to.lng - from.lng) * cos(toRadians((from.lat + to.lat) / 2))
     val north = to.lat - from.lat
     return when {
         east == 0.0 && north == 0.0 -> null

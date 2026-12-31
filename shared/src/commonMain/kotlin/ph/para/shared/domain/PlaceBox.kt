@@ -2,7 +2,6 @@ package ph.para.shared.domain
 
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.HotspotKind
-import ph.para.shared.model.haversine
 
 /** A box of a place, by the name written on the ground there. */
 public data class PlaceBox(
