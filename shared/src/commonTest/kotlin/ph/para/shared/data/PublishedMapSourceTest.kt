@@ -234,14 +234,17 @@ class PublishedMapSourceTest {
         }
 
     @Test
-    fun anETagThatCannotBeSentIsAFailureLikeAnyOther() =
+    fun anETagThatCannotBeSentIsLeftOut() =
         runTest {
-            val store = MemoryStore(mutableMapOf(INDEX to KeptFile(index("old"), etag = "a\nb")))
-            val source = sourceOf(store) { file(index("new")) }
-            assertEquals(
-                listOf("old" to Freshness.Checking, "old" to Freshness.NotRefreshed),
-                source.seen(),
-            )
+            for (etag in listOf("a\nb", "\"ñ\"")) {
+                val store = MemoryStore(mutableMapOf(INDEX to KeptFile(index("old"), etag)))
+                val source = sourceOf(store) { file(index("new")) }
+                assertEquals(
+                    listOf("old" to Freshness.Checking, "new" to Freshness.Fresh),
+                    source.seen(),
+                )
+                assertNull(asked.last().headers[HttpHeaders.IfNoneMatch])
+            }
         }
 
     @Test

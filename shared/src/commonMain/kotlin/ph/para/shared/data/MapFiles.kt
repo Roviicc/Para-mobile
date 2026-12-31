@@ -48,7 +48,7 @@ internal class MapFiles(
         val file = attempt { store.read(url) }.getOrNull()
         val json = file?.text?.let(::jsonOrNull) as? JsonObject ?: return null
         return try {
-            Kept(read(json), file.etag)
+            Kept(read(json), file.etag?.takeIf(::canBeSent))
         } catch (_: RefusedFileException) {
             // Kept by a build that read another shape: as good as none.
             null
@@ -121,6 +121,9 @@ internal class MapFiles(
         return Answer.Fresh(read(json), toKeep = response.file)
     }
 }
+
+/** Whether a header can hold the ETag. One it can't would fail each time, and never be replaced. */
+private fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }
 
 /**
  * What `block` gives, or whatever it failed with but a cancellation. An engine fails in ways of its

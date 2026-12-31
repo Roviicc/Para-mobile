@@ -46,8 +46,8 @@ private val ANSWER_WITHIN = 3.seconds
  * The one place that asks for the published map, by its contract. It sends the address and the ETag
  * of the copy it holds, and nothing about the commuter.
  *
- * @param client the app's own, with its platform's engine.
- * @param store where the copies are kept.
+ * @param client the app's own, with its platform's engine. Open for as long as this is used.
+ * @param store where the copies are kept. A new map is shown once it is written, so write promptly.
  * @param dispatcher what files are read on. Never the main thread's.
  */
 public class PublishedMapSource(
