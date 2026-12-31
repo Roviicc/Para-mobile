@@ -1,0 +1,15 @@
+# Added to detekt's own defaults. ktlint owns formatting, detekt owns the rest.
+naming:
+  FunctionNaming:
+    # A composable is a noun in PascalCase, by Compose's own convention.
+    ignoreAnnotated: ['Composable']
+  MatchingDeclarationName:
+    mustBeFirst: false
+
+style:
+  ForbiddenComment:
+    # A TODO that says what is missing and why is allowed (CLAUDE.md, Comments).
+    active: false
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true

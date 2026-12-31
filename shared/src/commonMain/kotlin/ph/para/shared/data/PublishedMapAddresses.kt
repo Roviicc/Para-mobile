@@ -1,0 +1,33 @@
+package ph.para.shared.data
+
+/**
+ * Where the published map and the basemap are served.
+ *
+ * The addresses are promised by Para's `docs/published-map-contract.md`. Nothing else in the apps
+ * writes one by hand.
+ */
+public object PublishedMapAddresses {
+    private const val SITE = "https://para.ph"
+    private const val TILES = "https://tiles.para.ph"
+
+    /** The shape of the index this build reads. */
+    public const val INDEX_SCHEMA: Int = 6
+
+    /** Every direction, hotspot and link. */
+    public const val INDEX_URL: String = "$SITE/data/index.v$INDEX_SCHEMA.json"
+
+    /** One direction's full line. */
+    public fun lineUrl(directionId: String): String = "$SITE/data/lines/$directionId.json"
+
+    /** A basemap style, which names its own tiles, sprite and glyphs. */
+    public fun styleUrl(style: BasemapStyle): String = "$TILES/styles/${style.fileName}"
+}
+
+/** The basemap styles Para's tiles server carries. */
+public enum class BasemapStyle(
+    internal val fileName: String,
+) {
+    Liberty("liberty"),
+    Positron("positron"),
+    Fiord("fiord"),
+}
