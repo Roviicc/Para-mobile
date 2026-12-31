@@ -19,7 +19,7 @@ public data class HintuanCard(
 )
 
 /**
- * The card of a hotspot of the map.
+ * The card of a hotspot. One a newer map no longer has keeps its own row, with no routes.
  *
  * Its routes are the box's own, or with no box selected (`isWholePlace`) those of every box of the
  * place. They show the way round asked for (`isFlipped`) when they run both ways, else the one way
@@ -35,7 +35,9 @@ public fun hintuanCard(
     // Read from all of a route's directions, not only those at the box: a box passed one way holds
     // one, and the rule reads a route's ends off its outbound line where there is one.
     val way: WayRule = { direction, _ -> compass(direction, map.directions) }
-    val boxes = placeBoxes(hotspot, map.hotspots)
+    val isOnTheMap = map.hotspots.any { it.id == hotspot.id }
+    val boxes =
+        placeBoxes(hotspot, if (isOnTheMap) map.hotspots else listOf(hotspot) + map.hotspots)
     val directionsAt = directionsAtHotspots(map.directions, map.links)
 
     // A loop is passed both ways round, so it never decides which way a box is passed.
