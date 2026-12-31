@@ -128,6 +128,10 @@ internal fun differenceOf(
             objectDifference(expected, actual, isExact, path)
         }
 
+        path.endsWith(".rowsOutside") -> {
+            setDifference(expected, actual, path)
+        }
+
         expected is JsonArray && actual is JsonArray -> {
             listDifference(expected, actual, isExact, path, within)
         }
@@ -177,6 +181,18 @@ private fun listDifference(
         differenceOf(expected[i], actual[i], isExact, "$path[$i]", within)
     }
 }
+
+/** The one list whose order says nothing. */
+private fun setDifference(
+    expected: JsonElement,
+    actual: JsonElement,
+    path: String,
+): String? =
+    if (expected.jsonArray.toSet() == actual.jsonArray.toSet()) {
+        null
+    } else {
+        "$path: expected $expected, was $actual"
+    }
 
 private fun isNumber(element: JsonElement): Boolean =
     element is JsonPrimitive &&
