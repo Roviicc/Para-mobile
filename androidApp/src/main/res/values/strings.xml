@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Para</string>
+
+    <!-- The map spike. Throwaway words, until the owner's Figma has a screen. -->
+    <string name="spike_loading">Loading the map…</string>
+    <string name="spike_failed">The map did not load. Check the connection and open the app again.</string>
+    <string name="spike_empty">The published map has no routes.</string>
+    <string name="spike_map">Map of Para’s routes</string>
+    <string name="spike_credits">© Para contributors, ODbL · © OpenStreetMap contributors · © OpenMapTiles</string>
 </resources>

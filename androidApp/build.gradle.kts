@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -37,6 +38,8 @@ android {
         disable += listOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
         // The icon is the owner's to design. It comes with the app shell.
         disable += "MissingApplicationIcon"
+        // MapLibre brings Timber along, and its lint rule with it. The app logs with Android's Log.
+        disable += "LogNotTimber"
     }
 }
 
@@ -45,4 +48,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.maplibre.android)
 }
