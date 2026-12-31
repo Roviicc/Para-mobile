@@ -45,31 +45,20 @@ internal fun rideAlong(
     val isBackwards = endM < startM
     val firstM = minOf(startM, endM)
     val lastM = maxOf(startM, endM)
-    val first = track.pointAt(firstM)
-    val last = track.pointAt(lastM)
-    val points = track.points
-    val ridden =
-        listOf(first.point) +
-            points.subList(first.vertexBefore + 1, last.vertexBefore + 1) +
-            last.point
+    val ridden = track.slice(firstM, lastM).let { if (isBackwards) it.asReversed() else it }
     return Ride(
         // Under a metre is a sliver the sums leave, not a line.
-        before =
-            if (firstM < SAME_M) {
-                emptyList()
-            } else {
-                points.subList(0, first.vertexBefore + 1) + first.point
-            },
-        ridden = if (isBackwards) ridden.asReversed() else ridden,
+        before = if (firstM < SAME_M) emptyList() else track.slice(0.0, firstM),
+        ridden = ridden,
         rest =
             if (track.lengthM - lastM < SAME_M) {
                 emptyList()
             } else {
-                listOf(last.point) + points.subList(last.vertexBefore + 1, points.size)
+                track.slice(lastM, track.lengthM)
             },
         metres = lastM - firstM,
-        from = if (isBackwards) last.point else first.point,
-        at = if (isBackwards) first.point else last.point,
+        from = ridden.first(),
+        at = ridden.last(),
         isBackwards = isBackwards,
     )
 }
