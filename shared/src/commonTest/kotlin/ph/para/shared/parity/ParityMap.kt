@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import ph.para.shared.data.readIndexFile
 import ph.para.shared.data.readLineFile
+import ph.para.shared.domain.withLineFile
 import ph.para.shared.model.Direction
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.LineFile
@@ -19,6 +20,10 @@ internal class ParityMap private constructor(
     val lineFiles: Map<String, LineFile>,
 ) {
     fun direction(id: String): Direction = published.directions.first { it.id == id }
+
+    /** The direction with its full line, or with its overview when it has no line file. */
+    fun fullLine(id: String): Direction =
+        lineFiles[id]?.let { withLineFile(direction(id), it) } ?: direction(id)
 
     fun hotspot(id: String): Hotspot = published.hotspots.first { it.id == id }
 
