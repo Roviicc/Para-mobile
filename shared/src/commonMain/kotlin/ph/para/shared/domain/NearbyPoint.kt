@@ -14,7 +14,10 @@ public enum class NearbyFrom {
 public data class NearbyPoint(
     val from: NearbyFrom?,
     val at: LngLat?,
-)
+) {
+    /** Without the point, which may be the commuter's, so that no log or crash report carries it. */
+    override fun toString(): String = "NearbyPoint(from=$from)"
+}
 
 /** How far the point moves before the routes are worked out again: a fix's jitter is no move. */
 private const val MOVED_M = 50

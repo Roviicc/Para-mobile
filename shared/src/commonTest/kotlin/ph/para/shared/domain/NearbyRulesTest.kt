@@ -99,7 +99,7 @@ class NearbyRulesTest {
 
     @Test
     fun aLoopIsFlaggedDownAnywhereHoweverShort() {
-        val short = loop.copy(line = Line(listOf(at(0, 0), at(20, 0), at(0, 20), at(0, 0))))
+        val short = loop.copy(line = Line(listOf(at(0, 0), at(15, 0), at(0, 15), at(0, 0))))
         val board = boardingFrom(at(5, 0), short, listOf(kanluran), places = emptyList())
         assertNull(board?.place)
         assertEquals(emptyList(), board?.behind)
@@ -165,5 +165,7 @@ class NearbyRulesTest {
     @Test
     fun theCommutersPlaceIsNotInWhatALogWouldPrint() {
         assertEquals("CommuterWhere(accuracyM=20.0)", CommuterWhere(at(0, 0), 20.0).toString())
+        val point = NearbyPoint(NearbyFrom.Commuter, at(0, 0))
+        assertEquals("NearbyPoint(from=Commuter)", point.toString())
     }
 }
