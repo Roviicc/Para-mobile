@@ -28,11 +28,15 @@ internal fun jsonObjectOrNull(text: String): JsonObject? =
         null
     }
 
+/** kotlinx.serialization reads any unquoted word, and Kotlin takes `12d` and `0x1p3` as numbers. */
+private val JSON_NUMBER = Regex("""-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?""")
+
 /** The value as a number, or null when it is anything else. A quoted number is text. */
 internal fun JsonElement.numberOrNull(): Double? =
     (this as? JsonPrimitive)
         ?.takeUnless { it.isString }
         ?.content
+        ?.takeIf(JSON_NUMBER::matches)
         ?.toDoubleOrNull()
         ?.takeIf { it.isFinite() }
 

@@ -51,6 +51,6 @@ class ReaderParityTest {
         file = "reader.json",
         count = count,
         isAsked = { it.rule == rule },
-        prepare = ::withoutNulls,
+        isCopied = true,
     ) { answer(it.input) }
 }
