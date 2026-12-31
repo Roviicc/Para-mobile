@@ -64,6 +64,18 @@ internal class Track(
         return PlaceOnTrack(points.last(), max(0, points.lastIndex - 1))
     }
 
+    /** The piece of the line between two places on it. None when the second is not past the first. */
+    fun slice(
+        fromM: Double,
+        toM: Double,
+    ): List<LngLat> {
+        if (toM <= fromM) return emptyList()
+        val first = pointAt(fromM)
+        val last = pointAt(toM)
+        val between = points.subList(first.vertexBefore + 1, last.vertexBefore + 1)
+        return listOf(first.point) + between + last.point
+    }
+
     /** Metres along the line to the point of it nearest `p`, the first when two are as near. */
     fun metresNearest(p: LngLat): Double {
         var bestM = Double.POSITIVE_INFINITY

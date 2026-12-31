@@ -1,6 +1,6 @@
 # The parity cases
 
-Questions about Para's route rules, each with the answer the website's own code gives. The core in `shared/` has to give the same ones. The tests are in `shared/src/commonTest/kotlin/ph/para/shared/parity/`. A case whose rule is not ported yet is counted there, not asked.
+Questions about Para's route rules, each with the answer the website's own code gives. The core in `shared/` has to give the same ones. The tests are in `shared/src/commonTest/kotlin/ph/para/shared/parity/`. They ask the core every case, and say how many each rule has, so new cases fail until they are asked too.
 
 **Never edit these files.** They are copied from [ParaOrg/Para's `tests/parity-cases/`](https://github.com/ParaOrg/Para/tree/0ff24fd7bb936d77ce7407536b602a4a0fd6b0d5/tests/parity-cases), commit `0ff24fd7bb936d77ce7407536b602a4a0fd6b0d5` (31 December 2026). Para's [`scripts/parity/README.md`](https://github.com/ParaOrg/Para/blob/0ff24fd7bb936d77ce7407536b602a4a0fd6b0d5/scripts/parity/README.md) says what each file holds and how answers are compared.
 
