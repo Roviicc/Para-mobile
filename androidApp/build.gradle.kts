@@ -48,8 +48,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
-    implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.client.okhttp)
-    implementation(libs.ktor.serialization.json)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.maplibre.android)
 }

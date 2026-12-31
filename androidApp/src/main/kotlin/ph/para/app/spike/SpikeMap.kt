@@ -37,7 +37,12 @@ private const val LIT_WIDTH_DP = 5f
 private const val OVERVIEWS = "spike-overviews"
 private const val LIT_LINE = "spike-lit-line"
 
-/** Holds MapLibre's own view, and gives it the lifecycle calls it asks its host for. */
+/**
+ * Holds MapLibre's own view and passes the screen's lifecycle to it.
+ *
+ * Left for the real one: `onLowMemory`, and `onSaveInstanceState`, without which a rotation puts
+ * the camera back where it opened.
+ */
 @Composable
 fun SpikeMap(
     routes: SpikeRoutes,
