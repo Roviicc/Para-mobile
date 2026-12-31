@@ -4,4 +4,7 @@ package ph.para.shared.model
 public data class CommuterWhere(
     val at: LngLat,
     val accuracyM: Double,
-)
+) {
+    /** Without the point, so that no log or crash report can carry it. */
+    override fun toString(): String = "CommuterWhere(accuracyM=$accuracyM)"
+}
