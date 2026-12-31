@@ -122,7 +122,8 @@ internal class RiddenLine(
      * line misses.
      */
     fun metresTo(rowId: String): Double? {
-        val row = hotspot(rowId) ?: return null
+        val row = hotspot(rowId)
+        if (row == null || track.points.size < 2) return null
         val place = placeKey(row)
         val isOfPlace = { stop: Stop -> placeKey(stop.hotspot) == place }
         val own = stops.filter(isOfPlace).ifEmpty { besideStops.filter(isOfPlace) }

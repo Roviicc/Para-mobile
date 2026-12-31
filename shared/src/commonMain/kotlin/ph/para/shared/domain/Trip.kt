@@ -24,7 +24,8 @@ public class Trip(
     map: PublishedMap,
     private val tipId: String? = null,
 ) {
-    private val ridden = RiddenLine(direction, map.hotspots)
+    // Its stops are asked for here, so no tap on a row is what walks the line.
+    private val ridden = RiddenLine(direction, map.hotspots).also { it.stops }
     private val track = ridden.track
 
     public val timeline: Timeline =
