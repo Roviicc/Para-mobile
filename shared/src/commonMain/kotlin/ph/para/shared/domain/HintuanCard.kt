@@ -19,7 +19,7 @@ public data class HintuanCard(
 )
 
 /**
- * The card of a hotspot. One a newer map no longer has keeps its own row, with no routes.
+ * The card of a hotspot. One a newer map no longer has keeps its own row, with no routes of its own.
  *
  * Its routes are the box's own, or with no box selected (`isWholePlace`) those of every box of the
  * place. They show the way round asked for (`isFlipped`) when they run both ways, else the one way
