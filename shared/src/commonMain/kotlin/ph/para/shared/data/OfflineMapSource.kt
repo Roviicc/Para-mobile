@@ -98,11 +98,19 @@ public class OfflineMapSource(
     }
 
     /**
+     * Whether the phone held a map at the start that lacks the letters of an updated app. It is not
+     * [kept] then, and a download of it is small.
+     */
+    @Volatile
+    public var lacksLetters: Boolean = false
+        private set
+
+    /**
      * One without the letters of an updated app is as good as none: the server's map is drawn, and a
      * download fetches the letters alone, as its tiles are here.
      */
     private suspend fun keptWithLetters(): KeptOfflineMap? =
-        store.kept()?.takeIf { download.hasLetters(it.map) }
+        store.kept()?.takeIf { download.hasLetters(it.map).also { has -> lacksLetters = !has } }
 
     /**
      * What the server offers, for its size to be shown first.
@@ -170,6 +178,7 @@ public class OfflineMapSource(
         withContext(NonCancellable) {
             store.finish(map)
             mutableKept.value = store.kept()
+            lacksLetters = false
         }
         return DownloadResult.Done
     }
@@ -183,6 +192,7 @@ public class OfflineMapSource(
             changing.withLock {
                 // Off the screen first, while its files are still there.
                 mutableKept.value = null
+                lacksLetters = false
                 attempt { store.removeAll() }
             }
         }
