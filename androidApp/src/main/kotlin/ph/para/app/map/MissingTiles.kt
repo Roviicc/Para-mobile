@@ -31,13 +31,10 @@ internal class MissingTiles : MapView.OnTileActionListener {
         sourceID: String?,
     ) {
         val tile = Tile(x, y, z, sourceID)
-        when (operation) {
-            TileOperation.Error -> missing += tile
-
-            // It came after all, or is no longer in sight.
-            TileOperation.EndParse, TileOperation.Cancelled -> missing -= tile
-
-            else -> Unit
+        if (operation == TileOperation.Error) missing += tile
+        // It came after all, or is no longer in sight.
+        if (operation == TileOperation.EndParse || operation == TileOperation.Cancelled) {
+            missing -= tile
         }
     }
 }
