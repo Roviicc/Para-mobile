@@ -20,9 +20,9 @@ The website, the studio where routes are drawn, and the nightly publish live in 
 
 Every pull request, and `main` after each merge, builds a debug APK. It needs Android 8 or newer, and a phone whose graphics support Vulkan, as most since about 2017 do.
 
-1. On the phone, sign in to GitHub in the browser. GitHub gives these files only to someone signed in.
-2. Open [the builds of `main`](https://github.com/Roviicc/Para-mobile/actions/workflows/ci.yml?query=branch%3Amain) and tap the newest one with a green tick. For a pull request, open its **Checks** tab and then **CI**.
-3. Under **Artifacts**, at the bottom of the page, tap **para-debug.apk**. If it isn't there, turn on the browser's "Desktop site".
+1. On the phone, sign in to GitHub in the browser, not in the GitHub app. GitHub gives these files only to someone signed in.
+2. Open [the builds of `main`](https://github.com/Roviicc/Para-mobile/actions/workflows/ci.yml?query=branch%3Amain) and tap the newest one with a green tick. For a pull request, open its **Checks** tab and then **CI**, and only install it if you trust its author.
+3. Under **Artifacts**, at the bottom of the page, tap **para-debug.apk**, about 63 MB. If it isn't there, turn on the browser's "Desktop site".
 4. If an older Para is on the phone, uninstall it first. Each build is signed with a throwaway key of its own, so Android won't put one over another.
 5. Open the download. Android asks once whether the browser may install apps: allow it, then tap **Install**. If Play Protect warns that it doesn't know the app, choose to install it anyway.
 
