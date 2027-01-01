@@ -77,10 +77,7 @@ internal fun MapPane(
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
     FramePlace(opened, framing)
-    LaunchedEffect(framing.asked) {
-        // The map stays on what was framed when the commuter moves.
-        if (framing.asked > 0) location.letGo()
-    }
+    val goal = goalOf(opened, framing, camera, location)
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
     ParaMap(
@@ -101,14 +98,19 @@ internal fun MapPane(
                 ).withCommuter(location, near, opened),
         room = room,
         isFollowing = isFollowing,
+        goal = goal,
+        onSetOut = camera::onSetOut,
         opensAt = opensAt,
         onDrawn = camera::onOpened,
         onCameraRest = { at, middleInSight ->
+            // Arriving is no news either: the list is still the one of this place.
+            val wasAway = camera.isAway
             camera.onCameraRest(at)
-            near.onMapRest(middleInSight)
+            if (!wasAway) near.onMapRest(middleInSight)
         },
         onMoveByHand = {
             location.letGo()
+            camera.onTakenElsewhere()
             near.onMapMoveByHand()
             framing.leave()
         },
@@ -138,7 +140,7 @@ private fun Loading(
     MapLoader(isLoading = state == MapState.Loading || isOnItsWay, room)
 }
 
-/** A place found by a search may be anywhere, so the map goes to it. Opening a route moves nothing. */
+/** A place found by a search may be anywhere, so the map goes to it. */
 @Composable
 private fun FramePlace(
     opened: Opened,

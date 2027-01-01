@@ -38,13 +38,18 @@ import ph.para.shared.model.PublishedMap
  * The routes that can be caught near a point.
  *
  * @property isFromMiddle near the middle of the map in sight, and not the commuter.
+ * @property at the point they are near. It may be the commuter's.
  * @property turn goes up each time they are worked out anew, for a list to start from its top.
  */
 data class NearRoutes(
     val cards: List<NearRouteCard> = emptyList(),
     val isFromMiddle: Boolean = false,
     val turn: Int = 0,
-)
+    val at: LngLat? = null,
+) {
+    /** Without the point or the routes, which tell where it is, so that no log carries them. */
+    override fun toString(): String = "NearRoutes(${cards.size} cards)"
+}
 
 /** What the point is worked out from. Kept in memory only, and in no text a log could carry. */
 private class Whereabouts(
@@ -171,6 +176,7 @@ class NearViewModel(
                     .map { nearRouteCard(it, fares, date) },
             isFromMiddle = isFromMiddle,
             turn = ++turn,
+            at = at,
         )
     }
 }

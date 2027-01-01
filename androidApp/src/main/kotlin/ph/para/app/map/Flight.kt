@@ -60,4 +60,4 @@ internal fun flightMs(
 }
 
 /** How far down the world a latitude is, from nought to one. */
-private fun mercator(at: LngLat): Double = (1 - asinh(tan(Math.toRadians(at.lat))) / PI) / 2
+internal fun mercator(at: LngLat): Double = (1 - asinh(tan(Math.toRadians(at.lat))) / PI) / 2
