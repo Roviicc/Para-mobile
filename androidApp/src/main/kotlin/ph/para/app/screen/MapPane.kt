@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ph.para.app.loader.MapLoader
 import ph.para.app.location.LocationState
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
@@ -26,6 +27,7 @@ import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
 import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
+import ph.para.app.published.MapState
 import ph.para.app.published.TodaysFares
 import ph.para.app.trip.OpenTrip
 import ph.para.app.trip.tripMarks
@@ -47,7 +49,7 @@ import ph.para.shared.model.PublishedMap
  */
 @Composable
 internal fun MapPane(
-    map: PublishedMap?,
+    state: MapState,
     fares: TodaysFares?,
     opened: Opened,
     picks: Set<ModePick>,
@@ -61,6 +63,7 @@ internal fun MapPane(
     onTap: (List<Direction>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val map = (state as? MapState.Ready)?.map
     val basemap by streets.state.collectAsStateWithLifecycle()
     val landmarks by streets.landmarks.collectAsStateWithLifecycle()
     val opensAt by camera.camera.collectAsStateWithLifecycle()
@@ -77,6 +80,8 @@ internal fun MapPane(
     }
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
+    // Kept as the phone is turned, when the streets are on their way again for a moment.
+    var hasDrawn by rememberSaveable { mutableStateOf(false) }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
         contents =
@@ -95,6 +100,7 @@ internal fun MapPane(
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
+        onDrawn = { hasDrawn = true },
         onCameraRest = { at, middleInSight ->
             camera.onCameraRest(at)
             near.onMapRest(middleInSight)
@@ -112,6 +118,8 @@ internal fun MapPane(
         },
         modifier = modifier,
     )
+    val isOnItsWay = !hasDrawn && basemap != BasemapState.Missing
+    MapLoader(isLoading = state == MapState.Loading || isOnItsWay)
 }
 
 /** A place found by a search may be anywhere, so the map goes to it. Opening a route moves nothing. */

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Para's src/features/routes/map/jeepney.svg, by design-tokens/icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="80dp"
+    android:viewportWidth="160"
+    android:viewportHeight="80">
+    <path android:fillColor="#1E1E1E" android:pathData="M48 58.5L47 62.5L44.5 65.5L40 67.5H36L32 65.5L29 62.5L28 58L28.5 54L31.5 50L36 48L40.5 48.5L44.5 50.5L47 54L48 58.5Z" />
+    <path android:fillColor="#E5E5E5" android:pathData="M43 58L41.5 61L39 62.5L36 62L33.5 59.5V56.5L36 54L39 53.5L42 55L43 58Z" />
+    <path android:fillColor="#1E1E1E" android:pathData="M34 58L36.5 59L39.5 58.5L42.5 58L39.5 57L36.5 57.5L34 58ZM38 54L37 56.5V59.5L38 62.5L39 59.5V56.5L38 54Z" />
+</vector>

@@ -28,6 +28,7 @@ import ph.para.shared.model.LngLat
  * @param room how much of it is covered, for where the app moves it to.
  * @param isFollowing keeps the camera on the commuter's dot.
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
+ * @param onDrawn the streets are on the map, with the app's layers.
  * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
  *   that of what is not covered now, which the camera may have been set for another card's height.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
@@ -40,6 +41,7 @@ internal fun ParaMap(
     room: MapRoom,
     isFollowing: Boolean,
     opensAt: MapCamera?,
+    onDrawn: () -> Unit,
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
@@ -91,7 +93,9 @@ internal fun ParaMap(
                 opensAt.toCameraPosition(currentRoom.toPixels(density))
         }
     }
-    rememberStyle(mapView, basemap)?.let { Drawn(it, contents) }
+    val style = rememberStyle(mapView, basemap)
+    style?.let { Drawn(it, contents) }
+    LaunchedEffect(style) { if (style != null) onDrawn() }
     MovedTo(mapView, contents, room, isFollowing)
 
     AndroidView(

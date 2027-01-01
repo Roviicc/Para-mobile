@@ -96,7 +96,7 @@ fun ParaApp(
         modifier = modifier,
         map = { room ->
             MapPane(
-                map = map,
+                state = state,
                 fares = fares,
                 opened = opened,
                 picks = picks,

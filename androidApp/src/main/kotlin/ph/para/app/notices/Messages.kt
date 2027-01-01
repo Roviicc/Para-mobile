@@ -17,7 +17,8 @@ internal fun mapMessage(
     val tryAgain = Message.Action(stringResource(R.string.try_again), onTryAgain)
     return when (state) {
         MapState.Loading -> {
-            Message(stringResource(R.string.map_loading))
+            // The map's loader says so, in the map's place.
+            null
         }
 
         MapState.Empty -> {
