@@ -100,7 +100,8 @@ private fun TripSheet(
             card.loopName?.let { stringResource(R.string.trip_loop_title, it) }
                 ?: stringResource(R.string.trip_title, card.from, card.to)
         } ?: stringResource(R.string.trip_loading)
-    CardSheet(title, isDocked, sheet) { room ->
+    val scrolled = rememberScrollState()
+    CardSheet(title, isDocked, sheet, list = scrolled) { room ->
         when {
             shown != null -> {
                 TripBody(
@@ -108,6 +109,7 @@ private fun TripSheet(
                     signboards = shown.direction.signboards,
                     isDiscounted = isDiscounted,
                     onDiscounted = { isDiscounted = it },
+                    scrolled = scrolled,
                     listEnd = room.listEnd,
                     onSwitch = {
                         shown.card.otherWay?.let { shell.turnTo(Destination.Route(it.id)) }

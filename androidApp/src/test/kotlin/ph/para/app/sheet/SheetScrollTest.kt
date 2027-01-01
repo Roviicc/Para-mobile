@@ -37,7 +37,7 @@ class SheetScrollTest {
 
     private fun show() {
         rule.setContent {
-            CardSheet("Routes", isDocked = false, state) {
+            CardSheet("Routes", isDocked = false, state, list = list) {
                 LazyColumn(state = list) {
                     items(count = 40) { Box(Modifier.fillMaxWidth().height(60.dp)) }
                 }
