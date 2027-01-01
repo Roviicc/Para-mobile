@@ -52,7 +52,7 @@ class MemoryOfflineMaps(
 
             override suspend fun removeReplaced() = Unit
 
-            override suspend fun removeUnfinished(except: OfflineMap) = Unit
+            override suspend fun removeUnfinished(except: OfflineMap?) = Unit
 
             override suspend fun removeAll() {
                 this@MemoryOfflineMaps.kept = null
