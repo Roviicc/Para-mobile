@@ -27,6 +27,7 @@ import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.MapContents
 import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
+import ph.para.app.map.SheetOnMap
 import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
 import ph.para.app.published.MapState
@@ -47,6 +48,7 @@ import ph.para.shared.model.PublishedMap
 /**
  * Joins the map to the state it draws.
  *
+ * @param sheet what covers the map's foot, which takes the map along as it moves.
  * @param opened an open route is drawn alone, and a list's routes are lit over the rest.
  */
 @Composable
@@ -56,6 +58,7 @@ internal fun MapPane(
     opened: Opened,
     picks: Set<ModePick>,
     room: MapRoom,
+    sheet: SheetOnMap?,
     streets: BasemapViewModel,
     camera: MapCameraViewModel,
     location: LocationViewModel,
@@ -97,6 +100,7 @@ internal fun MapPane(
                     isFrameFlownTo = trip == null,
                 ).withCommuter(location, near, opened),
         room = room,
+        sheet = sheet,
         isFollowing = isFollowing,
         goal = goal,
         onSetOut = camera::onSetOut,
@@ -106,7 +110,7 @@ internal fun MapPane(
             // Arriving is no news either: the list is still the one of this place.
             val wasAway = camera.isAway
             camera.onCameraRest(at)
-            if (!wasAway) near.onMapRest(middleInSight)
+            if (!wasAway && middleInSight != null) near.onMapRest(middleInSight)
         },
         onMoveByHand = {
             location.letGo()

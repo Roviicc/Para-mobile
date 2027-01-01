@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -38,7 +39,8 @@ class ShellViewModel(
     private val trips: TripWatch,
 ) : ViewModel() {
     /** Opened one over another, the newest last. The routes are under them all. */
-    private val opened = MutableStateFlow(openedBefore())
+    private val mutableOpened = MutableStateFlow(openedBefore())
+    val opened: StateFlow<List<Destination>> = mutableOpened.asStateFlow()
     private val tries = MutableStateFlow(0)
 
     val destination: StateFlow<Destination> =
@@ -148,7 +150,7 @@ class ShellViewModel(
     }
 
     private fun setOpened(now: List<Destination>) {
-        opened.value = now
+        mutableOpened.value = now
         savedState[OPENED] = Json.encodeToString(now)
     }
 

@@ -48,7 +48,8 @@ private const val MOVING_ALPHA = 0.5f
  *
  * @param flight the one it is to make, out of the dot or home. Null while it rests in its place.
  * @param isMapMoving it is paler meanwhile.
- * @param sight what of the map is not covered, in pixels. Its place is the middle.
+ * @param sight what of the map is not covered, in pixels.
+ * @param at its place, in pixels: the point it marks, or the middle of [sight].
  * @param dotAt where the dot is, in pixels. Null with none, and then nothing flies.
  * @param onLanded the flight is over, or there was none to make.
  */
@@ -57,6 +58,7 @@ internal fun MiddleGhost(
     flight: SoulFlight?,
     isMapMoving: Boolean,
     sight: () -> Rect?,
+    at: () -> Offset?,
     dotAt: () -> Offset?,
     onLanded: () -> Unit,
     modifier: Modifier = Modifier,
@@ -64,7 +66,7 @@ internal fun MiddleGhost(
     val isStill = LocalIsStill.current
     val ms by rememberRunningMs(isRunning = !isStill)
     val shape = remember { PathParser().parsePathString(SHAPE).toPath() }
-    val pose = rememberPose(flight, sight, dotAt, onLanded)
+    val pose = rememberPose(flight, sight, at, dotAt, onLanded)
     val alpha by animateFloatAsState(
         targetValue = if (isMapMoving) MOVING_ALPHA else 1f,
         animationSpec = tween(ParaMotion.BASE_MS, easing = ParaMotion.move),
@@ -72,12 +74,12 @@ internal fun MiddleGhost(
     )
     Canvas(
         modifier.size(DRAWN).graphicsLayer {
-            val place = sight()?.center
+            val place = at()
             val now = pose() ?: SoulPose.Rest
             this.alpha = if (place == null) 0f else 1f
-            val at = (place ?: Offset.Zero) + now.offset
-            translationX = at.x - size.width / 2
-            translationY = at.y - size.height / 2
+            val middle = (place ?: Offset.Zero) + now.offset
+            translationX = middle.x - size.width / 2
+            translationY = middle.y - size.height / 2
             scaleX = now.scale * SHOWN
             scaleY = scaleX
             clip = false
@@ -99,19 +101,22 @@ internal fun MiddleGhost(
 private fun rememberPose(
     flight: SoulFlight?,
     sight: () -> Rect?,
+    at: () -> Offset?,
     dotAt: () -> Offset?,
     onLanded: () -> Unit,
 ): () -> SoulPose? {
     val isStill = LocalIsStill.current
     val currentOnLanded by rememberUpdatedState(onLanded)
+    val currentAt by rememberUpdatedState(at)
     val currentDotAt by rememberUpdatedState(dotAt)
 
     /** How far off its place the dot is, held on the edge of what is in sight. */
     fun toDot(): Offset? {
         val box = sight() ?: return null
         val dot = currentDotAt() ?: return null
+        val place = currentAt() ?: return null
         val x = dot.x.coerceIn(box.left, box.right)
-        return Offset(x, dot.y.coerceIn(box.top, box.bottom)) - box.center
+        return Offset(x, dot.y.coerceIn(box.top, box.bottom)) - place
     }
     // In the dot from its first frame, or it would be seen in its place before it flew there.
     var pose by remember {

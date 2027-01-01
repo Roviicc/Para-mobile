@@ -38,7 +38,16 @@ internal class SheetState(
     var rest: SheetRest by mutableStateOf(opensAt)
         private set
 
-    private var shown by mutableFloatStateOf(UNMEASURED)
+    /** Told at once as it moves, for what has to move in the same frame, and as it comes to rest. */
+    var onMove: () -> Unit = {}
+
+    private var stands by mutableFloatStateOf(UNMEASURED)
+    private var shown: Float
+        get() = stands
+        set(value) {
+            stands = value
+            onMove()
+        }
     private var mapDp by mutableFloatStateOf(0f)
     private var heights by mutableStateOf(SheetHeights(0f, 0f))
     private var glide: Job? = null
@@ -50,12 +59,24 @@ internal class SheetState(
     var isCaught = false
         private set
 
+    /** A finger has it, and has not let it go. */
+    var isHeld = false
+        private set
+
+    /** On its way to a rest by itself. */
+    val isGliding: Boolean
+        get() = glide?.isActive == true
+
     /** Carried on by a throw. A finger that comes down on it then stops it. */
     var isCoasting = false
         private set
 
     /** Where a finger brings it to an end, for the hand to feel. */
     val ends = SheetEnds()
+
+    /** Whether it has been told how tall it is. It stands nowhere before that. */
+    val isMeasured: Boolean
+        get() = shown != UNMEASURED
 
     /** How much of it shows now, in dp, as it is dragged or glides. */
     val shownDp: Float
@@ -64,6 +85,10 @@ internal class SheetState(
     /** How much of it shows once it rests, in dp. */
     val restingDp: Float
         get() = rest.shownDp(mapDp, heights)
+
+    /** It stands where it rests, and is not about to go elsewhere. */
+    val isAtRest: Boolean
+        get() = !isHeld && !isGliding && shown == restingDp
 
     val isFull: Boolean
         get() = shown >= heights.full - 1
@@ -88,6 +113,7 @@ internal class SheetState(
     fun catch() {
         hold()
         isCaught = true
+        isHeld = true
     }
 
     /** Stops it where it is, and says where it was going until something else is said. */
@@ -106,6 +132,7 @@ internal class SheetState(
     /** Follows a finger up by so many dp, or down. Returns how far it went before its end. */
     fun dragBy(upDp: Float): Float {
         hold()
+        isHeld = true
         val from = shown
         shown = (from + upDp).coerceIn(heights.low, heights.full)
         ends.onMove(from, shown, heights)
@@ -132,6 +159,7 @@ internal class SheetState(
                 payOwed()
             }
         if (hasArrived) ends.onMove(from, shown, heights)
+        onMove()
         return if (hasArrived) landing.speedLeft else 0f
     }
 
@@ -143,6 +171,7 @@ internal class SheetState(
         if (rest != null) this.rest = rest
         ends.goTo(this.rest)
         glideTo(restingDp)
+        onMove()
     }
 
     /** @return whether it got there, and was not caught on the way. */
@@ -154,6 +183,7 @@ internal class SheetState(
         coroutineScope {
             glide?.cancel()
             isCaught = false
+            isHeld = false
             if (shown == toDp) return@coroutineScope true
             isCoasting = coast != null
             val spec =
