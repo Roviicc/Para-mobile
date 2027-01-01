@@ -46,7 +46,7 @@ internal fun PlaceholderRoute(
             return@Column
         }
         BasicText(endsOf(direction))
-        lineWords(direction, line)?.let { AnnouncedText(it) }
+        Announced { lineWords(direction, line)?.let { BasicText(it) } }
         if (line == LineState.Failed) {
             PlaceholderButton(stringResource(R.string.try_line_again), onTryAgain)
         }

@@ -152,6 +152,7 @@ class ShellViewModelTest {
             viewModel.open(Destination.Route("120"))
             viewModel.open(Destination.Route("120"))
             viewModel.back()
+            advanceUntilIdle()
             assertEquals(Destination.Routes, viewModel.destination.value)
         }
 
