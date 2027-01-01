@@ -3,6 +3,7 @@ package ph.para.app.map
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import ph.para.shared.model.LngLat
  * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
  *   that of what is not covered now, which the camera may have been set for another card's height.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
+ * @param onAllDrawn the streets in sight and the routes are both drawn. It may come again.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
  */
 @Composable
@@ -50,6 +52,7 @@ internal fun ParaMap(
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
+    onAllDrawn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.map_description)
@@ -76,6 +79,7 @@ internal fun ParaMap(
     val ghost = rememberGhostRound(contents)
     val style = rememberStyle(mapView, basemap)
     style?.let {
+        TellsOnceDrawn(mapView, it, contents, onAllDrawn)
         Drawn(it, contents, isSpent = ghost.isOut)
         PoppingMarks(it, contents.markedTrip)
         FlowingChevrons(it, contents.lit, camera)
@@ -188,6 +192,51 @@ private fun rememberStyle(
         }
     }
     return style
+}
+
+/**
+ * The library says of each frame whether all that is in sight was in it. That is true of the streets
+ * alone too, and with streets that failed left out. So it counts from when the library has taken the
+ * routes in, and with no tile missing.
+ */
+@Composable
+private fun TellsOnceDrawn(
+    mapView: MapView,
+    style: Style,
+    contents: MapContents,
+    onAllDrawn: () -> Unit,
+) {
+    val currentOnAllDrawn by rememberUpdatedState(onAllDrawn)
+    // An open trip is alone on the map.
+    val source =
+        when {
+            contents.resting.isNotEmpty() -> ROUTES
+            contents.lit.isNotEmpty() -> LIT
+            else -> null
+        }
+    // From before the routes are in, as the streets' tiles may fail first.
+    val missing = remember(mapView) { MissingTiles() }
+    DisposableEffect(mapView, missing) {
+        mapView.addOnTileActionListener(missing)
+        onDispose { mapView.removeOnTileActionListener(missing) }
+    }
+    DisposableEffect(mapView, style, source) {
+        var hasRoutes = false
+        val onSource =
+            MapView.OnSourceChangedListener { changed ->
+                if (changed == source) hasRoutes = true
+            }
+        val onFrame =
+            MapView.OnDidFinishRenderingFrameListener { isWhole, _, _ ->
+                if (isWhole && hasRoutes && !missing.isAny) currentOnAllDrawn()
+            }
+        mapView.addOnSourceChangedListener(onSource)
+        mapView.addOnDidFinishRenderingFrameListener(onFrame)
+        onDispose {
+            mapView.removeOnSourceChangedListener(onSource)
+            mapView.removeOnDidFinishRenderingFrameListener(onFrame)
+        }
+    }
 }
 
 /** Keeps the app's layers showing what they should. */
