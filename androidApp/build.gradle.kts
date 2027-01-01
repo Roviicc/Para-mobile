@@ -78,13 +78,13 @@ dependencies {
     testImplementation(libs.robolectric)
 }
 
-// ShippedFaresTest reads both copies of the fares as files.
 tasks.withType<Test>().configureEach {
     // Robolectric stands in for Android's own part of Java, which Java 21 keeps closed.
     jvmArgs(
         "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
         "--add-opens=java.base/java.io=ALL-UNNAMED",
     )
+    // ShippedFaresTest reads both copies of the fares as files.
     inputs
         .files(
             "src/main/assets/published/fares.v1.json",

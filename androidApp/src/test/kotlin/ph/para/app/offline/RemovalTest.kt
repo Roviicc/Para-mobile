@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -13,7 +14,6 @@ import androidx.compose.ui.test.performTouchInput
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import ph.para.app.EmptyActivity
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +39,11 @@ class RemovalTest {
     }
 
     private fun boundsOf(words: String) =
-        rule.onNodeWithText(words).fetchSemanticsNode().boundsInRoot
+        rule
+            .onNodeWithText(words)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
 
     private fun tap(at: Offset) {
         rule.onRoot().performTouchInput { click(at) }
@@ -55,16 +59,20 @@ class RemovalTest {
         assertEquals(false, asked.overlaps(boundsOf("Remove")))
     }
 
-    /** With letters so large that Remove comes under the finger, or wherever else it is tapped. */
+    /** Where Remove does come under the finger, as large letters can have it. */
     @Test
-    @Config(fontScale = 2f)
     fun aSecondTapOnRemoveItselfRemovesNothing() {
         show()
         tap(boundsOf("Remove offline map").center)
         rule.mainClock.advanceTimeBy(DOUBLE_TAP_MS)
-        tap(boundsOf("Remove").center)
+        val remove = boundsOf("Remove").center
+        tap(remove)
         assertEquals(0, removed)
         assertEquals(true, isRemoving)
+        // The same tap, later, is an answer.
+        rule.mainClock.advanceTimeBy(SECOND_TAP_MS)
+        tap(remove)
+        assertEquals(1, removed)
     }
 
     @Test
