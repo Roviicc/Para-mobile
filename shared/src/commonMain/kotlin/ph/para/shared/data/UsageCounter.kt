@@ -62,12 +62,13 @@ public class UsageCounter(
     /**
      * Makes a day that is over into a note, and lets go of what is too old to send.
      *
-     * @return what is kept now. Fails where the phone can't keep it.
+     * @return what is kept now. Fails where the phone can't keep it, and always finds that out: a note
+     *   sent by a phone that can't let go of it after would be sent again and again.
      */
     public suspend fun closeDay(): UsageLog {
         val today = manilaDay(clock.now())
         return withContext(inOrder) {
-            change {
+            change(isWrittenAnyway = true) {
                 val log = if (it.isDayOver(today)) it.confirmedMap(mapConfirmedAt()) else it
                 log.withDayOver(today)
             }
@@ -79,11 +80,14 @@ public class UsageCounter(
         withContext(inOrder) { change { it.copy(unsent = it.unsent - note) } }
 
     /** What is not written is not counted, so that the phone never holds two accounts of a day. */
-    private suspend fun change(step: suspend (UsageLog) -> UsageLog): UsageLog =
+    private suspend fun change(
+        isWrittenAnyway: Boolean = false,
+        step: suspend (UsageLog) -> UsageLog,
+    ): UsageLog =
         changing.withLock {
             val before = log ?: read().also { log = it }
             val next = step(before)
-            if (next != before) {
+            if (next != before || isWrittenAnyway) {
                 store.write(LogJson.encodeToString(next))
                 log = next
             }

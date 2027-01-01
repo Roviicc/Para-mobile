@@ -255,6 +255,22 @@ class UsageSendingTest {
         }
 
     @Test
+    fun aPhoneThatFilledUpAfterTheNoteWasMadeDoesNotSendIt() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            status = null
+            phone.sending.run(failed = null)
+            assertEquals(1, kept.unsent.size)
+            asked.clear()
+            status = HttpStatusCode.NoContent
+            store.isFull = true
+            assertNotNull(phone.sending.run(failed = null))
+            assertEquals(emptyList(), asked)
+        }
+
+    @Test
     fun aWaitNoOneCouldMeanIsNoLongerThanANoteIsKept() =
         test {
             val phone = Phone(this)

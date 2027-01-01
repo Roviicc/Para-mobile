@@ -7,8 +7,10 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import androidx.work.workDataOf
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -65,12 +67,14 @@ class SendsNotes(
      *
      * Android stops the work when the signal goes, and runs it again the moment it is back. A note
      * on its way then is seen through all the same, and the next is put in place of that second run,
-     * or a poor signal would send it over and over.
+     * or a poor signal would send it over and over. That run may have begun by then, and waits here.
      */
     suspend fun send(
         failed: FailedTries?,
         isStopped: () -> Boolean,
     ) = oneAtATime.withLock {
+        // Replaced while it waited, or not begun: Android runs it again itself.
+        if (isStopped()) return@withLock
         withContext(NonCancellable) {
             sending?.run(failed)?.let {
                 val isToRunAgain = isStopped()
@@ -81,7 +85,7 @@ class SendsNotes(
                     } else {
                         ExistingWorkPolicy.APPEND_OR_REPLACE
                     },
-                )
+                ).await()
             }
         }
     }
@@ -89,7 +93,7 @@ class SendsNotes(
     private fun enqueue(
         next: NextSending,
         policy: ExistingWorkPolicy,
-    ) {
+    ): Operation {
         val withASignal =
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val wait = (next.at - Clock.System.now()).inWholeMilliseconds.coerceAtLeast(0)
@@ -99,7 +103,7 @@ class SendsNotes(
                 .setConstraints(withASignal)
                 .setInputData(dataOf(next.failed))
                 .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(NAME, policy, request)
+        return WorkManager.getInstance(context).enqueueUniqueWork(NAME, policy, request)
     }
 }
 
