@@ -26,6 +26,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -340,6 +341,7 @@ class OfflineMapSourceTest {
             val updated = sourceOf(store)
             updated.load()
             assertNull(updated.kept.value)
+            assertTrue(updated.lacksLetters)
 
             // Broken off after some of them, the rest still come.
             lettersUntilTheSignalDrops = 2
@@ -354,6 +356,7 @@ class OfflineMapSourceTest {
             assertEquals(256, its.size)
             assertEquals(5, its.values.count { it.isNotEmpty() })
             assertNotNull(updated.kept.value)
+            assertFalse(updated.lacksLetters)
         }
 
     @Test
