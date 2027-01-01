@@ -5,8 +5,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -45,12 +47,19 @@ internal fun Modifier.surface(
     shape: Shape,
     color: Color,
     shadows: List<ShadowLayer> = emptyList(),
+): Modifier = surface(shape, SolidColor(color), shadows)
+
+/** As the other, for a shape filled with a gradient. */
+internal fun Modifier.surface(
+    shape: Shape,
+    fill: Brush,
+    shadows: List<ShadowLayer> = emptyList(),
 ): Modifier {
     // CSS draws the first layer on top, and a modifier draws over the one before it.
     val (sunk, cast) = shadows.asReversed().partition { it.isInset }
     val lifted = cast.fold(this) { onto, layer -> onto.dropShadow(shape, layer.toShadow()) }
     return sunk
-        .fold(lifted.background(color, shape)) { onto, layer ->
+        .fold(lifted.background(fill, shape)) { onto, layer ->
             onto.innerShadow(shape, layer.toShadow())
         }.clip(shape)
 }
