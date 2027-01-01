@@ -98,7 +98,7 @@ fun ParaApp(
     AskedOnStart(published, priced)
     CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
     LaunchedEffect(map, picks) { search.show(map, picks) }
-    // Before the cards' own and that of what covers them, so that Back closes the newest first.
+    // The last that Back closes: the cards, and then what covers them, come after it.
     BackHandler(enabled = isSearching, onBack = search::close)
 
     CommuterScreen(
