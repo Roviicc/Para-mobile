@@ -96,10 +96,10 @@ internal fun MessageCard(
 @Composable
 private fun SmallCard(
     message: Message,
-    card: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        card.padding(start = 12.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
+        modifier.padding(start = 12.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
