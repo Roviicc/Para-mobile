@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 class BasemapViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private var isOnline = true
+    private var isRefusing = false
     private val asked = mutableListOf<String>()
 
     private object NoPictures : BasemapDressing {
@@ -44,13 +46,20 @@ class BasemapViewModelTest {
                 addHandler { request ->
                     asked += request.url.segments.last()
                     if (!isOnline) throw IOException("No network")
+                    if (isRefusing) return@addHandler respond("", HttpStatusCode.TooManyRequests)
                     respond(
                         """{"schema":1,"sources":{},"layers":[],
                           "landmarks":[["w1","mall",121,14,11,40,"Mega"]]}""",
                     )
                 }
             }
-        val source = BasemapSource(HttpClient(MockEngine(engine)), MemoryStore(), dispatcher)
+        val source =
+            BasemapSource(
+                HttpClient(MockEngine(engine)),
+                MemoryStore(),
+                dispatcher,
+                dispatcher.scheduler.timeSource,
+            )
         return BasemapViewModel(source, NoPictures, dispatcher)
     }
 
@@ -89,5 +98,22 @@ class BasemapViewModelTest {
             advanceTimeBy(1.seconds)
             assertIs<BasemapState.Ready>(viewModel.state.value)
             assertEquals(listOf("positron"), asked)
+        }
+
+    @Test
+    fun aRefusedMapWaitsTheServersTimeAndThenComes() =
+        runTest(dispatcher) {
+            isRefusing = true
+            val viewModel = viewModel()
+            show(viewModel.state)
+            show(viewModel.landmarks)
+            advanceTimeBy(50.seconds)
+            assertEquals(BasemapState.Missing, viewModel.state.value)
+            assertEquals(2, asked.size)
+            isRefusing = false
+            advanceTimeBy(30.seconds)
+            assertIs<BasemapState.Ready>(viewModel.state.value)
+            assertEquals(listOf("Mega"), viewModel.landmarks.value.map { it.name })
+            assertEquals(4, asked.size)
         }
 }

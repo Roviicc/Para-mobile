@@ -131,7 +131,10 @@ private fun AskedOnStart(
     LifecycleStartEffect(published, priced) {
         published.refresh()
         priced.refresh()
-        onStopOrDispose {}
+        onStopOrDispose {
+            published.leave()
+            priced.leave()
+        }
     }
 }
 

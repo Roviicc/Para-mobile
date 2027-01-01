@@ -8,12 +8,13 @@
     <string name="map_description">Map of Para’s routes</string>
     <string name="map_credits">© OpenStreetMap contributors · © OpenMapTiles.org · © Para contributors</string>
     <string name="basemap_missing">The streets could not load</string>
-    <string name="basemap_missing_why">The map shows once there is a connection.</string>
+    <string name="basemap_missing_why">Para keeps trying by itself.</string>
     <string name="map_loading">Loading the routes…</string>
     <string name="map_empty">There are no routes on the map</string>
     <string name="map_empty_why">Try again in a little while.</string>
     <string name="map_unavailable">The routes could not load</string>
     <string name="map_unavailable_why">Check your connection and try again.</string>
+    <string name="map_busy_why">Too many phones are asking at once. Para will try again by itself in about a minute.</string>
     <string name="map_too_new">This map needs a newer Para</string>
     <string name="map_too_new_why">Update the app to see it.</string>
     <string name="map_unreadable">The routes could not be read</string>

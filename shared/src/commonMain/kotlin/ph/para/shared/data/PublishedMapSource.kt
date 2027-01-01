@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ph.para.shared.model.LineFile
 import ph.para.shared.model.PublishedMap
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 /** What is known of how new a map on the phone is. */
 public enum class Freshness {
@@ -31,10 +33,16 @@ public data class LoadedMap(
     val freshness: Freshness,
 )
 
-/** The file did not come, and no copy of it is kept. Asking again may help. */
+/**
+ * The file did not come, and no copy of it is kept. Asking again may help.
+ *
+ * @property askAgainIn how long its server is to be left alone, as it was asked for too much. Asking
+ *   sooner sends nothing. Null when the server did not say so.
+ */
 public class FileUnavailableException(
     message: String,
     cause: Throwable? = null,
+    public val askAgainIn: Duration? = null,
 ) : Exception(message, cause)
 
 /**
@@ -44,13 +52,15 @@ public class FileUnavailableException(
  * @param client the app's own, with its platform's engine. Open for as long as this is used.
  * @param store where the copies are kept. A new map is shown once it is written, so write promptly.
  * @param dispatcher what files are read on. Never the main thread's.
+ * @param time what a refused file's wait is measured by.
  */
 public class PublishedMapSource(
     client: HttpClient,
     store: MapFileStore,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    time: TimeSource = TimeSource.Monotonic,
 ) {
-    private val files = MapFiles(client, store)
+    private val files = MapFiles(client, store, time)
 
     /**
      * The map: the kept copy at once, when there is one, then how it stands with the site's. A slow
@@ -91,6 +101,12 @@ public class PublishedMapSource(
                 }
             }
         }.flowOn(dispatcher)
+
+    /**
+     * How long until the site may be asked for the map again, as it refused the last asking: nought
+     * once the wait is over. Null when it did not. Collecting [map] sooner gives the kept copy and sends nothing.
+     */
+    public fun mapRefusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.INDEX_URL)
 
     /**
      * A direction's line file: the site's, or the kept copy when the site gives none in time.

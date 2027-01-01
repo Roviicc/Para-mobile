@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -35,6 +36,8 @@ import kotlin.time.Duration.Companion.seconds
 class ShellViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private var isOnline = true
+    private var isRefusing = false
+    private var asked = 0
     private val slow = mutableSetOf<String>()
 
     @BeforeTest
@@ -49,7 +52,9 @@ class ShellViewModelTest {
             MockEngineConfig().apply {
                 dispatcher = this@ShellViewModelTest.dispatcher
                 addHandler { request ->
+                    asked++
                     if (!isOnline) throw IOException("No network")
+                    if (isRefusing) return@addHandler respond("", HttpStatusCode.TooManyRequests)
                     val id =
                         request.url.segments
                             .last()
@@ -61,7 +66,13 @@ class ShellViewModelTest {
                     )
                 }
             }
-        val source = PublishedMapSource(HttpClient(MockEngine(engine)), MemoryStore(), dispatcher)
+        val source =
+            PublishedMapSource(
+                HttpClient(MockEngine(engine)),
+                MemoryStore(),
+                dispatcher,
+                dispatcher.scheduler.timeSource,
+            )
         return ShellViewModel(savedState, source)
     }
 
@@ -205,5 +216,66 @@ class ShellViewModelTest {
             viewModel.back()
             advanceUntilIdle()
             assertEquals(Destination.Route("120"), viewModel.destination.value)
+        }
+
+    @Test
+    fun aRefusedLineHasNotFailedAndComesByItself() =
+        test {
+            isRefusing = true
+            val viewModel = viewModel()
+            backgroundScope.launch { viewModel.line.collect {} }
+            viewModel.open(Destination.Route("120"))
+            advanceTimeBy(50.seconds)
+            assertEquals(LineState.Loading, viewModel.line.value)
+            assertEquals(1, asked)
+            isRefusing = false
+            advanceTimeBy(30.seconds)
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+            assertEquals(2, asked)
+        }
+
+    @Test
+    fun aRefusedLineIsNotAskedForOnceItsRouteIsClosed() =
+        test {
+            isRefusing = true
+            val viewModel = viewModel()
+            backgroundScope.launch { viewModel.line.collect {} }
+            viewModel.open(Destination.Route("120"))
+            advanceTimeBy(50.seconds)
+            viewModel.back()
+            advanceTimeBy(300.seconds)
+            assertEquals(1, asked)
+        }
+
+    @Test
+    fun aRefusedLineIsNotAskedForWhileTheAppIsAway() =
+        test {
+            isRefusing = true
+            val viewModel = viewModel()
+            val screen = backgroundScope.launch { viewModel.line.collect {} }
+            viewModel.open(Destination.Route("120"))
+            advanceTimeBy(50.seconds)
+            screen.cancel()
+            isRefusing = false
+            advanceTimeBy(300.seconds)
+            assertEquals(1, asked)
+            show(viewModel)
+            advanceTimeBy(5.seconds)
+            assertEquals(2, asked)
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+        }
+
+    @Test
+    fun aLineThatCameIsNotAskedForAgainWhenTheAppComesBack() =
+        test {
+            val viewModel = viewModel()
+            viewModel.open(Destination.Route("120"))
+            val screen = backgroundScope.launch { viewModel.line.collect {} }
+            advanceUntilIdle()
+            screen.cancel()
+            advanceUntilIdle()
+            show(viewModel)
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+            assertEquals(1, asked)
         }
 }

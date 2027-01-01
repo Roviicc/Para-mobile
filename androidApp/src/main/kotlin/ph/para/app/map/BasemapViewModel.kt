@@ -42,31 +42,35 @@ class BasemapViewModel(
 
     private suspend fun FlowCollector<BasemapState>.askUntilItComes() {
         while (loaded == null) {
-            val ready = ask()
-            loaded = ready
-            emit(ready ?: BasemapState.Missing)
-            if (ready == null) delay(ASKS_AGAIN_AFTER)
+            val wait =
+                try {
+                    val ready = ask()
+                    loaded = ready
+                    emit(ready)
+                    return
+                } catch (none: FileUnavailableException) {
+                    none.askAgainIn
+                } catch (_: RefusedFileException) {
+                    null
+                }
+            emit(BasemapState.Missing)
+            delay(wait ?: ASKS_AGAIN_AFTER)
         }
     }
 
-    private suspend fun ask(): BasemapState.Ready? =
-        try {
-            // Every one of the website's layers that the served style had, it had from this one.
-            val served = source.style(BasemapStyle.Positron)
-            val style = dressed(served, dressing.layers()).toString()
-            BasemapState.Ready(Basemap(style, dressing.pictures()))
-        } catch (_: FileUnavailableException) {
-            null
-        } catch (_: RefusedFileException) {
-            null
-        }
+    private suspend fun ask(): BasemapState.Ready {
+        // Every one of the website's layers that the served style had, it had from this one.
+        val served = source.style(BasemapStyle.Positron)
+        val style = dressed(served, dressing.layers()).toString()
+        return BasemapState.Ready(Basemap(style, dressing.pictures()))
+    }
 
     private suspend fun FlowCollector<List<MapLandmark>>.askForLandmarks() {
         while (landmarks.value.isEmpty()) {
             try {
                 emit(source.landmarks())
-            } catch (_: FileUnavailableException) {
-                delay(ASKS_AGAIN_AFTER)
+            } catch (none: FileUnavailableException) {
+                delay(none.askAgainIn ?: ASKS_AGAIN_AFTER)
             } catch (_: RefusedFileException) {
                 // Another shape: asking again can't help.
                 return

@@ -62,6 +62,8 @@ class PublishedMapViewModelTest {
     /** What the site gives. Null is no network. */
     private var site: String? = null
     private var siteTakes = 1.seconds
+    private var isRefusing = false
+    private var asked = 0
 
     @BeforeTest
     fun useTheTestsClock() = Dispatchers.setMain(dispatcher)
@@ -74,11 +76,19 @@ class PublishedMapViewModelTest {
             MockEngineConfig().apply {
                 dispatcher = this@PublishedMapViewModelTest.dispatcher
                 addHandler {
+                    asked++
                     delay(siteTakes)
+                    if (isRefusing) return@addHandler respond("", HttpStatusCode.TooManyRequests)
                     respond(site ?: throw IOException("No network"), HttpStatusCode.OK)
                 }
             }
-        val source = PublishedMapSource(HttpClient(MockEngine(engine)), store, dispatcher)
+        val source =
+            PublishedMapSource(
+                HttpClient(MockEngine(engine)),
+                store,
+                dispatcher,
+                dispatcher.scheduler.timeSource,
+            )
         val clock =
             object : Clock {
                 override fun now() = now
@@ -223,5 +233,61 @@ class PublishedMapViewModelTest {
             viewModel.refresh()
             advanceUntilIdle()
             assertEquals(MapState.Empty, viewModel.state.value)
+        }
+
+    @Test
+    fun refusedWithNothingKeptItSaysSoAndComesByItself() =
+        test {
+            site = index("2027-01-04T01:00:00Z")
+            isRefusing = true
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            assertEquals(MapState.Failed(MapFailure.Busy), viewModel.state.value)
+
+            // A commuter who comes back or tries again sends nothing sooner.
+            isRefusing = false
+            viewModel.refresh()
+            viewModel.tryAgain()
+            advanceTimeBy(50.seconds)
+            assertEquals(1, asked)
+            assertEquals(MapState.Failed(MapFailure.Busy), viewModel.state.value)
+
+            advanceTimeBy(30.seconds)
+            assertEquals(2, asked)
+            assertEquals(Freshness.Fresh, viewModel.ready().freshness)
+        }
+
+    @Test
+    fun refusedWithACopyItKeepsShowingItAndRefreshesByItself() =
+        test {
+            store.files[INDEX] = KeptFile(index("2026-12-30T01:00:00Z"), etag = null)
+            site = index("2027-01-04T01:00:00Z")
+            isRefusing = true
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            assertEquals(5, viewModel.ready().daysOld)
+            isRefusing = false
+            advanceTimeBy(80.seconds)
+            assertEquals(0, viewModel.ready().daysOld)
+        }
+
+    @Test
+    fun aRefusedPhoneAsksForNobodyWhileTheAppIsAway() =
+        test {
+            site = index("2027-01-04T01:00:00Z")
+            isRefusing = true
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            viewModel.leave()
+            isRefusing = false
+            advanceTimeBy(600.seconds)
+            assertEquals(1, asked)
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            assertEquals(2, asked)
+            assertEquals(Freshness.Fresh, viewModel.ready().freshness)
         }
 }

@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,7 +53,11 @@ class ShellViewModel(
     val line: StateFlow<LineState> =
         combine(destination, tries) { open, _ -> open }
             .flatMapLatest(::lineOf)
-            .stateIn(viewModelScope, SharingStarted.Lazily, LineState.Loading)
+            // Only while someone looks, so that a refused line is not asked for while the app is away.
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LineState.Loading)
+
+    /** The last line that came, which is not asked for again when the app comes back. */
+    private var lastLine: LineState.Ready? = null
 
     /** Opens it over the rest. Tapped twice, it is opened once. */
     fun open(destination: Destination) {
@@ -90,20 +96,37 @@ class ShellViewModel(
 
             is Destination.Route -> {
                 flow {
-                    emit(LineState.Loading)
-                    emit(readLine(open.directionId))
+                    val last = lastLine?.takeIf { it.directionId == open.directionId }
+                    emit(last ?: LineState.Loading)
+                    if (last == null) readLine(open.directionId)
                 }
             }
         }
 
-    private suspend fun readLine(directionId: String): LineState =
-        try {
-            LineState.Ready(directionId, source.lineFile(directionId))
-        } catch (_: FileUnavailableException) {
-            LineState.Failed
-        } catch (_: RefusedFileException) {
-            LineState.Failed
+    /**
+     * A line that failed waits for the commuter to ask again. One refused for now has not failed: it
+     * goes on loading, and is asked for again by itself.
+     */
+    private suspend fun FlowCollector<LineState>.readLine(directionId: String) {
+        while (true) {
+            val askAgainIn =
+                try {
+                    val line = LineState.Ready(directionId, source.lineFile(directionId))
+                    lastLine = line
+                    emit(line)
+                    return
+                } catch (none: FileUnavailableException) {
+                    none.askAgainIn
+                } catch (_: RefusedFileException) {
+                    null
+                }
+            if (askAgainIn == null) {
+                emit(LineState.Failed)
+                return
+            }
+            delay(askAgainIn)
         }
+    }
 
     private fun setOpened(now: List<Destination>) {
         opened.value = now

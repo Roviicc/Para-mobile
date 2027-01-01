@@ -25,6 +25,7 @@ class PublishedMapViewModel(
     private val mutableState = MutableStateFlow<MapState>(MapState.Loading)
     val state: StateFlow<MapState> = mutableState.asStateFlow()
 
+    private val patient = PatientAsking(source::mapRefusedFor)
     private var asking: Job? = null
 
     /**
@@ -32,7 +33,13 @@ class PublishedMapViewModel(
      * until there is a better one.
      */
     fun refresh() {
+        patient.isInFront.value = true
         if (asking?.isActive != true) ask()
+    }
+
+    /** The app is no longer in front. What was asked for still comes, and nothing more is asked. */
+    fun leave() {
+        patient.isInFront.value = false
     }
 
     /** Asks anew, as the commuter told it to, and gives up on an answer that is slow to come. */
@@ -43,19 +50,19 @@ class PublishedMapViewModel(
 
     private fun ask() {
         if (state.value is MapState.Failed) mutableState.value = MapState.Loading
-        asking =
-            viewModelScope.launch {
-                try {
-                    source.map().collect { mutableState.value = stateOf(it, state.value) }
-                } catch (_: FileUnavailableException) {
-                    mutableState.value = withoutAnAnswer(state.value)
-                } catch (_: MapTooNewException) {
-                    mutableState.value = MapState.Failed(MapFailure.TooNew)
-                } catch (_: UnreadableFileException) {
-                    mutableState.value = MapState.Failed(MapFailure.Unreadable)
-                }
-            }
+        asking = viewModelScope.launch { patient.untilAnswered(::askOnce) }
     }
+
+    private suspend fun askOnce() =
+        try {
+            source.map().collect { mutableState.value = stateOf(it, state.value) }
+        } catch (none: FileUnavailableException) {
+            mutableState.value = withoutAnAnswer(state.value, isRefused = none.askAgainIn != null)
+        } catch (_: MapTooNewException) {
+            mutableState.value = MapState.Failed(MapFailure.TooNew)
+        } catch (_: UnreadableFileException) {
+            mutableState.value = MapState.Failed(MapFailure.Unreadable)
+        }
 
     private fun stateOf(
         loaded: LoadedMap,
@@ -70,11 +77,22 @@ class PublishedMapViewModel(
     }
 
     /** A phone that could keep no copy at all still has the map it is showing. */
-    private fun withoutAnAnswer(shown: MapState): MapState =
+    private fun withoutAnAnswer(
+        shown: MapState,
+        isRefused: Boolean,
+    ): MapState =
         when (shown) {
-            is MapState.Ready -> readyState(shown.map, Freshness.NotRefreshed)
-            MapState.Empty -> shown
-            MapState.Loading, is MapState.Failed -> MapState.Failed(MapFailure.Unavailable)
+            is MapState.Ready -> {
+                readyState(shown.map, Freshness.NotRefreshed)
+            }
+
+            MapState.Empty -> {
+                shown
+            }
+
+            MapState.Loading, is MapState.Failed -> {
+                MapState.Failed(if (isRefused) MapFailure.Busy else MapFailure.Unavailable)
+            }
         }
 
     private fun readyState(
