@@ -353,4 +353,17 @@ class UsageSendingTest {
             assertNotNull(Phone(this).sending.first())
             assertNotNull(Phone(this).sending.run(failed = null))
         }
+
+    @Test
+    fun turnedOffOnAFullPhoneNothingIsSentOrPlanned() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            store.isFull = true
+            phone.counter.turn(isOn = false)
+            assertNull(phone.sending.first())
+            assertNull(phone.sending.run(failed = null))
+            assertEquals(emptyList(), asked)
+        }
 }

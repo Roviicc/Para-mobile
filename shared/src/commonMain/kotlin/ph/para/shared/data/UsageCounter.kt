@@ -102,9 +102,12 @@ public class UsageCounter(
         withContext(inOrder) { attempt { change(isTurn = true) { it.turned(isOn) } } }
     }
 
-    /** Reads what the phone keeps if it has to. What can't be read doesn't say that they are off. */
+    /**
+     * Reads what the phone keeps if it has to. What can't be read doesn't say that they are off. A
+     * turn that can't be written yet does.
+     */
     internal suspend fun isTurnedOff(): Boolean =
-        withContext(inOrder) { attempt { change { it }.isOff }.getOrDefault(false) }
+        withContext(inOrder) { attempt { change { it }.isOff }.getOrElse { log?.isOff == true } }
 
     /** Lets go of a note that is finished with. */
     public suspend fun settle(note: UsageNote): UsageLog =
@@ -137,9 +140,15 @@ public class UsageCounter(
         choice.value = !next.isOff
     }
 
-    /** A turn lets go of what was kept in any case, so it doesn't need it. */
+    /**
+     * For a turn, which has to hold whatever is kept. Which week was last counted is lost with what
+     * can't be read, so that one may be counted twice.
+     */
     private suspend fun readOrStartOver(): UsageLog =
-        attempt { read() }.getOrDefault(UsageLog(hasOpenedBefore = true))
+        attempt { read() }.getOrElse {
+            isTurnUnwritten = true
+            UsageLog(hasOpenedBefore = true)
+        }
 
     private suspend fun read(): UsageLog {
         val text = store.read() ?: return UsageLog()

@@ -293,4 +293,13 @@ class UsageCounterTest {
             testScheduler.advanceUntilIdle()
             assertTrue(counts.isWeekFirst)
         }
+
+    @Test
+    fun turnedOnBeforeWhatIsKeptCouldBeReadItIsKept() =
+        runTest {
+            counter().turn(isOn = false)
+            store.isUnreadable = true
+            counter().turn(isOn = true)
+            assertEquals(false, kept.isOff)
+        }
 }
