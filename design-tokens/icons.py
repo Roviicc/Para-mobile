@@ -24,6 +24,7 @@ ICONS = {
     "ic_ikot": (f"{UI}/route-icons.svg", "ikot"),
     "ic_arrow_left": (f"{UI}/arrow-left-icon.tsx", "ArrowLeftIcon"),
     "ic_chevron_down": (f"{UI}/route-icons.svg", "chevron-down"),
+    "ic_chevron_right": ("src/features/routes/map/map-data-source-sheet.tsx", "ChevronRightIcon"),
     "ic_end": (f"{UI}/route-icons.svg", "end"),
     "ic_overview": (f"{UI}/route-icons.svg", "overview"),
     "ic_reload": (f"{UI}/route-icons.svg", "reload"),
