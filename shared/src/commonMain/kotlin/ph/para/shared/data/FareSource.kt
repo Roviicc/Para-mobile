@@ -1,0 +1,67 @@
+package ph.para.shared.data
+
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.serialization.json.JsonObject
+import ph.para.shared.domain.FareTables
+import ph.para.shared.domain.Fares
+import ph.para.shared.domain.NoFareTables
+import kotlin.concurrent.Volatile
+
+/**
+ * The one place that asks for what a ride costs.
+ *
+ * @param client the app's own, with its platform's engine. Open for as long as this is used.
+ * @param store where the last good copy is kept.
+ * @param shipped the text of the copy inside the app, for a phone that has not reached the network
+ *   yet. Any good copy that was fetched wins over it, after an update of the app too.
+ * @param dispatcher what files are read on. Never the main thread's.
+ */
+public class FareSource(
+    client: HttpClient,
+    store: MapFileStore,
+    private val shipped: suspend () -> String,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val files = MapFiles(client, store)
+
+    /** The newest the site gave, for a phone too full to keep it: its copy may be older than this. */
+    @Volatile
+    private var fetched: Kept<FareTables>? = null
+
+    /**
+     * The best the phone holds at once, then the site's when that is another. Each collection asks
+     * once, and none fails: a file that does not come or is refused, one for a newer app too,
+     * leaves the copy in use. A few days old, it is nearer the truth than no fare.
+     */
+    public fun fares(): Flow<Fares> =
+        flow {
+            val url = PublishedMapAddresses.FARES_URL
+            val held = fetched ?: files.kept(url, ::readFareFile)
+            emit(Fares(held?.value ?: shippedTables()))
+            val answer =
+                try {
+                    files.ask(url, held, ::readFareFile)
+                } catch (_: RefusedFileException) {
+                    return@flow
+                }
+            val toKeep = (answer as? Answer.Fresh)?.toKeep ?: return@flow
+            fetched = Kept(answer.value, toKeep.etag)
+            files.keep(url, toKeep)
+            emit(Fares(answer.value))
+        }.flowOn(dispatcher)
+
+    /** A build whose own copy is broken still shows the map. A test keeps it from shipping. */
+    private suspend fun shippedTables(): FareTables {
+        val file = attempt { shipped() }.getOrNull()?.let(::jsonOrNull) as? JsonObject
+        return try {
+            file?.let(::readFareFile) ?: NoFareTables
+        } catch (_: RefusedFileException) {
+            NoFareTables
+        }
+    }
+}

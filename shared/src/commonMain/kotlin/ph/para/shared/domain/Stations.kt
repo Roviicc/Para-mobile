@@ -117,7 +117,7 @@ private fun stationsOf(line: RailLine): List<StationNames> =
     }
 
 /** Case, spaces and punctuation aside: "Betty Go - Belmonte" is "Betty Go-Belmonte". */
-private fun railKey(name: String): String =
+internal fun stationKey(name: String): String =
     name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
 
 /** Where a station sits in its line's list, by any of its names, or null when it is not on it. */
@@ -125,8 +125,8 @@ internal fun stationIndex(
     line: RailLine,
     name: String,
 ): Int? {
-    val key = railKey(name)
-    return stationsOf(line).indexOfFirst { names -> names.any { railKey(it) == key } }.orNull()
+    val key = stationKey(name)
+    return stationsOf(line).indexOfFirst { names -> names.any { stationKey(it) == key } }.orNull()
 }
 
 private fun carouselStationIndex(name: String): Int? {

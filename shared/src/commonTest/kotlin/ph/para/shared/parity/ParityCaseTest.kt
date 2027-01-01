@@ -47,7 +47,7 @@ class ParityCaseTest {
     fun theCasesAreAllHere() {
         val counts =
             CASE_FILES.associateWith { parityCases(it).size }
-        assertEquals(3120, counts.values.sum(), "$counts")
+        assertEquals(4395, counts.values.sum(), "$counts")
     }
 
     private companion object {
@@ -56,6 +56,7 @@ class ParityCaseTest {
                 "boarding.json",
                 "directions.json",
                 "fares.json",
+                "fares-from-file.json",
                 "hotspots.json",
                 "lists.json",
                 "nearby.json",

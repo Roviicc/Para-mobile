@@ -30,9 +30,9 @@ import ph.para.app.design.ParaColors
 import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.textStyle
+import ph.para.shared.domain.RideFare
 import ph.para.shared.domain.TravelEstimate
 import ph.para.shared.domain.TripCard
-import ph.para.shared.domain.TripFare
 
 private val Figure =
     textStyle(ParaTextSizes.lg, FontWeight.SemiBold, lineHeight = 26f)
@@ -124,16 +124,16 @@ private fun RowScope.Tile(
 /** The fare. A tap turns it between the regular one and that of students, seniors and PWDs. */
 @Composable
 private fun RowScope.FareTile(
-    fare: TripFare,
+    fare: RideFare,
     isDiscounted: Boolean,
     onDiscounted: (Boolean) -> Unit,
 ) {
     when (fare) {
-        TripFare.Free -> {
+        RideFare.Free -> {
             Tile(stringResource(R.string.fare_free), stringResource(R.string.fare))
         }
 
-        is TripFare.Pesos -> {
+        is RideFare.Pesos -> {
             val kind = if (isDiscounted) R.string.fare_discounted else R.string.fare_regular
             val turn =
                 stringResource(

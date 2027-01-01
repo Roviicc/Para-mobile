@@ -1,17 +1,23 @@
 package ph.para.shared.model
 
-/** What a route's vehicles are. */
-public enum class TransportMode {
-    Jeepney,
-    EJeepney,
-    UvExpress,
-    Bus,
-    P2p,
-    Tricycle,
-    Lrt,
-    Mrt,
-    Ferry,
-    Busway,
+/**
+ * What a route's vehicles are.
+ *
+ * @property code the word every published file has for it.
+ */
+public enum class TransportMode(
+    public val code: String,
+) {
+    Jeepney("jeepney"),
+    EJeepney("e_jeepney"),
+    UvExpress("uv_express"),
+    Bus("bus"),
+    P2p("p2p"),
+    Tricycle("tricycle"),
+    Lrt("lrt"),
+    Mrt("mrt"),
+    Ferry("ferry"),
+    Busway("busway"),
 }
 
 /** Whether an editor drew a direction, or someone checked it on the ground too. */

@@ -7,8 +7,10 @@ import ph.para.shared.model.HotspotKind
 import ph.para.shared.model.LngLat
 import ph.para.shared.model.Route
 import ph.para.shared.model.TransportMode
+import ph.para.shared.parity.ParityFares
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -19,7 +21,7 @@ class NearRouteCardTest {
     private val carriedo = hotspot("c", "Carriedo")
 
     private fun card(vararg ways: NearWay) =
-        nearRouteCard(NearRoute("r", ways.toList()), Fares(), TODAY)
+        nearRouteCard(NearRoute("r", ways.toList()), ParityFares.published, TODAY)
 
     @Test
     fun waysAtOneSpotSayTheDistanceOnce() {
@@ -42,8 +44,9 @@ class NearRouteCardTest {
     @Test
     fun aJeepIsPricedByItsRideAndTheFerryIsFree() {
         val jeep = card(way("Baclaran", quiapo, 12.0)).rows.single()
-        val byDistance = Fares().byDistance(TransportMode.Jeepney, RIDE_M, TODAY)
-        assertEquals(CardFare.Pesos(byDistance!!.regular), jeep.fare) // A jeep has a fare rule.
+        val ride = PricedRide("jeepney", null, RIDE_M, from = null, to = null, TODAY)
+        val byDistance = assertIs<RideFare.Pesos>(ParityFares.published.of(ride))
+        assertEquals(CardFare.Pesos(byDistance.fare.regular), jeep.fare)
         val ferry = card(way("Guadalupe", quiapo, 12.0, TransportMode.Ferry))
         assertEquals(CardFare.Free, ferry.rows.single().fare)
     }

@@ -10,8 +10,10 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import ph.para.app.direction
+import ph.para.app.published.TodaysFares
 import ph.para.shared.domain.Fares
 import ph.para.shared.domain.ModePick
+import ph.para.shared.domain.NoFareTables
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.HotspotKind
 import ph.para.shared.model.HotspotLink
@@ -22,12 +24,12 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val stop = LngLat(121.0, 14.6)
+    private val fares = TodaysFares(Fares(NoFareTables), date = "2027-01-01")
     private val farAway = LngLat(121.2, 14.9)
     private val map =
         PublishedMap(
@@ -55,8 +57,8 @@ class NearViewModelTest {
 
     private fun test(block: suspend TestScope.(NearViewModel) -> Unit) =
         runTest(dispatcher) {
-            val viewModel = NearViewModel(Fares(), Clock.System, dispatcher)
-            viewModel.show(map, emptySet())
+            val viewModel = NearViewModel(dispatcher)
+            viewModel.show(map, fares, emptySet())
             backgroundScope.launch { viewModel.near.collect {} }
             block(viewModel)
         }
@@ -105,7 +107,7 @@ class NearViewModelTest {
         test { viewModel ->
             viewModel.onCommuter(stop, isFollowing = true)
             assertEquals(listOf("route"), routesOf(viewModel))
-            viewModel.show(map, setOf(ModePick.Ferry))
+            viewModel.show(map, fares, setOf(ModePick.Ferry))
             assertEquals(emptyList(), routesOf(viewModel))
         }
 

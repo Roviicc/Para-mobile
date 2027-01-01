@@ -5,18 +5,7 @@ import ph.para.shared.model.Direction
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.Livery
 import ph.para.shared.model.PublishedMap
-import ph.para.shared.model.TransportMode
 import ph.para.shared.model.Vehicle
-
-/** What a whole trip costs. */
-public sealed interface TripFare {
-    /** The ferry. */
-    public data object Free : TripFare
-
-    public data class Pesos(
-        val fare: Fare,
-    ) : TripFare
-}
 
 /** What is to be known before riding a line, said at the foot of its trips. */
 public enum class LineNote { FerryHours, }
@@ -42,7 +31,7 @@ public data class TripCard(
     val fromCode: String?,
     val toCode: String?,
     val distance: String,
-    val fare: TripFare?,
+    val fare: RideFare?,
     val estimate: TravelEstimate?,
     val bound: Bound?,
     val otherWay: Direction?,
@@ -97,11 +86,10 @@ private fun fareOf(
     trip: Trip,
     fares: Fares,
     date: String,
-): TripFare? {
-    if (trip.direction.route.mode == TransportMode.Ferry) return TripFare.Free
+): RideFare? {
     val from = trip.timeline.from?.label
     val to = trip.timeline.to?.label
-    return fares.ofRide(trip.direction, trip.metres, from, to, date)?.let(TripFare::Pesos)
+    return fares.ofRide(trip.direction, trip.metres, from, to, date)
 }
 
 private fun Bound.opposite(): Bound =

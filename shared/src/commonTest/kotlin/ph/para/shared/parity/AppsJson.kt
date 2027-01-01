@@ -15,7 +15,6 @@ import ph.para.shared.model.HotspotLink
 import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
 import ph.para.shared.model.Route
-import ph.para.shared.model.TransportMode
 
 /*
  * The core's types written as the website's own code holds them, to compare with its answers.
@@ -37,21 +36,6 @@ private fun geometry(
 
 internal fun lineString(points: List<LngLat>?): JsonElement =
     points?.let { geometry("LineString", json(it)) } ?: JsonNull
-
-internal val TransportMode.inFile: String
-    get() =
-        when (this) {
-            TransportMode.Jeepney -> "jeepney"
-            TransportMode.EJeepney -> "e_jeepney"
-            TransportMode.UvExpress -> "uv_express"
-            TransportMode.Bus -> "bus"
-            TransportMode.P2p -> "p2p"
-            TransportMode.Tricycle -> "tricycle"
-            TransportMode.Lrt -> "lrt"
-            TransportMode.Mrt -> "mrt"
-            TransportMode.Ferry -> "ferry"
-            TransportMode.Busway -> "busway"
-        }
 
 internal fun json(map: PublishedMap): JsonObject =
     buildJsonObject {
@@ -86,7 +70,7 @@ private fun json(route: Route): JsonObject =
         put("id", route.id)
         put("signboard", route.signboard)
         put("longName", route.longName)
-        put("mode", route.mode.inFile)
+        put("mode", route.mode.code)
         put("fareNote", route.fareNote)
         put("headHotspotId", route.headHotspotId)
         put("tailHotspotId", route.tailHotspotId)

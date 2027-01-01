@@ -3,7 +3,6 @@ package ph.para.shared.domain
 import ph.para.shared.model.Bound
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.Livery
-import ph.para.shared.model.TransportMode
 import ph.para.shared.model.Vehicle
 
 /** What a ride costs, as a card says it. */
@@ -111,15 +110,11 @@ private fun fareOf(
     fares: Fares,
     date: String,
 ): CardFare? {
-    if (way.direction.route.mode == TransportMode.Ferry) return CardFare.Free
     val from = hotspotLabel(way.board)
     val to = directionEnds(way.direction).to
-    return fares
-        .ofRide(
-            way.direction,
-            way.rideM,
-            from,
-            to,
-            date,
-        )?.let { CardFare.Pesos(it.regular) }
+    return when (val fare = fares.ofRide(way.direction, way.rideM, from, to, date)) {
+        null -> null
+        RideFare.Free -> CardFare.Free
+        is RideFare.Pesos -> CardFare.Pesos(fare.fare.regular)
+    }
 }

@@ -13,7 +13,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import ph.para.shared.data.readLineFile
-import ph.para.shared.domain.Fares
 import ph.para.shared.domain.RideEnd
 import ph.para.shared.domain.TimelineRow
 import ph.para.shared.domain.Track
@@ -32,7 +31,7 @@ import kotlin.test.Test
 internal const val FARE_DATE = "2026-12-31"
 
 class TripParityTest {
-    private val fares = Fares()
+    private val fares = ParityFares.published
 
     @Test
     fun everyTripHasTheSameTimelineLengthFareAndStretches() =

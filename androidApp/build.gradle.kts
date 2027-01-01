@@ -63,3 +63,13 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
 }
+
+// ShippedFaresTest reads both copies of the fares as files.
+tasks.withType<Test>().configureEach {
+    inputs
+        .files(
+            "src/main/assets/published/fares.v1.json",
+            rootProject.file("parity-fixtures/fare-file-published.json"),
+        ).withPropertyName("fares")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
