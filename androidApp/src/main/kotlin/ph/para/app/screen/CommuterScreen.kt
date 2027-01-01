@@ -90,7 +90,6 @@ internal fun CommuterScreen(
                 ),
             )
             OnTheMap(sheet, credit, isDocked, ridesTo, controls, overview)
-            card(isDocked)
             back?.let {
                 Box(
                     Modifier
@@ -99,6 +98,8 @@ internal fun CommuterScreen(
                         .padding(16.dp),
                 ) { it() }
             }
+            // A raised card goes over the button that goes back, and so keeps its title in sight.
+            card(isDocked)
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
