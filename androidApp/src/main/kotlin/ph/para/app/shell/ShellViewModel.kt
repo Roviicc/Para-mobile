@@ -58,8 +58,8 @@ class ShellViewModel(
         if (opened.value.lastOrNull() != destination) setOpened(opened.value + destination)
     }
 
-    /** Turns an open route to another in its place, so that Back goes where it would have gone. */
-    fun turnTo(route: Destination.Route) = setOpened(opened.value.dropLast(1) + route)
+    /** Turns what is open to another of its kind in its place, so that Back goes where it would have gone. */
+    fun turnTo(destination: Destination) = setOpened(opened.value.dropLast(1) + destination)
 
     /** The routes under a finger on the map: the one there is, or a list of them to pick from. */
     fun openTapped(directions: List<Direction>) {
@@ -84,7 +84,7 @@ class ShellViewModel(
 
     private fun lineOf(open: Destination): Flow<LineState> =
         when (open) {
-            Destination.Routes, is Destination.RoutesHere -> {
+            Destination.Routes, is Destination.RoutesHere, is Destination.Place -> {
                 flowOf(LineState.Loading)
             }
 

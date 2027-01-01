@@ -3,8 +3,11 @@ package ph.para.app.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,8 @@ import ph.para.shared.domain.passesModePicks
 import ph.para.shared.domain.restingDirections
 import ph.para.shared.model.CommuterWhere
 import ph.para.shared.model.Direction
+import ph.para.shared.model.Hotspot
+import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
 
 /**
@@ -63,6 +68,7 @@ internal fun MapPane(
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
+    FramePlace(opened, framing)
     LaunchedEffect(framing.asked) {
         // The map stays on what was framed when the commuter moves.
         if (framing.asked > 0) location.letGo()
@@ -76,7 +82,11 @@ internal fun MapPane(
                 .copy(
                     landmarks = landmarks,
                     marks = tripMarks(trip),
-                    frame = trip?.line.orEmpty(),
+                    frame =
+                        trip?.line ?: opened.place
+                            ?.hotspot
+                            ?.let(::around)
+                            .orEmpty(),
                     framed = framing.asked,
                     commuter = whereabouts.where(),
                 ),
@@ -101,6 +111,29 @@ internal fun MapPane(
         modifier = modifier,
     )
 }
+
+/** A place found by a search may be anywhere, so the map goes to it. Opening a route moves nothing. */
+@Composable
+private fun FramePlace(
+    opened: Opened,
+    framing: Framing,
+) {
+    // Kept when the phone is turned and while a route is open over the place, so it goes there once.
+    var wentTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val placeId = opened.place?.hotspot?.id
+    LaunchedEffect(placeId, opened.isAnything) {
+        if (placeId != null && placeId != wentTo) framing.ask()
+        if (placeId != null || !opened.isAnything) wentTo = placeId
+    }
+}
+
+/** About 500 m to each side of a place: near enough to see its boxes and the roads to them. */
+private const val AROUND_DEGREES = 0.0045
+
+private fun around(place: Hotspot): List<LngLat> =
+    listOf(-AROUND_DEGREES, AROUND_DEGREES).map {
+        LngLat(lng = place.point.lng + it, lat = place.point.lat + it)
+    }
 
 internal fun LocationState.where(): CommuterWhere? =
     (this as? LocationState.At)?.let { CommuterWhere(it.point, it.accuracyM.toDouble()) }

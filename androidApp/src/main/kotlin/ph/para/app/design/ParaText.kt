@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -49,6 +50,14 @@ internal fun textStyle(
         lineHeight = lineHeight.sp,
         lineHeightStyle = AsCssSetsLines,
     )
+
+/** Words in the website's type, some of them in a style of their own. */
+@Composable
+internal fun ParaText(
+    text: AnnotatedString,
+    modifier: Modifier = Modifier,
+    style: TextStyle = textStyle(ParaTextSizes.sm),
+) = BasicText(text, modifier, style)
 
 /** Words in the website's type. */
 @Composable

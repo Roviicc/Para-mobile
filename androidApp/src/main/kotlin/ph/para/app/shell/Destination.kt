@@ -15,6 +15,17 @@ sealed interface Destination {
         val directionIds: List<String>,
     ) : Destination
 
+    /**
+     * A hintuan or terminal, by the box that is selected.
+     *
+     * @property isFlipped whether its routes are shown the other way round.
+     */
+    @Serializable
+    data class Place(
+        val hotspotId: String,
+        val isFlipped: Boolean = false,
+    ) : Destination
+
     /** One direction of a route, lit on the map. */
     @Serializable
     data class Route(
