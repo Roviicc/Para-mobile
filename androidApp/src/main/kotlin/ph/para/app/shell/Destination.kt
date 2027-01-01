@@ -15,6 +15,12 @@ sealed interface Destination {
         val directionIds: List<String>,
     ) : Destination
 
+    /** A hintuan or terminal, by the box that is selected. */
+    @Serializable
+    data class Place(
+        val hotspotId: String,
+    ) : Destination
+
     /** One direction of a route, lit on the map. */
     @Serializable
     data class Route(

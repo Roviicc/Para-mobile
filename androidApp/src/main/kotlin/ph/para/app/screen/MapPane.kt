@@ -32,6 +32,8 @@ import ph.para.shared.domain.passesModePicks
 import ph.para.shared.domain.restingDirections
 import ph.para.shared.model.CommuterWhere
 import ph.para.shared.model.Direction
+import ph.para.shared.model.Hotspot
+import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
 
 /**
@@ -63,8 +65,9 @@ internal fun MapPane(
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
-    LaunchedEffect(trip?.direction?.id) {
-        if (trip == null) return@LaunchedEffect
+    val shown = trip?.direction?.id ?: opened.place?.hotspot?.id
+    LaunchedEffect(shown) {
+        if (shown == null) return@LaunchedEffect
         // The camera goes to the route, and stays there when the commuter moves.
         location.letGo()
         framing.ask()
@@ -77,7 +80,11 @@ internal fun MapPane(
                 .copy(
                     landmarks = landmarks,
                     marks = tripMarks(trip),
-                    frame = trip?.line.orEmpty(),
+                    frame =
+                        trip?.line ?: opened.place
+                            ?.hotspot
+                            ?.let(::around)
+                            .orEmpty(),
                     framed = framing.asked,
                     commuter = whereabouts.where(),
                 ),
@@ -102,6 +109,14 @@ internal fun MapPane(
         modifier = modifier,
     )
 }
+
+/** About 500 m to each side of a place: near enough to see its boxes and the roads to them. */
+private const val AROUND_DEGREES = 0.0045
+
+private fun around(place: Hotspot): List<LngLat> =
+    listOf(-AROUND_DEGREES, AROUND_DEGREES).map {
+        LngLat(lng = place.point.lng + it, lat = place.point.lat + it)
+    }
 
 internal fun LocationState.where(): CommuterWhere? =
     (this as? LocationState.At)?.let { CommuterWhere(it.point, it.accuracyM.toDouble()) }

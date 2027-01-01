@@ -2,6 +2,7 @@ package ph.para.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
 import ph.para.app.screen.where
+import ph.para.app.search.SearchViewModel
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
@@ -56,6 +58,7 @@ fun ParaApp(
     streets: BasemapViewModel = koinViewModel(),
     filter: FilterViewModel = koinViewModel(),
     nearby: NearViewModel = koinViewModel(),
+    search: SearchViewModel = koinViewModel(),
 ) {
     val state by published.state.collectAsStateWithLifecycle()
     val picks by filter.picks.collectAsStateWithLifecycle()
@@ -65,6 +68,7 @@ fun ParaApp(
     val trip = rememberTrip(opened.direction, map, where.where())
     val framing = remember { Framing() }
     val near by nearby.near.collectAsStateWithLifecycle()
+    val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
     var isFiltering by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLocationAsk(location)
@@ -73,12 +77,14 @@ fun ParaApp(
         published.refresh()
         onStopOrDispose {}
     }
+    LaunchedEffect(map, picks) { search.show(map, picks) }
+    BackHandler(enabled = isSearching, onBack = search::close)
+    // Each after the one it lies over, so that Back closes the newest first.
     BackHandler(enabled = opened.isAnything, onBack = shell::back)
-    // After the one before, so that Back closes the filter first.
     BackHandler(enabled = isFiltering && map != null) { isFiltering = false }
 
     CommuterScreen(
-        sheet = sheets.shownFor(opened.destination, near),
+        sheet = sheets.shownFor(opened.destination, near, isSearching),
         credit = map?.attribution,
         modifier = modifier,
         map = { room ->
@@ -98,14 +104,14 @@ fun ParaApp(
         },
         controls = {
             // Nothing to narrow until the routes are in, or while a card is open.
-            val canFilter = map != null && !opened.isAnything
+            val canFilter = map != null && !opened.isAnything && !isSearching
             Controls(location, ask, onFilter = { isFiltering = true }.takeIf { canFilter })
         },
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
         overview = if (trip != null && framing.isMovedOff) ({ Overview(framing::ask) }) else null,
         notes = { Notes(state, opened, streets, ask, published::tryAgain, shell::retryLine) },
         card = { isDocked ->
-            OpenCard(opened, trip, near, sheets, isDocked, shell, onLocate = ask.locate)
+            OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },
         over =
             if (isFiltering && map != null) {

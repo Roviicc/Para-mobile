@@ -23,6 +23,7 @@ import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.textStyle
 import ph.para.app.explore.DonationCard
 import ph.para.app.near.NearRoutes
+import ph.para.app.search.SearchBar
 import ph.para.app.sheet.CardSheet
 import ph.para.app.sheet.SheetState
 import ph.para.shared.domain.Listing
@@ -34,6 +35,9 @@ import ph.para.shared.model.Direction
 /** The website leaves this much under a list's last card. */
 private val END_ROOM = 80.dp
 
+/** Where the search field stands at the top of a card. */
+internal val FieldRoom = Modifier.padding(start = 16.dp, top = 2.dp, end = 16.dp, bottom = 12.dp)
+
 /** The routes near the commuter, or near the middle of the map, the nearest first. */
 @Composable
 internal fun NearList(
@@ -41,6 +45,7 @@ internal fun NearList(
     sheet: SheetState,
     isDocked: Boolean,
     listState: LazyListState,
+    onSearch: () -> Unit,
     onWay: (NearWayRow) -> Unit,
 ) {
     val title = if (near.isFromMiddle) R.string.near_title_middle else R.string.near_title
@@ -51,6 +56,7 @@ internal fun NearList(
         shownTurn = near.turn
     }
     CardSheet(stringResource(title), isDocked, sheet) { room ->
+        SearchBar(onSearch, FieldRoom)
         LazyColumn(Modifier.fillMaxWidth(), listState, contentPadding = room.listEnd) {
             items(near.cards, key = { it.routeId }) { NearCard(it, near.isFromMiddle, onWay) }
             item { DonationCard(bottomRoom = END_ROOM) }

@@ -88,6 +88,30 @@
     <string name="location_turned_off">Location is off</string>
     <string name="location_turned_off_why">Turn it on in Quick Settings to see where you are.</string>
 
+    <!-- Search -->
+    <string name="search">Search</string>
+    <string name="search_hint">Search a place, hintuan or route</string>
+    <string name="search_clear">Clear search</string>
+    <string name="cancel">Cancel</string>
+    <string name="search_routes">Routes</string>
+    <string name="search_places">Hintuans &amp; stations</string>
+    <string name="search_route">Route</string>
+    <plurals name="search_directions">
+        <item quantity="one">%1$s · %2$d direction</item>
+        <item quantity="other">%1$s · %2$d directions</item>
+    </plurals>
+    <string name="search_none">Nothing found for “%1$s”</string>
+
+    <!-- A hintuan or terminal -->
+    <string name="hintuan">Hintuan</string>
+    <string name="terminal">Terminal</string>
+    <string name="place_gone">This place is no longer on the map.</string>
+    <string name="place_no_routes">No routes here yet</string>
+    <plurals name="place_routes">
+        <item quantity="one">%d route passes here</item>
+        <item quantity="other">%d routes pass here</item>
+    </plurals>
+
     <!-- An open trip -->
     <string name="back">Back</string>
     <string name="overview">Overview</string>

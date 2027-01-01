@@ -13,6 +13,7 @@ import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.near.NearViewModel
 import ph.para.app.published.PublishedMapViewModel
+import ph.para.app.search.SearchViewModel
 import ph.para.app.shell.ShellViewModel
 import ph.para.shared.data.BasemapSource
 import ph.para.shared.data.FolderMapFileStore
@@ -40,6 +41,7 @@ val appModule =
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
+        viewModel { SearchViewModel(savedState = get()) }
         viewModel { NearViewModel(fares = Fares(), clock = Clock.System) }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), dressing = get()) }
