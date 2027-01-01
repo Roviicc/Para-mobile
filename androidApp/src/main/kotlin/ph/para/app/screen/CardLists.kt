@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 
-/** Where the lists were left that stay under what is opened from them. */
+/** Where the first lists were left, under what was opened from them. Other cards start at their top. */
 @Stable
 internal class CardLists(
     val near: LazyListState,
