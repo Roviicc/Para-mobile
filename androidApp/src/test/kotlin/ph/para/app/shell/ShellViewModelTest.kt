@@ -6,9 +6,11 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +22,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import ph.para.app.MemoryStore
 import ph.para.app.direction
+import ph.para.app.usage.TripWatch
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.model.Line
 import ph.para.shared.model.LineFile
@@ -73,7 +76,9 @@ class ShellViewModelTest {
                 dispatcher,
                 dispatcher.scheduler.timeSource,
             )
-        return ShellViewModel(savedState, source)
+        // What it tells of trips is TripWatchTest's.
+        val trips = TripWatch({}, CoroutineScope(dispatcher), MutableStateFlow(true))
+        return ShellViewModel(savedState, source, trips)
     }
 
     private fun lineFrom(lng: Double) =

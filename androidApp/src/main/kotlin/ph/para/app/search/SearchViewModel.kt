@@ -6,15 +6,22 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import ph.para.app.usage.RESTED_AFTER
+import ph.para.app.usage.SearchWatch
+import ph.para.app.usage.isSearchable
 import ph.para.shared.domain.MapSearch
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.PlaceMatch
@@ -35,6 +42,7 @@ data class Results(
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val savedState: SavedStateHandle,
+    private val watch: SearchWatch,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val map = MutableStateFlow<PublishedMap?>(null)
@@ -50,6 +58,23 @@ class SearchViewModel(
             }.flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Results())
 
+    init {
+        viewModelScope.launch {
+            combine(isOpen, typed, ::Pair).collectLatest { (isOpen, typed) ->
+                if (isOpen && isSearchable(typed)) tellOnceRested(typed)
+            }
+        }
+    }
+
+    /** With the filter on, that may be why nothing is found. */
+    private suspend fun tellOnceRested(typed: String) {
+        delay(RESTED_AFTER)
+        val found = results.first { it.typed == typed }
+        if (picks.value.isEmpty()) {
+            watch.onRest(isFound = found.routes.isNotEmpty() || found.places.isNotEmpty())
+        }
+    }
+
     fun show(
         map: PublishedMap?,
         picks: Set<ModePick>,
@@ -59,6 +84,7 @@ class SearchViewModel(
     }
 
     fun open() {
+        watch.onOpenOrClose()
         savedState[IS_OPEN] = true
     }
 
@@ -66,8 +92,12 @@ class SearchViewModel(
         savedState[TYPED] = text
     }
 
+    /** A result is being opened. */
+    fun pick() = watch.onPick()
+
     /** Cancel: what was typed goes with it. */
     fun close() {
+        watch.onOpenOrClose()
         savedState[IS_OPEN] = false
         savedState[TYPED] = ""
     }
