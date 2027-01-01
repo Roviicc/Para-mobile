@@ -32,7 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-private const val CHUNK = 512 * 1024
+private const val CHUNK = 256 * 1024
 private const val STYLE = """{"layers":[],"sources":{},"sprite":"https://tiles.para.ph/s/ofm",
     "glyphs":"https://tiles.para.ph/f/{fontstack}/{range}.pbf"}"""
 
@@ -49,6 +49,7 @@ class OfflineMapSourceTest {
     /** Answers the next asking for the tiles in place of the server. */
     private var tilesAnswer: (MockRequestHandleScope.(HttpRequestData) -> HttpResponseData)? = null
     private var isOffered = true
+    private var lettersUntilTheSignalDrops = Int.MAX_VALUE
 
     /** Answers every asking for the description in place of the server. */
     private var descriptionAnswer: (MockRequestHandleScope.() -> HttpResponseData)? = null
@@ -69,10 +70,19 @@ class OfflineMapSourceTest {
         val inPlace = descriptionAnswer
         return when {
             path == "offline/v1/metro-manila.json" && inPlace != null -> inPlace()
+
             path == "offline/v1/metro-manila.json" && isOffered -> respond(description())
+
             path.startsWith("offline/v1/parapo-") -> tilesFrom(request)
+
             path == "styles/positron" -> respond(STYLE)
+
+            path.startsWith(
+                "f/",
+            ) && lettersUntilTheSignalDrops-- <= 0 -> throw IOException("No network")
+
             path.startsWith("s/ofm") || path.startsWith("f/") -> respond("small")
+
             else -> respond("Not found.", HttpStatusCode.NotFound)
         }
     }
@@ -322,15 +332,28 @@ class OfflineMapSourceTest {
         }
 
     @Test
-    fun lettersThatAnUpdateOfTheAppNeedsComeForAMapAlreadyHere() =
+    fun aMapWithoutTheLettersOfAnUpdatedAppGetsThoseAlone() =
         runTest {
             val store = MemoryOfflineMapStore()
-            val source = sourceOf(store)
-            source.download {}
+            sourceOf(store).download {}
             fonts += setOf(listOf("New Font"))
-            assertEquals(DownloadResult.Done, source.download {})
+            val updated = sourceOf(store)
+            updated.load()
+            assertNull(updated.kept.value)
+
+            // Broken off after some of them, the rest still come.
+            lettersUntilTheSignalDrops = 2
+            assertEquals(DownloadResult.Stopped(), updated.download {})
+            lettersUntilTheSignalDrops = Int.MAX_VALUE
+            assertEquals(DownloadResult.Done, updated.download {})
             assertEquals(1, asksForTiles.size)
-            assertTrue("letters/New Font/0-255.pbf" in store.files.values.single())
+            val its =
+                store.files.values
+                    .single()
+                    .filterKeys { "/New Font/" in it }
+            assertEquals(256, its.size)
+            assertEquals(5, its.values.count { it.isNotEmpty() })
+            assertNotNull(updated.kept.value)
         }
 
     @Test
