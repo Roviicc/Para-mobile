@@ -121,7 +121,7 @@ private fun Sheet(
             if (isMeasured) state.measure(room.value, contentDp.takeIf { isFitted })
             onDispose {}
         }
-        LaunchedEffect(state, room, contentDp, isFitted) { if (isMeasured) state.settle() }
+        LaunchedEffect(state, room, contentDp, isFitted) { if (isMeasured) state.goTo(state.rest) }
         Column(
             card
                 .offset {

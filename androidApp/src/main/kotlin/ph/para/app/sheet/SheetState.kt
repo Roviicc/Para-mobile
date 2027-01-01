@@ -75,11 +75,6 @@ internal class SheetState(
         if (shown == UNMEASURED) shown = restingDp
     }
 
-    /** Glides to its rest, where it does not stand there yet. */
-    suspend fun settle() {
-        if (shown != restingDp) glideTo(restingDp)
-    }
-
     /** Stands where another sheet stood, to glide from there once it is measured. */
     fun comeFrom(shownDp: Float) {
         hold()
