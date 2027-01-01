@@ -30,7 +30,10 @@ private const val SHAPE =
     "M3.75 10.75A10.25 10.25 0 0 1 24.25 10.75V12.8A2.25 2.25 0 0 1 24.25 17.3L24.6 26.4" +
         "Q21.98 29 19.35 26.4Q16.73 29 14.1 26.4Q11.48 29 8.85 26.4Q6.23 29 3.6 26.4" +
         "L3.75 17.3A2.25 2.25 0 0 1 3.75 12.8Z"
-private val ACROSS = 28.dp
+private val DRAWN = 28.dp
+
+/** It is shown 24 across, eyes and all, as the commuter's dot is without its ring. */
+private const val SHOWN = 24f / 28
 
 /** Its eyes are the dot's, in a face 24 across set a little up and to the left. */
 private val EYES_LEFT = (-4).dp
@@ -68,15 +71,15 @@ internal fun MiddleGhost(
         label = "ghost",
     )
     Canvas(
-        modifier.size(ACROSS).graphicsLayer {
+        modifier.size(DRAWN).graphicsLayer {
             val place = sight()?.center
             val now = pose() ?: SoulPose.Rest
             this.alpha = if (place == null) 0f else 1f
             val at = (place ?: Offset.Zero) + now.offset
             translationX = at.x - size.width / 2
             translationY = at.y - size.height / 2
-            scaleX = now.scale
-            scaleY = now.scale
+            scaleX = now.scale * SHOWN
+            scaleY = scaleX
             clip = false
         },
     ) {
