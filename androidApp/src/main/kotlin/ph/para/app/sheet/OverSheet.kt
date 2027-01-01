@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -45,6 +48,8 @@ private val CARD_WIDTH = 480.dp
  * The website's sheet over everything else, such as its filter: along the bottom on a phone, and a
  * card in the middle of a wide screen.
  *
+ * @param risen how much of its way up from under the screen it has come, from nought to one. Here
+ *   at once by default, as the website's filter is.
  * @param foot what stays in sight under the rows. It keeps clear of the gesture bar by itself.
  */
 @Composable
@@ -53,6 +58,7 @@ internal fun OverSheet(
     isWide: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    risen: () -> Float = { 1f },
     foot: @Composable () -> Unit = {},
     rows: @Composable ColumnScope.() -> Unit,
 ) {
@@ -74,11 +80,15 @@ internal fun OverSheet(
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = risen() }
                 .background(ParaColors.surfaceTransparent)
                 .pointerInput(onClose) { detectTapGestures { onClose() } },
         )
         Column(
             Modifier
+                // From under the screen, and in the middle of a wide one too.
+                .graphicsLayer { translationY = (1 - risen()) * size.height }
+                .then(if (isWide) Modifier.fillMaxHeight().wrapContentHeight() else Modifier)
                 .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)
                 .then(if (isWide) Modifier.widthIn(max = CARD_WIDTH) else Modifier)

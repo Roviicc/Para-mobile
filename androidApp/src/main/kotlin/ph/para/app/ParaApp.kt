@@ -24,8 +24,8 @@ import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.rememberFraming
 import ph.para.app.near.NearViewModel
 import ph.para.app.notices.Message
-import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
+import ph.para.app.notices.SlidingMessage
 import ph.para.app.notices.mapMessage
 import ph.para.app.notices.tooOldMessage
 import ph.para.app.published.FaresViewModel
@@ -45,6 +45,7 @@ import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
 import ph.para.app.screen.where
 import ph.para.app.search.SearchViewModel
+import ph.para.app.sheet.rememberRise
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
@@ -78,6 +79,8 @@ fun ParaApp(
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
     val over = asked.takeUnless { it == Over.Filter && map == null }
+    val settings = rememberRise(isOpen = over == Over.Settings)
+    val inSight = over ?: Over.Settings.takeIf { settings.isInSight }
     val ask = rememberLocationAsk(location)
 
     AskedOnStart(published, priced)
@@ -118,8 +121,8 @@ fun ParaApp(
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },
         over =
-            over?.let {
-                { isWide -> OverCard(it, filter, map, isWide, onClose = { asked = null }) }
+            inSight?.let {
+                { isWide -> OverCard(it, filter, map, isWide, settings::share) { asked = null } }
             },
     )
 }
@@ -178,11 +181,12 @@ private fun LineNote(
     opened: Opened,
     onTryAgain: () -> Unit,
 ) {
-    if (opened.direction == null || opened.line != LineState.Failed) return
+    val isMissing = opened.direction != null && opened.line == LineState.Failed
     val tryAgain = Message.Action(stringResource(R.string.try_again), onTryAgain)
     val title = stringResource(R.string.line_failed)
     val why = stringResource(R.string.line_failed_why)
-    MessageCard(Message(title, why, isProblem = true, R.drawable.ic_alert, tryAgain))
+    val note = Message(title, why, isProblem = true, R.drawable.ic_alert, tryAgain)
+    SlidingMessage(note.takeIf { isMissing })
 }
 
 /** What the app has to say, at the top of the map. */
@@ -198,9 +202,9 @@ private fun Notes(
     val basemap by streets.state.collectAsStateWithLifecycle()
     val isTooOld by published.isTooOld.collectAsStateWithLifecycle()
     val isBasemapMissing = basemap == BasemapState.Missing
-    mapMessage(state, isBasemapMissing, published::tryAgain)?.let { MessageCard(it) }
-    if (isTooOld) MessageCard(tooOldMessage(onClose = published::closeWarning))
-    ask.note?.let { MessageCard(it) }
+    SlidingMessage(mapMessage(state, isBasemapMissing, published::tryAgain))
+    SlidingMessage(tooOldMessage(onClose = published::closeWarning).takeIf { isTooOld })
+    SlidingMessage(ask.note)
     LineNote(opened, onTryLineAgain)
     NotRefreshedPill(state)
 }

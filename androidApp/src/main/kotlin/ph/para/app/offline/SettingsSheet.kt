@@ -51,12 +51,14 @@ internal fun SettingsSheet(
     isWide: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    risen: () -> Float = { 1f },
 ) {
     OverSheet(
         title = stringResource(R.string.settings),
         isWide = isWide,
         onClose = onClose,
         modifier = modifier,
+        risen = risen,
         foot = { if (!isWide) Box(Modifier.navigationBarsPadding()) },
     ) {
         // In sight for as long as a tap could still spend it.

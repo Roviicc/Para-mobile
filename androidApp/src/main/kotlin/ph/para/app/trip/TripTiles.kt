@@ -1,6 +1,11 @@
 package ph.para.app.trip
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -11,10 +16,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,12 +38,15 @@ import ph.para.app.cards.boundName
 import ph.para.app.cards.transportMode
 import ph.para.app.design.Icon
 import ph.para.app.design.ParaColors
+import ph.para.app.design.ParaMotion
 import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.textStyle
 import ph.para.shared.domain.RideFare
 import ph.para.shared.domain.TravelEstimate
 import ph.para.shared.domain.TripCard
+
+private const val WHOLE_TURN = 360f
 
 private val Figure =
     textStyle(ParaTextSizes.lg, FontWeight.SemiBold, lineHeight = 26f)
@@ -139,15 +153,49 @@ private fun RowScope.FareTile(
                 stringResource(
                     if (isDiscounted) R.string.fare_show_regular else R.string.fare_show_discounted,
                 )
+            // Round once more with each tap, and never back.
+            var turns by rememberSaveable { mutableIntStateOf(0) }
+            val turned by animateFloatAsState(
+                targetValue = turns * WHOLE_TURN,
+                animationSpec = tween(ParaMotion.TURN_MS, easing = ParaMotion.move),
+                label = "turned",
+            )
+            val presses = remember { MutableInteractionSource() }
+            val isPressed by presses.collectIsPressedAsState()
+            val fill by animateColorAsState(
+                targetValue =
+                    if (isPressed) {
+                        ParaColors.bgFillSecondary
+                    } else {
+                        ParaColors.bgFillSecondary.copy(
+                            alpha = 0f,
+                        )
+                    },
+                animationSpec = tween(ParaMotion.QUICK_MS, easing = ParaMotion.move),
+                label = "fill",
+            )
             Tile(
                 figure = if (isDiscounted) fare.fare.discounted else fare.fare.regular,
                 name = stringResource(kind),
                 modifier =
-                    Modifier.clickable(onClickLabel = turn, role = Role.Button) {
-                        onDiscounted(!isDiscounted)
-                    },
+                    Modifier
+                        .drawBehind { drawRect(fill) }
+                        .clickable(
+                            presses,
+                            indication = null,
+                            onClickLabel = turn,
+                            role = Role.Button,
+                        ) {
+                            turns++
+                            onDiscounted(!isDiscounted)
+                        },
             ) {
-                Icon(R.drawable.ic_reload, 16.dp, ParaColors.textTertiary)
+                Icon(
+                    R.drawable.ic_reload,
+                    16.dp,
+                    ParaColors.textTertiary,
+                    Modifier.graphicsLayer { rotationZ = turned },
+                )
             }
         }
     }

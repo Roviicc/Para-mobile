@@ -14,13 +14,18 @@ import ph.para.app.offline.OfflineMapViewModel
 import ph.para.app.offline.SettingsSheet
 import ph.para.shared.model.PublishedMap
 
-/** The sheet that lies over everything else, joined to what it shows. */
+/**
+ * The sheet that lies over everything else, joined to what it shows.
+ *
+ * @param risen how much of their way up the settings have come. The filter is there at once.
+ */
 @Composable
 internal fun OverCard(
     over: Over,
     filter: FilterViewModel,
     map: PublishedMap?,
     isWide: Boolean,
+    risen: () -> Float,
     onClose: () -> Unit,
 ) {
     when (over) {
@@ -31,7 +36,7 @@ internal fun OverCard(
         }
 
         Over.Settings -> {
-            Settings(isWide, onClose)
+            Settings(isWide, risen, onClose)
         }
     }
 }
@@ -39,6 +44,7 @@ internal fun OverCard(
 @Composable
 private fun Settings(
     isWide: Boolean,
+    risen: () -> Float,
     onClose: () -> Unit,
     offline: OfflineMapViewModel = koinViewModel(),
 ) {
@@ -53,5 +59,5 @@ private fun Settings(
                 onWifiOnly = offline::setOnWifiOnly,
             )
         }
-    SettingsSheet(state, actions, isWide, onClose)
+    SettingsSheet(state, actions, isWide, onClose, risen = risen)
 }
