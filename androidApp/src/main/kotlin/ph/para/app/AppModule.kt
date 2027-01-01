@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import ph.para.app.daily.DailyCheck
 import ph.para.app.filter.FilterViewModel
 import ph.para.app.location.LocationSource
 import ph.para.app.location.LocationViewModel
@@ -51,6 +52,7 @@ val appModule =
                 shipped = { withContext(Dispatchers.IO) { assets.textOf(SHIPPED_FARES) } },
             )
         }
+        single { DailyCheck(map = get(), fares = get()) }
         single<BasemapDressing> { BasemapAssets(androidContext().assets) }
 
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }

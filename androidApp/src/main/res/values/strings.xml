@@ -20,6 +20,8 @@
     <string name="map_unreadable">The routes could not be read</string>
     <string name="map_unreadable_why">Try again in a little while.</string>
     <string name="map_not_refreshed">Not refreshed · %1$s</string>
+    <string name="map_too_old">This map is over 2 weeks old.</string>
+    <string name="map_too_old_why">Routes or fares may have changed.</string>
     <string name="map_age_unknown">a map kept from before</string>
     <string name="map_from_today">map from today</string>
     <string name="credits_more">Show every credit</string>

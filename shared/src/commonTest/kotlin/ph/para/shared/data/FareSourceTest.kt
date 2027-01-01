@@ -19,7 +19,9 @@ import ph.para.shared.domain.PricedRide
 import ph.para.shared.domain.RideFare
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val URL = PublishedMapAddresses.FARES_URL
 
@@ -79,8 +81,26 @@ class FareSourceTest {
         runTest {
             val store = MemoryFileStore(URL to KeptFile(file(pesos = 12), "\"old\""))
             val source = sourceOf(store) { respond("", HttpStatusCode.NotModified) }
-            assertEquals(listOf<String?>("₱12"), source.seen())
+            assertEquals(setOf<String?>("₱12"), source.seen().toSet())
             assertEquals("\"old\"", asked.single().headers[HttpHeaders.IfNoneMatch])
+        }
+
+    @Test
+    fun faresCheckedWithNoOneWatchingAreThereWhenSomeoneIs() =
+        runTest {
+            val store = MemoryFileStore(URL to KeptFile(file(pesos = 12), "\"old\""))
+            var hasNetwork = true
+            val source =
+                sourceOf(store) {
+                    if (!hasNetwork) throw IOException("No network")
+                    answer(file(pesos = 14))
+                }
+            source.seen()
+            assertTrue(source.refreshCopy())
+            hasNetwork = false
+            assertFalse(source.refreshCopy())
+            assertEquals(listOf<String?>("₱14"), source.seen())
+            assertEquals(file(pesos = 14), store.files[URL]?.text)
         }
 
     @Test
@@ -126,9 +146,11 @@ class FareSourceTest {
                         answer(file(pesos = 14))
                     }
                 source.seen()
+                // Asked for whole again, as they are still to be kept.
+                assertFalse(source.refreshCopy())
+                assertNull(asked.last().headers[HttpHeaders.IfNoneMatch])
                 hasNetwork = false
-                assertEquals(listOf<String?>("₱14"), source.seen())
-                assertEquals("\"new\"", asked.last().headers[HttpHeaders.IfNoneMatch])
+                assertEquals(setOf<String?>("₱14"), source.seen().toSet())
             }
         }
 

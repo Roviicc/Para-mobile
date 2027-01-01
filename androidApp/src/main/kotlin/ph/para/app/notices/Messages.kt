@@ -59,6 +59,11 @@ internal fun mapMessage(
     }
 }
 
+/** The stronger word for a copy that nobody has been able to check for two weeks. */
+@Composable
+internal fun tooOldMessage(onClose: () -> Unit): Message =
+    problem(R.string.map_too_old, R.string.map_too_old_why).copy(onClose = onClose)
+
 /** Why there is no dot, once the commuter has asked for it. Null while there is nothing wrong. */
 @Composable
 internal fun locationMessage(

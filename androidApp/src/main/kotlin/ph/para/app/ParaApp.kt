@@ -1,6 +1,7 @@
 package ph.para.app
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import ph.para.app.notices.Message
 import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
 import ph.para.app.notices.mapMessage
+import ph.para.app.notices.tooOldMessage
 import ph.para.app.published.FaresViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
@@ -109,7 +111,7 @@ fun ParaApp(
         },
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
         overview = if (trip != null && !framing.isWhole) ({ Overview(framing::ask) }) else null,
-        notes = { Notes(state, opened, streets, ask, published::tryAgain, shell::retryLine) },
+        notes = { Notes(published, state, opened, streets, ask, shell::retryLine) },
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },
@@ -128,12 +130,16 @@ private fun AskedOnStart(
     published: PublishedMapViewModel,
     priced: FaresViewModel,
 ) {
+    val activity = LocalActivity.current
     LifecycleStartEffect(published, priced) {
         published.refresh()
         priced.refresh()
         onStopOrDispose {
-            published.leave()
-            priced.leave()
+            // A phone that is only being turned has not been put away.
+            if (activity?.isChangingConfigurations != true) {
+                published.leave()
+                priced.leave()
+            }
         }
     }
 }
@@ -184,16 +190,18 @@ private fun LineNote(
 /** What the app has to say, at the top of the map. */
 @Composable
 private fun Notes(
+    published: PublishedMapViewModel,
     state: MapState,
     opened: Opened,
     streets: BasemapViewModel,
     ask: LocationAsk,
-    onTryMapAgain: () -> Unit,
     onTryLineAgain: () -> Unit,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
+    val isTooOld by published.isTooOld.collectAsStateWithLifecycle()
     val isBasemapMissing = basemap == BasemapState.Missing
-    mapMessage(state, isBasemapMissing, onTryMapAgain)?.let { MessageCard(it) }
+    mapMessage(state, isBasemapMissing, published::tryAgain)?.let { MessageCard(it) }
+    if (isTooOld) MessageCard(tooOldMessage(onClose = published::closeWarning))
     ask.note?.let { MessageCard(it) }
     LineNote(opened, onTryLineAgain)
     NotRefreshedPill(state)

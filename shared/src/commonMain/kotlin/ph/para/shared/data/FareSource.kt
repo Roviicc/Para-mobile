@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import ph.para.shared.domain.FareTables
 import ph.para.shared.domain.Fares
@@ -13,6 +14,8 @@ import ph.para.shared.domain.NoFareTables
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeSource
+
+private const val URL = PublishedMapAddresses.FARES_URL
 
 /**
  * The one place that asks for what a ride costs.
@@ -44,23 +47,40 @@ public class FareSource(
      */
     public fun fares(): Flow<Fares> =
         flow {
-            val url = PublishedMapAddresses.FARES_URL
-            val held = fetched ?: files.kept(url, ::readFareFile)
+            val held = held()
             emit(Fares(held?.value ?: shippedTables()))
-            val answer =
-                try {
-                    files.ask(url, held, ::readFareFile)
-                } catch (_: RefusedFileException) {
-                    return@flow
-                }
-            val toKeep = (answer as? Answer.Fresh)?.toKeep ?: return@flow
-            fetched = Kept(answer.value, toKeep.etag)
-            files.keep(url, toKeep)
-            emit(Fares(answer.value))
+            askSite(held)
+            fetched?.takeIf { it !== held }?.let { emit(Fares(it.value)) }
         }.flowOn(dispatcher)
 
+    /**
+     * Brings the copy kept of the fares up to date, with no one waiting to see it. Nothing that
+     * goes wrong replaces the copy.
+     *
+     * @return false when asking again later may help.
+     */
+    public suspend fun refreshCopy(): Boolean = withContext(dispatcher) { askSite(held()) }
+
+    private suspend fun held(): Kept<FareTables>? = fetched ?: files.kept(URL, ::readFareFile)
+
+    /** False when asking again later may bring newer fares, or keep the ones that came. */
+    private suspend fun askSite(held: Kept<FareTables>?): Boolean =
+        when (val answer = files.askQuietly(URL, held, ::readFareFile)) {
+            is Answer.None -> {
+                answer.isForANewerApp
+            }
+
+            is Answer.Fresh -> {
+                val isKept = files.keep(URL, answer)
+                val etag = answer.toKeep.let { if (it == null) held?.etag else it.etag }
+                // With no ETag the whole file is asked for next time, and can still be kept then.
+                fetched = Kept(answer.value, etag.takeIf { isKept })
+                isKept
+            }
+        }
+
     /** How long until the site may be asked again, as [PublishedMapSource.mapRefusedFor] has it. */
-    public fun refusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.FARES_URL)
+    public fun refusedFor(): Duration? = files.refusedFor(URL)
 
     /** A build whose own copy is broken still shows the map. A test keeps it from shipping. */
     private suspend fun shippedTables(): FareTables {
