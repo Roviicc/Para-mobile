@@ -50,6 +50,9 @@ internal class StorageException(
     cause: Throwable? = null,
 ) : Exception("The phone has no room for the map", cause)
 
+/** The server no longer has the file. What came of it can't be finished. */
+internal class GoneException : Exception("The server no longer has the file")
+
 /** A store whose every failure is a [StorageException], so that it is not taken for the server's. */
 internal class SaidStore(
     private val store: OfflineMapStore,
@@ -73,6 +76,15 @@ internal class SaidStore(
         path: String,
         bytes: ByteArray,
     ) = said { store.writeWhole(map, path, bytes) }
+
+    override suspend fun readWhole(
+        map: OfflineMap,
+        path: String,
+    ) = said { store.readWhole(map, path) }
+
+    override suspend fun start(map: OfflineMap) = said { store.start(map) }
+
+    override suspend fun started() = said { store.started() }
 
     override suspend fun sha256(
         map: OfflineMap,
@@ -106,6 +118,7 @@ internal class OfflineMapDownload(
      *
      * @return false when it is not what the server said it would be. None of its tiles are kept then.
      * @throws StoppedException when it can go on later.
+     * @throws GoneException when it never can.
      * @throws StorageException when the phone can't hold it.
      */
     suspend fun isWhole(
@@ -114,6 +127,7 @@ internal class OfflineMapDownload(
     ): Boolean {
         store.removeUnfinished(except = map)
         store.checkRoomFor(map)
+        store.start(map)
         if (!hasLetters(map)) fetchLettersAndMarkers(map)
         val isWhole =
             try {
@@ -192,15 +206,26 @@ internal class OfflineMapDownload(
         if (at == map.bytes) return
         val url = PublishedMapAddresses.offlineMapFileUrl(map.file)
         checkRefusal(url)
+        val etag =
+            store
+                .readWhole(
+                    map,
+                    OfflineMapFiles.TILES_ETAG,
+                )?.decodeToString()
+                ?.ifEmpty { null }
         val request =
             client.prepareGet(url) {
                 expectSuccess = false
                 // From nought too, so that nothing on the way packs the file and changes its size.
                 header(HttpHeaders.Range, "bytes=$at-")
+                // Should it be another file by now, the whole of that one comes in its place.
+                if (at > 0) etag?.let { header(HttpHeaders.IfRange, it) }
             }
         answerOf {
             request.execute { response ->
-                keepAsItComes(map, response, startOf(url, response, map, at), onProgress)
+                val startsAt = startOf(url, response, map, at)
+                if (startsAt == 0L) store.keepETag(map, response.headers[HttpHeaders.ETag])
+                keepAsItComes(map, response, startsAt, onProgress)
             }
         }
     }
@@ -218,7 +243,13 @@ internal class OfflineMapDownload(
             (size != null && size != map.bytes) ||
                 // The file ends before what is asked for.
                 response.status == HttpStatusCode.RequestedRangeNotSatisfiable
-        if (isOfAnotherSize) throw BrokenException()
+        val failure =
+            when {
+                isOfAnotherSize -> BrokenException()
+                response.status == HttpStatusCode.NotFound -> GoneException()
+                else -> null
+            }
+        if (failure != null) throw failure
         val isThePart = part?.groupValues?.get(1)?.toLongOrNull() == askedFrom
         // Nothing else says how long it is, and a page that says all is well is no map.
         val isTheWhole = response.headers[HttpHeaders.ContentLength]?.toLongOrNull() == map.bytes
@@ -276,6 +307,15 @@ private suspend fun OfflineMapStore.hasLetters(
     return length(map, last) > 0
 }
 
+/** Only one that names the file to the byte can be asked by: a weak one may stand for two. */
+private suspend fun OfflineMapStore.keepETag(
+    map: OfflineMap,
+    etag: String?,
+) {
+    val exact = etag?.takeIf { it.startsWith('"') && canBeSent(it) }.orEmpty()
+    writeWhole(map, OfflineMapFiles.TILES_ETAG, exact.encodeToByteArray())
+}
+
 private suspend fun OfflineMapStore.startOver(map: OfflineMap) =
     write(map, OfflineMapFiles.TILES, at = 0, ByteArray(0))
 
@@ -309,7 +349,7 @@ private fun String.of(
 private suspend fun <T> answerOf(block: suspend () -> T): T =
     attempt(block).getOrElse { error ->
         throw when (error) {
-            is StoppedException, is StorageException, is BrokenException -> error
+            is StoppedException, is StorageException, is BrokenException, is GoneException -> error
             else -> StoppedException(cause = error)
         }
     }

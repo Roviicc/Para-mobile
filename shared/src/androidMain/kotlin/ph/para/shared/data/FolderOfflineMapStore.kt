@@ -12,6 +12,9 @@ import java.security.MessageDigest
 /** A map's description, written last: a folder without one holds a map that is not whole. */
 private const val DESCRIPTION = "map.json"
 
+/** The same description, written first: a folder with this alone holds a map that is coming. */
+private const val STARTED = "started.json"
+
 /** Names the folder of the map that is kept: the last that was finished. */
 private const val CURRENT = "current"
 private const val READ_BYTES = 256 * 1024
@@ -61,6 +64,27 @@ public class FolderOfflineMapStore(
     ) {
         withContext(dispatcher) { fileOf(map, path).writeWhole(bytes) }
     }
+
+    override suspend fun readWhole(
+        map: OfflineMap,
+        path: String,
+    ): ByteArray? = withContext(dispatcher) { fileOf(map, path).takeIf { it.isFile }?.readBytes() }
+
+    override suspend fun start(map: OfflineMap): Unit =
+        writeWhole(map, STARTED, map.toJson().toByteArray())
+
+    override suspend fun started(): OfflineMap? =
+        withContext(dispatcher) {
+            folder
+                .folders()
+                .filterNot { File(it, DESCRIPTION).isFile }
+                .firstNotNullOfOrNull { its ->
+                    File(
+                        its,
+                        STARTED,
+                    ).takeIf { it.isFile }?.let { keptOfflineMapOrNull(it.readText()) }
+                }
+        }
 
     override suspend fun sha256(
         map: OfflineMap,

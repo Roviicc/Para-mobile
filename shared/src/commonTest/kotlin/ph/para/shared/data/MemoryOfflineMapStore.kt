@@ -8,6 +8,7 @@ internal class MemoryOfflineMapStore(
 ) : OfflineMapStore {
     val files = mutableMapOf<OfflineMap, MutableMap<String, ByteArray>>()
     val whole = mutableListOf<OfflineMap>()
+    private val begun = mutableSetOf<OfflineMap>()
     var isFull = false
     var canFinish = true
 
@@ -35,6 +36,17 @@ internal class MemoryOfflineMapStore(
         path: String,
         bytes: ByteArray,
     ) = write(map, path, at = 0, bytes)
+
+    override suspend fun readWhole(
+        map: OfflineMap,
+        path: String,
+    ): ByteArray? = files[map]?.get(path)
+
+    override suspend fun start(map: OfflineMap) {
+        begun += map
+    }
+
+    override suspend fun started(): OfflineMap? = files.keys.find { it in begun && it !in whole }
 
     override suspend fun sha256(
         map: OfflineMap,

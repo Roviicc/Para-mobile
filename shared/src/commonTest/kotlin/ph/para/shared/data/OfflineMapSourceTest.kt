@@ -46,6 +46,7 @@ class OfflineMapSourceTest {
     /** What the server holds. */
     private var tiles = ByteArray(CHUNK * 3 + 100) { (it % 251).toByte() }
     private var builtOn = "2026-12-18"
+    private var etag = "\"first\""
 
     /** Answers the next asking for the tiles in place of the server. */
     private var tilesAnswer: (MockRequestHandleScope.(HttpRequestData) -> HttpResponseData)? = null
@@ -107,7 +108,10 @@ class OfflineMapSourceTest {
         return respond(
             bytes,
             HttpStatusCode.PartialContent,
-            headersOf(HttpHeaders.ContentRange, said),
+            headersOf(
+                HttpHeaders.ContentRange to listOf(said),
+                HttpHeaders.ETag to listOf(etag),
+            ),
         )
     }
 
@@ -306,7 +310,6 @@ class OfflineMapSourceTest {
                         val part = headersOf(HttpHeaders.ContentRange, "bytes 0-9/${tiles.size}")
                         respond("0123456789", HttpStatusCode.PartialContent, part)
                     },
-                    { respond("", HttpStatusCode.NotFound) },
                     { throw IOException("No network") },
                 )
             for (answer in wrong) {
@@ -318,6 +321,65 @@ class OfflineMapSourceTest {
             tilesAnswer = { respond("", HttpStatusCode.RequestedRangeNotSatisfiable) }
             assertEquals(DownloadResult.Broken, source.download {})
             assertEquals(0, store.tiles()?.size)
+        }
+
+    /** Begins a download of December's build, and has the server move on to January's. */
+    private suspend fun beginAndMoveOn(source: OfflineMapSource): ByteArray {
+        tilesAnswer = { part(it, until = CHUNK) }
+        source.download {}
+        val december = tiles
+        builtOn = "2027-01-18"
+        tiles = ByteArray(CHUNK * 2) { 3 }
+        return december
+    }
+
+    @Test
+    fun aDownloadThatWasBegunIsFinishedThoughTheServerHasMovedOn() =
+        runTest {
+            val source = sourceOf(MemoryOfflineMapStore())
+            val december = beginAndMoveOn(source)
+            tilesAnswer = { part(it, until = december.size, of = december) }
+            assertEquals(DownloadResult.Done, source.download {})
+            val request = asksForTiles.last()
+            assertEquals("parapo-2026-12-18.pmtiles", request.url.segments.last())
+            assertEquals("bytes=$CHUNK-", request.headers[HttpHeaders.Range])
+            assertEquals("\"first\"", request.headers[HttpHeaders.IfRange])
+            // And January's comes the next time.
+            source.download {}
+            assertEquals(
+                "parapo-2027-01-18.pmtiles",
+                source.kept.value
+                    ?.map
+                    ?.file,
+            )
+        }
+
+    @Test
+    fun aBegunBuildTheServerNoLongerHasGivesWayToTheNewest() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            val source = sourceOf(store)
+            beginAndMoveOn(source)
+            tilesAnswer = { respond("", HttpStatusCode.NotFound) }
+            assertEquals(DownloadResult.Done, source.download {})
+            assertEquals(
+                "parapo-2027-01-18.pmtiles",
+                source.kept.value
+                    ?.map
+                    ?.file,
+            )
+            assertEquals(1, store.files.size)
+        }
+
+    @Test
+    fun aFirstAskingNamesNoFileAndAWeakNameIsNeverSent() =
+        runTest {
+            etag = "W/\"weak\""
+            val source = sourceOf(MemoryOfflineMapStore())
+            tilesAnswer = { part(it, until = CHUNK) }
+            source.download {}
+            source.download {}
+            assertEquals(listOf(null, null), asksForTiles.map { it.headers[HttpHeaders.IfRange] })
         }
 
     @Test
