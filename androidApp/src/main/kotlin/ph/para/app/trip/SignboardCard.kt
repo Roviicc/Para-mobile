@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,7 +26,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -132,6 +130,15 @@ private fun Signboard(
     var state by remember(name) {
         mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
     }
+    if (state is AsyncImagePainter.State.Error) {
+        // As tall as the words need at the phone's own font size, not as a board.
+        ParaText(
+            spoken,
+            modifier.semantics { role = Role.Image },
+            textStyle(ParaTextSizes.xs, color = ParaColors.textSecondary),
+        )
+        return
+    }
     val drawn = state as? AsyncImagePainter.State.Success
     val shape =
         drawn?.painter?.intrinsicSize?.let { it.width / it.height } ?: USUAL_SHAPE
@@ -142,9 +149,8 @@ private fun Signboard(
                 contentDescription = spoken
                 role = Role.Image
             },
-        contentAlignment = Alignment.Center,
     ) {
-        if (drawn == null && state !is AsyncImagePainter.State.Error) {
+        if (drawn == null) {
             Box(Modifier.matchParentSize().background(ParaColors.surfaceTertiary))
         }
         val context = LocalContext.current
@@ -165,13 +171,6 @@ private fun Signboard(
             onState = { state = it },
             contentScale = ContentScale.Fit,
         )
-        if (state is AsyncImagePainter.State.Error) {
-            ParaText(
-                spoken,
-                Modifier.clearAndSetSemantics {},
-                textStyle(ParaTextSizes.xs, color = ParaColors.textSecondary),
-            )
-        }
     }
 }
 

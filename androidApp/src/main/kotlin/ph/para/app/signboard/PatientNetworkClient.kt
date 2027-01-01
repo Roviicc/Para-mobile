@@ -38,7 +38,7 @@ internal class PatientNetworkClient(
             val answer =
                 client.executeRequest(request) { response ->
                     if (response.code == TOO_MANY_REQUESTS) {
-                        notBefore = time.markNow() + waitAfter(response)
+                        holdFor(waitAfter(response))
                         Answer.Later
                     } else {
                         Answer.Given(block(response))
@@ -46,6 +46,12 @@ internal class PatientNetworkClient(
                 }
             if (answer is Answer.Given) return answer.value
         }
+    }
+
+    // A later answer may name a shorter time than one before it. The longer one stands.
+    private fun holdFor(wait: Duration) {
+        val held = notBefore?.let { -it.elapsedNow() }
+        if (held == null || wait > held) notBefore = time.markNow() + wait
     }
 
     private suspend fun waitOut() {

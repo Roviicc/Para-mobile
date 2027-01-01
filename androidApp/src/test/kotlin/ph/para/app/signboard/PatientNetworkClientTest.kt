@@ -4,12 +4,14 @@ import coil3.network.NetworkClient
 import coil3.network.NetworkHeaders
 import coil3.network.NetworkRequest
 import coil3.network.NetworkResponse
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
 import kotlin.random.Random
@@ -32,6 +34,7 @@ class PatientNetworkClientTest {
     private fun TestScope.client(
         vararg answers: NetworkResponse,
         isHigh: Boolean = false,
+        beforeAnswer: suspend () -> Unit = {},
     ): PatientNetworkClient {
         val left = ArrayDeque(answers.toList())
         val site =
@@ -41,6 +44,7 @@ class PatientNetworkClientTest {
                     block: suspend (response: NetworkResponse) -> T,
                 ): T {
                     asked += currentTime
+                    beforeAnswer()
                     return block(left.removeFirst())
                 }
             }
@@ -95,6 +99,25 @@ class PatientNetworkClientTest {
             client.code()
             first.join()
             assertEquals(listOf(0L, 30_000L, 30_000L), asked)
+        }
+
+    @Test
+    fun aShorterTimeNamedLaterDoesNotCutALongerOneShort() =
+        runTest {
+            val inFlight = CompletableDeferred<Unit>()
+            val client =
+                client(tooMany("120"), tooMany("5"), picture, picture) {
+                    if (asked.size == 1) inFlight.await()
+                }
+            // Both are asked before either is answered.
+            val first = launch { client.code() }
+            runCurrent()
+            val second = launch { client.code() }
+            runCurrent()
+            inFlight.complete(Unit)
+            first.join()
+            second.join()
+            assertEquals(listOf(0L, 0L, 120_000L, 120_000L), asked)
         }
 
     @Test
