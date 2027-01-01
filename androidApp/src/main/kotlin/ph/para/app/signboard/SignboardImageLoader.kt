@@ -17,11 +17,14 @@ private const val CACHE_MAX_BYTES = 20L * 1024 * 1024
 /**
  * What draws the signboard pictures, the app's only pictures from the network. It asks with the
  * app's own client, and keeps what came on the phone, so that a board seen once shows offline.
+ *
+ * @param onRefused the site answered that it is asked too much.
  */
 @OptIn(ExperimentalCoilApi::class) // Coil's only way to say what its disk cache keeps.
 internal fun signboardImageLoader(
     context: PlatformContext,
     client: HttpClient,
+    onRefused: () -> Unit,
 ): ImageLoader =
     ImageLoader
         .Builder(context)
@@ -30,7 +33,7 @@ internal fun signboardImageLoader(
         .components {
             add(
                 NetworkFetcher.Factory(
-                    networkClient = { PatientNetworkClient(client.asNetworkClient()) },
+                    networkClient = { PatientNetworkClient(client.asNetworkClient(), onRefused) },
                     cacheStrategy = { KeepPicturesOnly },
                 ),
             )

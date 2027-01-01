@@ -18,7 +18,7 @@ public fun daysSincePublished(
 }
 
 /** After this long without hearing from the site, a map's routes and fares may well have changed. */
-private val TOO_OLD_AFTER = 14.days
+internal val TOO_OLD_AFTER = 14.days
 
 /**
  * Whether a copy of the map is too old to be shown without a warning: nobody has been able to say

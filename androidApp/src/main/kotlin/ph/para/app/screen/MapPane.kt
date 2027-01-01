@@ -61,6 +61,7 @@ internal fun MapPane(
     trip: OpenTrip?,
     framing: Framing,
     onTap: (List<Direction>) -> Unit,
+    onAllDrawn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val map = (state as? MapState.Ready)?.map
@@ -116,6 +117,7 @@ internal fun MapPane(
                 onTap(map?.directions.orEmpty().filter { it.id in ids })
             }
         },
+        onAllDrawn = onAllDrawn,
         modifier = modifier,
     )
     // With an answer that is no map, the message that says so takes the loader's place.

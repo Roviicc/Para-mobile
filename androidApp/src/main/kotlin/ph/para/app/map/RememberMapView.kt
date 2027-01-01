@@ -6,6 +6,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import okhttp3.OkHttpClient
+import org.koin.compose.koinInject
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import ph.para.app.design.ParaColors
@@ -14,10 +16,11 @@ import ph.para.app.design.ParaColors
 @Composable
 internal fun rememberMapView(): MapView {
     val context = LocalContext.current
+    val client = koinInject<OkHttpClient>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView =
         remember(context) {
-            startMapLibre(context)
+            startMapLibre(context, client)
             // The website's grey until the streets come, in place of MapLibre's own beige.
             val options =
                 MapLibreMapOptions

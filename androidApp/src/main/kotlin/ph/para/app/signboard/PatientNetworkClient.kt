@@ -23,6 +23,7 @@ private const val MOST_EXTRA_MS = 15_000L
  */
 internal class PatientNetworkClient(
     private val client: NetworkClient,
+    private val onRefused: () -> Unit,
     private val time: TimeSource = TimeSource.Monotonic,
     private val random: Random = Random.Default,
 ) : NetworkClient {
@@ -39,6 +40,7 @@ internal class PatientNetworkClient(
                 client.executeRequest(request) { response ->
                     if (response.code == TOO_MANY_REQUESTS) {
                         holdFor(waitAfter(response))
+                        onRefused()
                         Answer.Later
                     } else {
                         Answer.Given(block(response))

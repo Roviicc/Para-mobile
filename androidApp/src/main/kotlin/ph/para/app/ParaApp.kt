@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import ph.para.app.controls.MapControls
 import ph.para.app.design.ParaMotion
 import ph.para.app.design.PillButton
@@ -45,16 +46,18 @@ import ph.para.app.screen.Opened
 import ph.para.app.screen.Over
 import ph.para.app.screen.OverCard
 import ph.para.app.screen.glidingTo
+import ph.para.app.screen.rememberCover
 import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
 import ph.para.app.screen.where
 import ph.para.app.search.SearchViewModel
-import ph.para.app.sheet.rememberRise
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
+import ph.para.app.usage.CardWatch
+import ph.para.app.usage.MapLoadWatch
 import ph.para.shared.model.PublishedMap
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
@@ -70,6 +73,7 @@ fun ParaApp(
     filter: FilterViewModel = koinViewModel(),
     nearby: NearViewModel = koinViewModel(),
     search: SearchViewModel = koinViewModel(),
+    mapLoad: MapLoadWatch = koinInject(),
 ) {
     val state by published.state.collectAsStateWithLifecycle()
     val fares by priced.today.collectAsStateWithLifecycle()
@@ -86,11 +90,11 @@ fun ParaApp(
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
     val over = asked.takeUnless { it == Over.Filter && map == null }
-    val settings = rememberRise(isOpen = over == Over.Settings)
-    val inSight = over ?: Over.Settings.takeIf { settings.isInSight }
+    val cover = rememberCover(over)
     val ask = rememberLocationAsk(location)
 
     AskedOnStart(published, priced)
+    CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
     LaunchedEffect(map, picks) { search.show(map, picks) }
     BackHandler(enabled = isSearching, onBack = search::close)
     // Each after the one it lies over, so that Back closes the newest first.
@@ -115,6 +119,7 @@ fun ParaApp(
                 trip = trip,
                 framing = framing,
                 onTap = shell::openTapped,
+                onAllDrawn = mapLoad::onDrawn,
             )
         },
         controls = {
@@ -127,10 +132,7 @@ fun ParaApp(
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },
-        over =
-            inSight?.let {
-                { isWide -> OverCard(it, filter, map, isWide, settings) { asked = null } }
-            },
+        over = cover?.let { { isWide -> OverCard(it, filter, map, isWide) { asked = null } } },
     )
 }
 

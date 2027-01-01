@@ -17,14 +17,16 @@ import kotlin.time.TimeSource
  * @param store where the copies are kept.
  * @param dispatcher what files are read on. Never the main thread's.
  * @param time what a refused file's wait is measured by.
+ * @param onRefused a server answered that it is asked too much.
  */
 public class BasemapSource(
     client: HttpClient,
     store: MapFileStore,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     time: TimeSource = TimeSource.Monotonic,
+    onRefused: () -> Unit = {},
 ) {
-    private val files = MapFiles(client, store, time)
+    private val files = MapFiles(client, store, time, onRefused)
 
     /**
      * A style, as JSON: the server's, or the kept copy when the server gives none in time.

@@ -162,7 +162,7 @@ private fun File.currentMap(): Pair<OfflineMap, File>? {
 }
 
 /** Under another name until it is on the disk, so that a file by this name is never half of one. */
-private fun File.writeWhole(bytes: ByteArray) {
+internal fun File.writeWhole(bytes: ByteArray) {
     Files.createDirectories(
         requireNotNull(parentFile) { "A file of a map is in a folder" }.toPath(),
     )
