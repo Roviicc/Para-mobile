@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 
 /**
- * Fades what it is on in, each time [shown] becomes another. What is there from the start is simply
- * there, and so is everything with no animations.
+ * Fades in whenever [shown] changes. What is there from the start does not fade, and nothing does
+ * with no animations.
  */
 @Composable
 internal fun Modifier.fadesInWith(shown: Any?): Modifier {
