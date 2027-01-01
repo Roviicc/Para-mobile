@@ -10,16 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -41,7 +39,13 @@ internal fun Modifier.sheetDrag(state: SheetState): Modifier {
     val drag =
         rememberDraggableState { downPx -> state.dragBy(with(density) { -downPx.toDp().value }) }
     return pointerInput(state) {
-        caught(state) { scope.launch { state.letGo(Release(velocity = 0f, isStill)) } }
+        caught(state) {
+            scope.launch {
+                // Time for a drag that this finger made to let the sheet go itself.
+                withFrameNanos {}
+                if (state.isCaught) state.letGo(Release(velocity = 0f, isStill))
+            }
+        }
     }.nestedScroll(fromList).draggable(
         state = drag,
         orientation = Orientation.Vertical,
@@ -54,31 +58,25 @@ internal fun Modifier.sheetDrag(state: SheetState): Modifier {
 /**
  * A finger on a thrown sheet stops it where it is, as one stops a list. If it only came to do that,
  * nothing under it takes it for a tap.
+ *
+ * @param onLifted however the finger went, so that the sheet never stays between two rests.
  */
 private suspend fun PointerInputScope.caught(
     state: SheetState,
-    onLetGo: () -> Unit,
+    onLifted: () -> Unit,
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
     if (!state.isCoasting) return@awaitEachGesture
-    state.hold()
-    liftedInPlace(down)?.let {
-        it.consume()
-        onLetGo()
-    }
-}
-
-/** The finger lifting where it came down, or null once it moves: then it drags the sheet. */
-private suspend fun AwaitPointerEventScope.liftedInPlace(
-    down: PointerInputChange,
-): PointerInputChange? {
-    while (true) {
+    state.catch()
+    var hasMoved = false
+    do {
         val finger =
             awaitPointerEvent(PointerEventPass.Initial).changes.find { it.id == down.id }
-                ?: return null
-        if (abs(finger.position.y - down.position.y) > viewConfiguration.touchSlop) return null
-        if (finger.changedToUp()) return finger
-    }
+        val moved = finger?.let { abs(it.position.y - down.position.y) } ?: 0f
+        hasMoved = hasMoved || moved > viewConfiguration.touchSlop
+        if (!hasMoved && finger?.pressed == false) finger.consume()
+    } while (finger?.pressed == true)
+    onLifted()
 }
 
 private fun Density.upwards(velocityPx: Float): Float = -velocityPx.toDp().value / MS_PER_SECOND

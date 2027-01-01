@@ -120,6 +120,33 @@ class SheetStateTest {
         }
 
     @Test
+    fun aTapMidGlideSaysWhereItGoesAndNotTheGlideItTookOver() =
+        test { state ->
+            state.measure(MAP, contentDp = null)
+            state.dragBy(-250f)
+            val lettingGo = launch(Frames(this)) { state.letGo(Release(velocity = 0f)) }
+            delay(16.milliseconds)
+            state.goTo(SheetRest.Full)
+            lettingGo.join()
+            assertEquals(SheetRest.Full, state.rest)
+            assertEquals(MAP, state.shownDp)
+        }
+
+    @Test
+    fun aCaughtSheetIsCaughtUntilItMovesOn() =
+        test { state ->
+            state.measure(MAP, contentDp = null)
+            val throwing = launch(Frames(this)) { state.letGo(Release(velocity = 1f)) }
+            delay(64.milliseconds)
+            state.catch()
+            throwing.join()
+            assertTrue(state.isCaught)
+            state.letGo(Release(velocity = 0f))
+            assertFalse(state.isCaught)
+            assertEquals(state.restingDp, state.shownDp)
+        }
+
+    @Test
     fun aMapThatGrowsKeepsItsShare() =
         test { state ->
             state.measure(MAP, contentDp = null)

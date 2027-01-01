@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.lerp
 import ph.para.app.design.ParaMotion
+import kotlin.math.abs
 
 /**
  * How high, in dp, what stands on the sheet stands. It goes with the sheet, and when another sheet
@@ -27,7 +28,8 @@ internal fun rememberHeightOn(sheet: SheetState): () -> Float {
     DisposableEffect(sheet) {
         if (last != sheet) {
             from = lerp(from, last.shownDp, share)
-            share = 0f
+            // One that glides in itself takes them along.
+            share = if (abs(sheet.shownDp - from) < 1) 1f else 0f
             last = sheet
         }
         onDispose {}
