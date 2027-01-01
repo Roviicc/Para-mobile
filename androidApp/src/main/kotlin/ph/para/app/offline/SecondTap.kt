@@ -24,6 +24,8 @@ internal class SecondTap {
     suspend fun pass() {
         withFrameNanos {}
         delay(SECOND_TAP_MS)
+        // Taps that came while the phone was busy are handed over before its next frame.
+        withFrameNanos {}
         isPast = true
     }
 
