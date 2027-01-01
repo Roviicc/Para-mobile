@@ -178,7 +178,7 @@ internal class OfflineMapDownload(
      */
     private suspend fun style(): JsonObject {
         val url = PublishedMapAddresses.styleUrl(BasemapStyle.Positron)
-        return when (val answer = files.askQuietly(url, kept = null, ::readStyle)) {
+        return when (val answer = files.askQuietly(url, kept = null, read = ::readStyle)) {
             is Answer.Fresh -> answer.value
             is Answer.None -> throw StoppedException(answer.askAgainIn, answer.cause)
         }
@@ -284,7 +284,10 @@ internal class OfflineMapDownload(
         response: HttpResponse,
     ): StoppedException {
         val isRefused = response.status == HttpStatusCode.TooManyRequests
-        if (isRefused) files.refusals.add(url, response.headers[HttpHeaders.RetryAfter])
+        if (isRefused) {
+            files.refusals.add(url, response.headers[HttpHeaders.RetryAfter])
+            files.onRefused()
+        }
         return StoppedException(files.refusals.waitFor(url).takeIf { isRefused })
     }
 }
