@@ -47,22 +47,26 @@ internal class Rise(
     var isLeaving by mutableStateOf(false)
         private set
 
-    /** A finger has pulled it down from where it stands. */
+    /** The highest it stood since a finger took it. Null while none has. */
+    private var takenAt: Float? = null
+
+    /** A finger has pulled it down, and not all the way back up. */
     val isPulled: Boolean
-        get() = risen < 1f
+        get() = takenAt != null && risen < 1f
 
     fun share(): Float = risen
 
     suspend fun goTo(isOpen: Boolean) {
         isLeaving = !isOpen
+        val goesOn = pulledOff
+        pulledOff = null
         if (isOpen) {
             isInSight = true
             moveTo(1f, rises)
         } else {
-            moveTo(0f, pulledOff ?: sinks)
+            moveTo(0f, goesOn ?: sinks)
             isInSight = false
         }
-        pulledOff = null
     }
 
     /** Told how far it goes from standing to out of sight, which is more than its height on a wide screen. */
@@ -79,6 +83,8 @@ internal class Rise(
         if (isLeaving || travelDp <= 0) return 0f
         move?.cancel()
         val from = risen
+        // One taken as it still rises has not been pulled from the top.
+        takenAt = maxOf(takenAt ?: from, from)
         risen = (from - downDp / travelDp).coerceIn(0f, 1f)
         return (from - risen) * travelDp
     }
@@ -95,7 +101,7 @@ internal class Rise(
         heightDp: Float,
     ): Boolean {
         if (isLeaving) return false
-        val pulledDp = (1 - risen) * travelDp
+        val pulledDp = ((takenAt ?: risen) - risen) * travelDp
         if (pulledDp - velocity * COAST_REACH_MS > heightDp / 2) {
             pulledOff = onwards(risen * travelDp, velocity)
             return true
@@ -109,6 +115,7 @@ internal class Rise(
         share: Float,
         spec: AnimationSpec<Float>,
     ) = coroutineScope {
+        takenAt = null
         move?.cancel()
         move =
             launch(start = CoroutineStart.UNDISPATCHED) {
