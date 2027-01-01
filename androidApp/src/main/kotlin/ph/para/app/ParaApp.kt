@@ -2,6 +2,10 @@ package ph.para.app
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +18,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import ph.para.app.controls.MapControls
+import ph.para.app.design.ParaMotion
 import ph.para.app.design.PillButton
 import ph.para.app.design.RoundIconButton
 import ph.para.app.filter.FilterViewModel
@@ -23,6 +28,7 @@ import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.rememberFraming
 import ph.para.app.near.NearViewModel
+import ph.para.app.notices.MapCredits
 import ph.para.app.notices.Message
 import ph.para.app.notices.NotRefreshedPill
 import ph.para.app.notices.SlidingMessage
@@ -49,6 +55,7 @@ import ph.para.app.sheet.rememberRise
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
+import ph.para.shared.model.PublishedMap
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
 @Composable
@@ -92,7 +99,7 @@ fun ParaApp(
 
     CommuterScreen(
         sheet = shownSheet,
-        credit = map?.attribution,
+        credits = { Credits(map, mapCamera) },
         modifier = modifier,
         map = { room ->
             MapPane(
@@ -165,6 +172,22 @@ private fun Controls(
         onSettings = { onOver(Over.Settings) }.takeIf { isBare },
         onFilter = { onOver(Over.Filter) }.takeIf { isBare && hasRoutes },
     )
+}
+
+/** Once there is a map to credit: until then the loader has its place. */
+@Composable
+private fun Credits(
+    map: PublishedMap?,
+    mapCamera: MapCameraViewModel,
+) {
+    val hasOpened by mapCamera.hasOpened.collectAsStateWithLifecycle()
+    AnimatedVisibility(
+        visible = hasOpened,
+        enter = fadeIn(tween(ParaMotion.GENTLE_MS, easing = ParaMotion.exit)),
+        exit = ExitTransition.None,
+    ) {
+        MapCredits(map?.attribution)
+    }
 }
 
 @Composable

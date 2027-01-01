@@ -25,4 +25,16 @@ class MapCameraViewModel : ViewModel() {
     fun onCameraRest(camera: MapCamera) {
         mutableCamera.value = camera
     }
+
+    private val mutableHasOpened = MutableStateFlow(false)
+
+    /**
+     * Whether the map has been seen since the app started: drawn, or said to be missing its streets.
+     * Kept here, a phone that is turned doesn't load it over again in front of the commuter.
+     */
+    val hasOpened: StateFlow<Boolean> = mutableHasOpened.asStateFlow()
+
+    fun onOpened() {
+        mutableHasOpened.value = true
+    }
 }

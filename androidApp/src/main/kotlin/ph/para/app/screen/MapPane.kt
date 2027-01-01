@@ -80,8 +80,8 @@ internal fun MapPane(
     }
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
-    // Kept as the phone is turned, when the streets are on their way again for a moment.
-    var hasDrawn by rememberSaveable { mutableStateOf(false) }
+    val hasOpened by camera.hasOpened.collectAsStateWithLifecycle()
+    LaunchedEffect(basemap) { if (basemap == BasemapState.Missing) camera.onOpened() }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
         contents =
@@ -100,7 +100,7 @@ internal fun MapPane(
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
-        onDrawn = { hasDrawn = true },
+        onDrawn = camera::onOpened,
         onCameraRest = { at, middleInSight ->
             camera.onCameraRest(at)
             near.onMapRest(middleInSight)
@@ -118,8 +118,9 @@ internal fun MapPane(
         },
         modifier = modifier,
     )
-    val isOnItsWay = !hasDrawn && basemap != BasemapState.Missing
-    MapLoader(isLoading = state == MapState.Loading || isOnItsWay)
+    // With an answer that is no map, the message that says so takes the loader's place.
+    val isOnItsWay = state is MapState.Ready && !hasOpened
+    MapLoader(isLoading = state == MapState.Loading || isOnItsWay, room)
 }
 
 /** A place found by a search may be anywhere, so the map goes to it. Opening a route moves nothing. */
