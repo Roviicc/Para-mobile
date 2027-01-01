@@ -115,7 +115,7 @@ class SheetStateTest {
             state.comeFrom(700f)
             state.measure(MAP, contentDp = null)
             assertEquals(700f, state.shownDp)
-            state.goTo(state.rest)
+            state.goTo()
             assertEquals(400f, state.shownDp)
         }
 
@@ -151,7 +151,7 @@ class SheetStateTest {
         test { state ->
             state.measure(MAP, contentDp = null)
             state.measure(MAP * 2, contentDp = null)
-            state.goTo(state.rest)
+            state.goTo()
             assertEquals(MAP, state.shownDp)
         }
 }
