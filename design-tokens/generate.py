@@ -35,6 +35,8 @@ FONTS = {
 # Tailwind's own colours and type scale, which Para's tokens build on. Its package pins the version.
 TAILWIND = "node_modules/tailwindcss/theme.css"
 REM_PX = 16
+# Among the semantic tokens, all colours but for these. Nothing the app draws uses a gradient yet.
+NOT_COLOURS = ("--gradient-",)
 # Para's own curves. Tailwind's three are not in its design.
 EASES = ("enter", "exit", "move", "pill")
 
@@ -109,6 +111,14 @@ def colour(value, known):
     return None
 
 
+def named_colour(name, raw, known):
+    """A token's colour. One written in a way this can't read stops it, never goes missing."""
+    value = colour(raw, known)
+    if value is None:
+        sys.exit(f"{name} is not a colour this can read: {raw}")
+    return value
+
+
 def pixels(value):
     """A length in pixels: rem, px, or a bare 0."""
     if value.endswith("rem"):
@@ -165,6 +175,7 @@ def read_tokens(para):
         return without_comments((para / path).read_text())
 
     tokens = css(f"{FOUNDATION}/tokens.css")
+    shared = css(f"{FOUNDATION}/para-colours.css")
     commuter = css(f"{FOUNDATION}/commuter-colours.css")
 
     known = {}
@@ -181,15 +192,16 @@ def read_tokens(para):
     for block in blocks(tokens, ":root"):
         semantics |= declarations(block)
     # The light values. The page's dark ones are in a block of their own, which no page uses yet.
-    for block in blocks(commuter, r":root,\s*\[data-appearance='light'\]"):
+    light = r":root,\s*\[data-appearance='light'\]"
+    for block in blocks(shared, light) + blocks(commuter, light):
         semantics |= declarations(block)
     known |= semantics
 
     return {
         "color": {
-            name[2:]: value
+            name[2:]: named_colour(name, raw, known)
             for name, raw in semantics.items()
-            if (value := colour(raw, known)) is not None
+            if not name.startswith(NOT_COLOURS)
         },
         "type": type_scale(known),
         "spacing": pixels(known["--spacing"]),
