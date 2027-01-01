@@ -10,7 +10,7 @@ import android.view.View
  * time, and show their answer.
  */
 
-/** The lightest there is, for a sheet that reaches its lowest or its full height. */
+/** A light one, for a sheet that reaches its lowest or its full height. */
 internal fun View.tick() {
     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
 }

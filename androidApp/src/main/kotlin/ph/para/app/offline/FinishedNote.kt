@@ -22,9 +22,8 @@ import ph.para.app.notices.Message
 private const val NOTE_MS = 4000L
 
 /**
- * Says once that the offline map is on the phone, as its download ends with the app open, and lets the hand
- * feel it. Null while
- * there is nothing to say.
+ * Says once that the offline map is on the phone, as its download ends with the app open, and lets
+ * the hand feel it. Null while there is nothing to say.
  */
 @Composable
 internal fun rememberFinishedNote(offline: OfflineMapViewModel = koinViewModel()): Message? {

@@ -108,7 +108,7 @@ internal class SheetState(
         hold()
         val from = shown
         shown = (from + upDp).coerceIn(heights.low, heights.full)
-        ends.onMove(shown, heights)
+        ends.onMove(from, shown, heights)
         return shown - from
     }
 
@@ -121,6 +121,7 @@ internal class SheetState(
                 landingAfter(shown, release, mapDp, heights)
             }
         hold()
+        val from = shown
         owed = landing.rest
         val hasArrived =
             try {
@@ -130,7 +131,7 @@ internal class SheetState(
             } finally {
                 payOwed()
             }
-        if (hasArrived) ends.onMove(shown, heights)
+        if (hasArrived) ends.onMove(from, shown, heights)
         return if (hasArrived) landing.speedLeft else 0f
     }
 

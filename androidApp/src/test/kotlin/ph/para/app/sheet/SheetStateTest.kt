@@ -167,12 +167,20 @@ class SheetStateTest {
             val dragged =
                 state.ticksOf {
                     dragBy(1000f)
+                    yield()
                     // Trembling there, and then let go.
                     dragBy(-5f)
                     dragBy(5f)
+                    yield()
                     letGo(Release(velocity = 0f))
                 }
             assertEquals(1, dragged)
+            val again =
+                state.ticksOf {
+                    dragBy(-50f)
+                    dragBy(50f)
+                }
+            assertEquals(1, again)
             assertEquals(1, state.ticksOf { letGo(Release(velocity = -5f)) })
             assertEquals(LOW_DP, state.shownDp)
         }
@@ -203,8 +211,20 @@ class SheetStateTest {
             val ticks =
                 state.ticksOf {
                     dragBy(-260f)
+                    // Near Low, which draws it in.
+                    assertTrue(shownDp > LOW_DP)
                     letGo(Release(velocity = 0f, isStill = true))
                 }
             assertEquals(1, ticks)
+        }
+
+    /** A short sheet's middle rest is as tall as the sheet, and so an end by another name. */
+    @Test
+    fun aSheetThatStandsAtAnEndAlreadyIsNotBroughtThere() =
+        test { state ->
+            state.measure(MAP, contentDp = 300f)
+            state.goTo()
+            assertTrue(state.isFull)
+            assertEquals(0, state.ticksOf { dragBy(40f) })
         }
 }

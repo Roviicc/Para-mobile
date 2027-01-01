@@ -22,17 +22,22 @@ internal class SheetEnds {
 
     /** A finger has moved it, or the throw has come to rest. */
     fun onMove(
-        shownDp: Float,
+        fromDp: Float,
+        toDp: Float,
         heights: SheetHeights,
     ) {
-        val end =
-            when {
-                shownDp >= heights.full -> SheetRest.Full
-                shownDp <= heights.low -> SheetRest.Low
-                else -> null
-            }
+        // Whatever its rest is called, a sheet that stands at an end is not brought there.
+        heights.endAt(fromDp)?.let { at = it }
+        val end = heights.endAt(toDp)
         if (end != null && end != at) mutableReached.tryEmit(Unit)
-        val isAway = shownDp - heights.low > AWAY_DP && heights.full - shownDp > AWAY_DP
+        val isAway = toDp - heights.low > AWAY_DP && heights.full - toDp > AWAY_DP
         if (end != null || isAway) at = end
     }
 }
+
+private fun SheetHeights.endAt(shownDp: Float): SheetRest? =
+    when {
+        shownDp >= full -> SheetRest.Full
+        shownDp <= low -> SheetRest.Low
+        else -> null
+    }
