@@ -4,14 +4,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -33,12 +33,13 @@ internal fun DownloadProgress(
     // Its letters come first, and then the server says how large it is.
     if (totalBytes <= 0) return
     val part = doneBytes.toFloat() / totalBytes
-    // First in sight, it stands where the download is: one that goes on never starts from nought.
-    val shownPart by animateFloatAsState(
-        part,
-        tween(ParaMotion.GENTLE_MS, easing = ParaMotion.enter),
-        label = "download",
-    )
+    // The first amount is not glided to, so a download that goes on appears where it was.
+    val shownPart =
+        animateFloatAsState(
+            part,
+            tween(ParaMotion.GENTLE_MS, easing = ParaMotion.enter),
+            label = "download",
+        )
     val words =
         stringResource(R.string.offline_progress, megabytes(doneBytes), megabytes(totalBytes))
     Box(
@@ -47,14 +48,16 @@ internal fun DownloadProgress(
             .height(6.dp)
             .clip(CircleShape)
             .background(ParaColors.brandRingTrack)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) },
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(shownPart)
-                .fillMaxHeight()
-                .background(ParaColors.brandSurface, CircleShape),
-        )
-    }
+            .drawBehind {
+                // Read as it is drawn, so that a glide lays nothing out again.
+                val done = size.copy(width = size.width * shownPart.value)
+                drawRoundRect(
+                    ParaColors.brandSurface,
+                    size = done,
+                    cornerRadius =
+                        CornerRadius(size.height / 2),
+                )
+            }.semantics { progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) },
+    )
     ParaText(words, style = textStyle(ParaTextSizes.sm, color = ParaColors.contentQuaternary))
 }
