@@ -102,6 +102,7 @@ private fun TripSheet(
             shown != null -> {
                 TripBody(
                     trip = shown.card,
+                    signboards = shown.direction.signboards,
                     isDiscounted = isDiscounted,
                     onDiscounted = { isDiscounted = it },
                     listEnd = room.listEnd,
