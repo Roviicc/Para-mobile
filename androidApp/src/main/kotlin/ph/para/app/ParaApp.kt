@@ -122,7 +122,7 @@ fun ParaApp(
         },
         over =
             inSight?.let {
-                { isWide -> OverCard(it, filter, map, isWide, settings::share) { asked = null } }
+                { isWide -> OverCard(it, filter, map, isWide, settings) { asked = null } }
             },
     )
 }

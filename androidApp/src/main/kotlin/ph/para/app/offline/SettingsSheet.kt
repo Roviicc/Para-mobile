@@ -36,6 +36,7 @@ import ph.para.app.design.PillButton
 import ph.para.app.design.SwitchRow
 import ph.para.app.design.textStyle
 import ph.para.app.sheet.OverSheet
+import ph.para.app.sheet.Rise
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -51,14 +52,14 @@ internal fun SettingsSheet(
     isWide: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    risen: () -> Float = { 1f },
+    rise: Rise? = null,
 ) {
     OverSheet(
         title = stringResource(R.string.settings),
         isWide = isWide,
         onClose = onClose,
         modifier = modifier,
-        risen = risen,
+        rise = rise,
         foot = { if (!isWide) Box(Modifier.navigationBarsPadding()) },
     ) {
         // In sight for as long as a tap could still spend it.

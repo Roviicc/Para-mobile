@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntOffset
 import ph.para.app.design.ParaMotion
@@ -28,7 +29,10 @@ private val fades = tween<Float>(ParaMotion.QUICK_MS, easing = ParaMotion.exit)
  */
 @Composable
 internal fun SlidingMessage(message: Message?) {
-    val slide = remember { MutableTransitionState(false) }
+    // Turning the phone brings none of them in again.
+    var hasCome by rememberSaveable { mutableStateOf(false) }
+    val slide = remember { MutableTransitionState(hasCome) }
+    hasCome = slide.currentState
     var shown by remember { mutableStateOf(message) }
     val isSame = message != null && message.title == shown?.title
     val hasLeft = slide.isIdle && !slide.currentState
