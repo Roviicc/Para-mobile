@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,11 +115,13 @@ private fun Sheet(
         // Full, it stops under the status bar, whose words stay readable over the map.
         val tallest = maxHeight
         val room = tallest - statusBar
-        LaunchedEffect(state, room, contentDp, isFitted) {
-            if (!isFitted || contentDp != null) {
-                state.measured(room.value, contentDp.takeIf { isFitted })
-            }
+        val isMeasured = !isFitted || contentDp != null
+        // Before it is drawn, or it would be out of sight for its first frame.
+        DisposableEffect(state, room, contentDp, isFitted) {
+            if (isMeasured) state.measure(room.value, contentDp.takeIf { isFitted })
+            onDispose {}
         }
+        LaunchedEffect(state, room, contentDp, isFitted) { if (isMeasured) state.goTo() }
         Column(
             card
                 .offset {

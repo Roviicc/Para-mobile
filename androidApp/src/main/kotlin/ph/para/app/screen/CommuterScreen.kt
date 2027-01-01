@@ -31,6 +31,7 @@ import ph.para.app.map.MapRoom
 import ph.para.app.notices.MapCredits
 import ph.para.app.sheet.PANEL_WIDTH
 import ph.para.app.sheet.SheetState
+import ph.para.app.sheet.rememberHeightOn
 
 /** Wide enough that the panel takes no more than half of it. */
 private val DOCKED_FROM = PANEL_WIDTH * 2
@@ -132,12 +133,13 @@ private fun BoxScope.OnTheMap(
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val side = insets.calculateEndPadding(LocalLayoutDirection.current)
+    val heightOn = rememberHeightOn(sheet)
     val ground = if (isDocked) insets.calculateBottomPadding() else 0.dp
     Box(
         Modifier
             .matchParentSize()
             .offset {
-                val up = if (isDocked) 0.dp else minOf(sheet.shownDp.dp, ridesTo)
+                val up = if (isDocked) 0.dp else minOf(heightOn().dp, ridesTo)
                 IntOffset(x = 0, y = -up.roundToPx())
             },
     ) {

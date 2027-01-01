@@ -26,7 +26,7 @@ internal const val LOW_DP = 80f
 /** A sheet let go this close over Low goes to it. */
 private const val LOW_MAGNET_DP = 80f
 
-/** Faster than this, in dp a millisecond, a sheet goes all the way the finger threw it. */
+/** Faster than this, in dp a millisecond, a sheet with two rests goes the way it was flicked. */
 private const val FLICK = 1.25f
 
 /** How much of the map the handle's tap raises a sheet by. */
@@ -55,29 +55,34 @@ internal fun SheetRest.shownDp(
         is SheetRest.Share -> (mapDp * ofMap).coerceIn(heights.low, heights.full)
     }
 
-/**
- * Where a sheet let go comes to rest: where it was left, but near Low at Low. Thrown, it goes all
- * the way. One with two rests goes to the nearer.
- *
- * @param velocity upwards, in dp a millisecond.
- */
-internal fun restAfter(
+/** Where a sheet with any rest stands when it stops here: near Low at Low, and else where it is. */
+internal fun restAt(
     shownDp: Float,
-    velocity: Float,
     mapDp: Float,
     heights: SheetHeights,
-    hasTwoRests: Boolean,
-): SheetRest {
-    val middle = (heights.low + heights.full) / 2
-    return when {
-        velocity >= FLICK -> SheetRest.Full
-        velocity <= -FLICK -> SheetRest.Low
-        hasTwoRests -> if (shownDp < middle) SheetRest.Low else SheetRest.Full
+): SheetRest =
+    when {
         shownDp >= heights.full - 1 -> SheetRest.Full
         shownDp <= heights.low + LOW_MAGNET_DP -> SheetRest.Low
         else -> SheetRest.Share(shownDp / max(mapDp, 1f))
     }
-}
+
+/**
+ * Where a sheet with two rests goes when it is let go: the way it was flicked, or to the nearer.
+ *
+ * @param velocity upwards, in dp a millisecond.
+ */
+internal fun twoRestsAfter(
+    shownDp: Float,
+    velocity: Float,
+    heights: SheetHeights,
+): SheetRest =
+    when {
+        velocity >= FLICK -> SheetRest.Full
+        velocity <= -FLICK -> SheetRest.Low
+        shownDp < (heights.low + heights.full) / 2 -> SheetRest.Low
+        else -> SheetRest.Full
+    }
 
 /** Where the handle's button takes a sheet: a third of the map up, and from the top down to Low. */
 internal fun stepFrom(

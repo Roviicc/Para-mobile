@@ -39,6 +39,7 @@ import ph.para.app.screen.OpenCard
 import ph.para.app.screen.Opened
 import ph.para.app.screen.Over
 import ph.para.app.screen.OverCard
+import ph.para.app.screen.glidingTo
 import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
@@ -77,6 +78,7 @@ fun ParaApp(
     val near by nearby.near.collectAsStateWithLifecycle()
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
+    val shownSheet = sheets.glidingTo(sheets.shownFor(opened.destination, near, isSearching))
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
     val over = asked.takeUnless { it == Over.Filter && map == null }
@@ -91,7 +93,7 @@ fun ParaApp(
     BackHandler(enabled = over != null) { asked = null }
 
     CommuterScreen(
-        sheet = sheets.shownFor(opened.destination, near, isSearching),
+        sheet = shownSheet,
         credit = map?.attribution,
         modifier = modifier,
         map = { room ->

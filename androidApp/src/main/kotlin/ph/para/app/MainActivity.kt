@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import org.koin.android.ext.android.inject
 import ph.para.app.daily.scheduleDailyCheck
+import ph.para.app.design.Stillness
 import ph.para.app.usage.AppFront
 import ph.para.app.usage.SendsNotes
 import ph.para.app.usage.sinceBoot
@@ -33,7 +34,7 @@ class MainActivity : ComponentActivity() {
         // Here and not as the app starts, which is also how Android runs the check itself.
         scheduleDailyCheck(this)
         setContent {
-            ParaApp()
+            Stillness { ParaApp() }
         }
     }
 

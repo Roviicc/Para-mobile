@@ -9,12 +9,6 @@ class SheetRulesTest {
     private val tall = sheetHeights(MAP, contentDp = null)
     private val short = sheetHeights(MAP, contentDp = 300f)
 
-    private fun letGo(
-        shownDp: Float,
-        velocity: Float = 0f,
-        hasTwoRests: Boolean = false,
-    ) = restAfter(shownDp, velocity, MAP, if (hasTwoRests) short else tall, hasTwoRests)
-
     @Test
     fun aSheetIsNoTallerThanWhatItHolds() {
         assertEquals(SheetHeights(low = 80f, full = 800f), tall)
@@ -23,24 +17,18 @@ class SheetRulesTest {
     }
 
     @Test
-    fun aSheetLetGoStaysWhereItIsLeft() = assertEquals(SheetRest.Share(0.5f), letGo(400f))
-
-    @Test
-    fun nearAnEndItGoesToTheEnd() {
-        assertEquals(SheetRest.Low, letGo(150f))
-        assertEquals(SheetRest.Full, letGo(799.5f))
-    }
-
-    @Test
-    fun aThrownSheetGoesAllTheWay() {
-        assertEquals(SheetRest.Full, letGo(200f, velocity = 2f))
-        assertEquals(SheetRest.Low, letGo(700f, velocity = -2f))
+    fun aSheetRestsWhereItStopsButNearAnEndAtTheEnd() {
+        assertEquals(SheetRest.Share(0.5f), restAt(400f, MAP, tall))
+        assertEquals(SheetRest.Low, restAt(150f, MAP, tall))
+        assertEquals(SheetRest.Full, restAt(799.5f, MAP, tall))
     }
 
     @Test
     fun aSheetWithTwoRestsNeverStaysBetween() {
-        assertEquals(SheetRest.Low, letGo(180f, hasTwoRests = true))
-        assertEquals(SheetRest.Full, letGo(200f, hasTwoRests = true))
+        assertEquals(SheetRest.Low, twoRestsAfter(180f, velocity = 0f, short))
+        assertEquals(SheetRest.Full, twoRestsAfter(200f, velocity = 0f, short))
+        assertEquals(SheetRest.Full, twoRestsAfter(100f, velocity = 2f, short))
+        assertEquals(SheetRest.Low, twoRestsAfter(290f, velocity = -2f, short))
     }
 
     @Test
