@@ -91,11 +91,18 @@ public class OfflineMapSource(
             changing.withLock {
                 if (isLoaded) return@withLock
                 attempt { store.removeReplaced() }
-                mutableKept.value = attempt { store.kept() }.getOrNull()
+                mutableKept.value = attempt { keptWithLetters() }.getOrNull()
                 isLoaded = true
             }
         }
     }
+
+    /**
+     * One without the letters of an updated app is as good as none: the server's map is drawn, and a
+     * download fetches the letters alone, as its tiles are here.
+     */
+    private suspend fun keptWithLetters(): KeptOfflineMap? =
+        store.kept()?.takeIf { download.hasLetters(it.map) }
 
     /**
      * What the server offers, for its size to be shown first.
@@ -157,9 +164,8 @@ public class OfflineMapSource(
         map: OfflineMap,
         onProgress: suspend (DownloadProgress) -> Unit,
     ): DownloadResult {
-        val isHere = kept.value?.map?.sha256 == map.sha256
-        if (isHere) download.fetchNewLetters(map)
-        if (!isHere && !download.isWhole(map, onProgress)) return DownloadResult.Broken
+        if (kept.value?.map?.sha256 == map.sha256) return DownloadResult.Done
+        if (!download.isWhole(map, onProgress)) return DownloadResult.Broken
         // Both or neither, or the phone would hold a map that the app knows nothing of.
         withContext(NonCancellable) {
             store.finish(map)

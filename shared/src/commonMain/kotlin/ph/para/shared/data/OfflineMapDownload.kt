@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.time.Duration
 
 /** How much is asked for and kept at a time. A download cut short loses no more than this. */
-private const val CHUNK_BYTES = 512 * 1024
+private const val CHUNK_BYTES = 256 * 1024
 
 /** What has to be left over, or the phone itself suffers. */
 private const val ROOM_TO_SPARE_BYTES = 20L * 1024 * 1024
@@ -26,7 +26,7 @@ private const val ROOM_TO_SPARE_BYTES = 20L * 1024 * 1024
 /** Each letter file holds this many, and the last of all starts here. */
 private const val LETTERS_IN_A_RANGE = 256
 private const val LAST_RANGE = 0xFF00
-private const val FIRST_RANGE = "0-255"
+private const val LAST_TO_COME = "0-255"
 
 /** The letters names here are written in: Latin with its accents, dashes and quotes, and ordinals. */
 private val WANTED_RANGES = setOf(0x0000, 0x0100, 0x1E00, 0x2000, 0x2100)
@@ -114,8 +114,7 @@ internal class OfflineMapDownload(
     ): Boolean {
         store.removeUnfinished(except = map)
         store.checkRoomFor(map)
-        // They come first, so once a tile is here they all are.
-        if (store.length(map, OfflineMapFiles.TILES) == 0L) fetchLettersAndMarkers(map)
+        if (!hasLetters(map)) fetchLettersAndMarkers(map)
         val isWhole =
             try {
                 fetchTiles(map, onProgress)
@@ -127,15 +126,12 @@ internal class OfflineMapDownload(
         return isWhole
     }
 
-    /** An update of the app may set its words in letters that a map already here has none of. */
-    suspend fun fetchNewLetters(map: OfflineMap) {
-        val hasAll =
-            fontStacks().all { stack ->
-                val first = OfflineMapFiles.GLYPHS.of(stack.joinToString(","), FIRST_RANGE)
-                store.length(map, first) > 0
-            }
-        if (!hasAll) fetchLettersAndMarkers(map)
-    }
+    /**
+     * Whether a map has every letter that the app's words are set in. An update of the app may set
+     * them in another font, and the map library would then draw nothing of the tiles that use it.
+     */
+    suspend fun hasLetters(map: OfflineMap): Boolean =
+        fontStacks().all { store.hasLetters(map, it) }
 
     /**
      * The map library draws nothing of a tile while a letter of it is missing. So the ranges that
@@ -150,7 +146,7 @@ internal class OfflineMapDownload(
         val glyphs = style["glyphs"]?.textOrNull() ?: throw StoppedException()
         for (stack in fontStacks()) {
             val fonts = stack.joinToString(",")
-            for (from in 0..LAST_RANGE step LETTERS_IN_A_RANGE) {
+            for (from in LAST_RANGE downTo 0 step LETTERS_IN_A_RANGE) {
                 val range = "$from-${from + LETTERS_IN_A_RANGE - 1}"
                 val path = OfflineMapFiles.GLYPHS.of(fonts, range)
                 if (from in WANTED_RANGES) {
@@ -269,6 +265,15 @@ internal class OfflineMapDownload(
         if (isRefused) files.refusals.add(url, response.headers[HttpHeaders.RetryAfter])
         return StoppedException(files.refusals.waitFor(url).takeIf { isRefused })
     }
+}
+
+private suspend fun OfflineMapStore.hasLetters(
+    map: OfflineMap,
+    stack: List<String>,
+): Boolean {
+    // The last of a stack to be fetched, so once it is here they all are.
+    val last = OfflineMapFiles.GLYPHS.of(stack.joinToString(","), LAST_TO_COME)
+    return length(map, last) > 0
 }
 
 private suspend fun OfflineMapStore.startOver(map: OfflineMap) =
