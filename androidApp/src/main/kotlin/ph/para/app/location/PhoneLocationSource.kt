@@ -62,8 +62,7 @@ class PhoneLocationSource(
                 trySend(LocationUpdate.TurnedOn)
             }
 
-            fun take(location: Location) {
-                val fix = location.toFix()
+            fun take(fix: Fix) {
                 if (!fix.replaces(last)) return
                 last = fix
                 trySend(LocationUpdate.At(fix.point, fix.accuracyM))
@@ -71,7 +70,7 @@ class PhoneLocationSource(
 
             val listener =
                 object : LocationListener {
-                    override fun onLocationChanged(location: Location) = take(location)
+                    override fun onLocationChanged(location: Location) = take(location.toFix())
 
                     override fun onProviderEnabled(provider: String) = tellIfTurnedOn()
 
@@ -87,9 +86,9 @@ class PhoneLocationSource(
 
             tellIfTurnedOff()
             providers
-                .mapNotNull(manager::getLastKnownLocation)
-                .filter { sinceStart() - it.toFix().at < RECENT }
-                .minByOrNull { it.accuracy }
+                .mapNotNull { manager.getLastKnownLocation(it)?.toFix() }
+                .filter { sinceStart() - it.at < RECENT }
+                .minByOrNull { it.accuracyM }
                 ?.let(::take)
             for (provider in providers) {
                 manager.ask(provider, listener)
