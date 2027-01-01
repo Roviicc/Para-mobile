@@ -1,11 +1,14 @@
 package ph.para.app.sheet
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import ph.para.app.Frames
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -143,5 +146,85 @@ class SheetStateTest {
             state.measure(MAP * 2, contentDp = null)
             state.goTo()
             assertEquals(MAP, state.shownDp)
+        }
+
+    /** How often the hand feels it reach an end. */
+    private suspend fun SheetState.ticksOf(moves: suspend SheetState.() -> Unit): Int =
+        coroutineScope {
+            var ticks = 0
+            val felt =
+                launch(start = CoroutineStart.UNDISPATCHED) { ends.reached.collect { ticks++ } }
+            moves()
+            yield()
+            felt.cancel()
+            ticks
+        }
+
+    @Test
+    fun aFingerThatBringsItToAnEndFeelsThatOnce() =
+        test { state ->
+            state.measure(MAP, contentDp = null)
+            val dragged =
+                state.ticksOf {
+                    dragBy(1000f)
+                    yield()
+                    // Trembling there, and then let go.
+                    dragBy(-5f)
+                    dragBy(5f)
+                    yield()
+                    letGo(Release(velocity = 0f))
+                }
+            assertEquals(1, dragged)
+            val again =
+                state.ticksOf {
+                    dragBy(-50f)
+                    dragBy(50f)
+                }
+            assertEquals(1, again)
+            assertEquals(1, state.ticksOf { letGo(Release(velocity = -5f)) })
+            assertEquals(LOW_DP, state.shownDp)
+        }
+
+    @Test
+    fun noEndIsFeltWhereItRestsBetweenOrNoFingerMovesIt() =
+        test { state ->
+            state.measure(MAP, contentDp = null)
+            val between =
+                state.ticksOf {
+                    dragBy(100f)
+                    letGo(Release(velocity = 0f))
+                }
+            assertEquals(0, between)
+            val byItself =
+                state.ticksOf {
+                    goTo(SheetRest.Full)
+                    // Already there, a finger has nowhere to bring it.
+                    dragBy(50f)
+                }
+            assertEquals(0, byItself)
+        }
+
+    @Test
+    fun withNoAnimationsAnEndIsFeltToo() =
+        test { state ->
+            state.measure(MAP, contentDp = null)
+            val ticks =
+                state.ticksOf {
+                    dragBy(-260f)
+                    // Near Low, which draws it in.
+                    assertTrue(shownDp > LOW_DP)
+                    letGo(Release(velocity = 0f, isStill = true))
+                }
+            assertEquals(1, ticks)
+        }
+
+    /** A short sheet's middle rest is as tall as the sheet, and so an end by another name. */
+    @Test
+    fun aSheetThatStandsAtAnEndAlreadyIsNotBroughtThere() =
+        test { state ->
+            state.measure(MAP, contentDp = 300f)
+            state.goTo()
+            assertTrue(state.isFull)
+            assertEquals(0, state.ticksOf { dragBy(40f) })
         }
 }
