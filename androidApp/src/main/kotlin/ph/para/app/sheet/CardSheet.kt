@@ -151,7 +151,9 @@ private fun Sheet(
                 .onSizeChanged { contentDp = with(density) { it.height.toDp().value } },
         ) {
             Grabber(state)
-            val hidden by remember(state) { derivedStateOf { state.hiddenDp } }
+            // Its full height has nothing to keep clear of, also while a finger has it there.
+            val isFull by remember(state) { derivedStateOf { state.isFull } }
+            val hidden = if (isFull) 0f else (room.value - state.restingDp).coerceAtLeast(0f)
             val bottom = insets.calculateBottomPadding()
             val listEnd = PaddingValues(bottom = bottom + if (isFitted) 0.dp else hidden.dp)
             body(CardRoom(listEnd = listEnd, atMost = room - GRABBER_HEIGHT))

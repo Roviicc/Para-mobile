@@ -34,6 +34,9 @@ internal class FingerSpeed {
         liftedMs = ms
     }
 
+    /** It let go of nothing. */
+    fun forget() = moves.clear()
+
     fun lift(ms: Long) {
         liftedMs = ms
     }

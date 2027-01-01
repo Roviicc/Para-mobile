@@ -1,16 +1,20 @@
 package ph.para.app.sheet
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -111,21 +115,25 @@ class OneScrollTest {
         assertEquals(0, scrolled)
     }
 
-    /** It eases to a stop, and trembles a little as it lifts. */
+    /** It trembles as it lifts: a little down in all, and up at the last. */
     @Test
     fun aSheetPutDownByItsBarStaysWhereItIsPut() {
         show()
-        val from = state.shownDp
-        rule.onNodeWithTag("bar").performTouchInput {
-            down(Offset(centerX, 10f))
-            for (step in listOf(23f, 17f, 13f, 9f, 7f, 5f, 3f, 2f, 1f, 1f, -0.5f, -0.5f)) {
-                moveBy(Offset(0f, -step), delayMillis = STEP_MS)
+        // Each leaves another remainder of its sums, which is nothing for the list to go on by.
+        repeat(20) { turn ->
+            val from = state.shownDp
+            val odd = turn * 0.003f
+            rule.onNodeWithTag("bar").performTouchInput {
+                down(Offset(centerX, 10f))
+                // The last five take 50 ms, over which its speed is read.
+                val steps = listOf(24f, 9f, -13f, -1.5f, 0.37f + odd, 0.29f, 0.31f + odd, 0.11f)
+                steps.forEach { moveBy(Offset(0f, -it), delayMillis = STEP_MS) }
+                up()
             }
-            up()
+            rule.waitForIdle()
+            assertTrue(state.rest is SheetRest.Share, "turn $turn: ${state.rest} from $from")
+            assertEquals(from, state.shownDp, absoluteTolerance = 40f)
         }
-        rule.waitForIdle()
-        assertTrue(state.rest is SheetRest.Share)
-        assertTrue(state.shownDp - from in 50f..90f, "${state.shownDp - from}")
     }
 
     /** At the top it all fits, and only under a lower sheet does it end with room to scroll. */
@@ -133,13 +141,54 @@ class OneScrollTest {
     fun aListThatFitsAtTheTopIsNotTakenPastItsEnd() {
         show(rows = 5)
         flick(upPx = 60f, speed = 1f)
+        assertTrue(state.isFull)
         assertEquals(0, scrolled)
-        rule.onNodeWithTag("bar").performTouchInput {
+    }
+
+    @Test
+    fun aListThatFitsAtTheTopIsNotDraggedPastItsEnd() {
+        show(rows = 5)
+        rule.onNodeWithTag("bar").performTouchInput { down(Offset(centerX, 10f)) }
+        // A move each frame, as a finger's are.
+        repeat(40) {
+            rule.onRoot().performTouchInput { moveBy(Offset(0f, -8f), delayMillis = 16) }
+            rule.waitForIdle()
+        }
+        assertTrue(state.isFull)
+        assertEquals(0, scrolled)
+    }
+
+    /** Swiped home from the bottom of the screen, it is not thrown on the way. */
+    private fun aGestureThePhoneTakesThrowsNothing(tag: String) {
+        show()
+        val from = state.shownDp
+        rule.onNodeWithTag(tag).performTouchInput {
             down(Offset(centerX, 10f))
-            swipe(upPx = 300f, speed = 0.4f)
+            swipe(upPx = 60f, speed = 2f)
+            cancel()
         }
         rule.waitForIdle()
+        assertTrue(state.rest is SheetRest.Share)
+        assertTrue(state.shownDp - from in 30f..70f, "${state.shownDp - from}")
         assertEquals(0, scrolled)
+    }
+
+    @Test
+    fun aSwipeOnTheRowsThatThePhoneTakesThrowsNothing() = aGestureThePhoneTakesThrowsNothing("rows")
+
+    @Test
+    fun aSwipeOnTheBarThatThePhoneTakesThrowsNothing() = aGestureThePhoneTakesThrowsNothing("bar")
+
+    /** Until it is measured, a column says that it can be scrolled for ever. */
+    @Test
+    fun aColumnHasRoomOnlyOnceItIsMeasured() {
+        val column = ScrollState(0)
+        assertEquals(0f, column.roomBelowPx())
+        rule.setContent {
+            Column(Modifier.height(100.dp).verticalScroll(column)) { Box(Modifier.height(250.dp)) }
+        }
+        rule.waitForIdle()
+        assertEquals(150f, column.roomBelowPx())
     }
 
     @Test
@@ -152,11 +201,6 @@ class OneScrollTest {
                     .fetchSemanticsNode()
                     .size.height
             }
-        println(
-            "ROOM ${list.roomBelowPx()} ${state.hiddenDp} ${list.layoutInfo.visibleItemsInfo.map{
-                it.offset
-            }} ${list.layoutInfo.viewportEndOffset} ${list.layoutInfo.afterContentPadding}",
-        )
         flick(upPx = 60f, speed = 2f)
         assertTrue(state.isFull)
         assertEquals(9 * ROW - full, scrolled, "of $full")

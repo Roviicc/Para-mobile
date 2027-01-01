@@ -57,7 +57,8 @@ internal class SheetThrow(
         val up = with(density) { (upPx - backPx).toDp().value }
         val leftPx = with(density) { (up - state.dragBy(up)).dp.toPx() }
         // Below the full height it is only what the sums rounded off.
-        if (leftPx > 0 && state.isFull) beyondPx += list?.dispatchRawDelta(leftPx) ?: 0f
+        val hasRoom = state.isFull && (list?.roomBelowPx() ?: 0f) > 0
+        if (leftPx > 0 && hasRoom) beyondPx += list?.dispatchRawDelta(leftPx) ?: 0f
     }
 
     /** @param velocity the finger's, upwards, in dp a millisecond. */

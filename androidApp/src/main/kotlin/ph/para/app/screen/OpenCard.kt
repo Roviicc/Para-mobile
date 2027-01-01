@@ -101,7 +101,7 @@ private fun TripSheet(
                 ?: stringResource(R.string.trip_title, card.from, card.to)
         } ?: stringResource(R.string.trip_loading)
     val scrolled = rememberScrollState()
-    CardSheet(title, isDocked, sheet, list = scrolled.takeIf { shown != null }) { room ->
+    CardSheet(title, isDocked, sheet, list = scrolled) { room ->
         when {
             shown != null -> {
                 TripBody(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -41,10 +42,19 @@ internal class FingerDown {
                     val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
                     isDown = true
                     val finger = ++fingers
-                    speed.start(down.uptimeMillis, yOf(down))
+                    speed.start(down.uptimeMillis, yOf(down.position))
+                    var followed = down.id
                     do {
                         val touches = awaitPointerEvent(PointerEventPass.Initial).changes
-                        touches.find { it.id == down.id }?.let(::follow)
+                        val change = touches.find { it.id == followed }
+                        val other = touches.find { it.pressed }
+                        if (change?.pressed != true && other != null) {
+                            // The one that is left has the sheet now.
+                            followed = other.id
+                            speed.start(other.uptimeMillis, yOf(other.position))
+                        } else if (change != null) {
+                            follow(change)
+                        }
                     } while (touches.any { it.pressed })
                     launch {
                         // The rows hear of its last move only after it has lifted.
@@ -58,14 +68,25 @@ internal class FingerDown {
         }
 
     private fun follow(change: PointerInputChange) =
-        if (change.pressed) {
-            speed.move(change.uptimeMillis, yOf(change))
-        } else {
-            speed.lift(change.uptimeMillis)
+        when {
+            change.pressed -> {
+                // A slow phone hands over several moves at once.
+                change.historical.forEach { speed.move(it.uptimeMillis, yOf(it.position)) }
+                speed.move(change.uptimeMillis, yOf(change.position))
+            }
+
+            // Used before anyone had it: the phone took the gesture for its own, such as going home.
+            change.isConsumed -> {
+                speed.forget()
+            }
+
+            else -> {
+                speed.lift(change.uptimeMillis)
+            }
         }
 
-    private fun yOf(change: PointerInputChange): Float =
-        sheet?.takeIf { it.isAttached }?.localToRoot(change.position)?.y ?: change.position.y
+    private fun yOf(position: Offset): Float =
+        sheet?.takeIf { it.isAttached }?.localToRoot(position)?.y ?: position.y
 }
 
 internal fun Modifier.watchedBy(finger: FingerDown): Modifier =
