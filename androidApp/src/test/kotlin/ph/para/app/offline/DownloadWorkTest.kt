@@ -7,8 +7,10 @@ import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.workDataOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import ph.para.app.map.MemoryOfflineMaps
 import ph.para.shared.data.DownloadResult
 import java.util.UUID
 import kotlin.test.Test
@@ -90,5 +92,25 @@ class DownloadWorkTest {
             assertEquals(135_000, currentTime)
             // One that broke off is for Android to start again, as the signal comes back.
             assertEquals(DownloadResult.Stopped(), patiently { DownloadResult.Stopped() })
+        }
+
+    @Test
+    fun theMonthlyWorkDownloadsNoFirstMapButMendsOneThatLacksLetters() =
+        runTest {
+            val none = MemoryOfflineMaps(StandardTestDispatcher(testScheduler))
+            none.source.load()
+            assertEquals(false, isWorthRefreshing(none.source))
+
+            val whole = MemoryOfflineMaps(StandardTestDispatcher(testScheduler))
+            whole.keep("first")
+            whole.source.load()
+            assertEquals(true, isWorthRefreshing(whole.source))
+
+            val newFont = setOf(listOf("New Font"))
+            val lacking = MemoryOfflineMaps(StandardTestDispatcher(testScheduler), newFont)
+            lacking.keep("first")
+            lacking.source.load()
+            assertEquals(null, lacking.source.kept.value)
+            assertEquals(true, isWorthRefreshing(lacking.source))
         }
 }

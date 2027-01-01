@@ -19,6 +19,7 @@ private const val STYLE =
 /** A phone that holds an offline map or none, and a server that offers none. */
 class MemoryOfflineMaps(
     dispatcher: CoroutineDispatcher,
+    fontStacks: Set<List<String>> = emptySet(),
 ) {
     private var kept: KeptOfflineMap? = null
 
@@ -85,7 +86,7 @@ class MemoryOfflineMaps(
             ),
         )
 
-    val source = OfflineMapSource(server, MemoryStore(), store, { emptySet() }, dispatcher)
+    val source = OfflineMapSource(server, MemoryStore(), store, { fontStacks }, dispatcher)
 
     /** Before the source is first asked. */
     fun keep(name: String) {
