@@ -161,10 +161,8 @@ private fun openingCamera(map: PublishedMap): MapCamera =
         ?: MapCamera.MetroManila
 
 /** One way round of every route, as the lists show it. */
-private fun restingOn(map: PublishedMap): List<Direction> {
-    val way = compassWay(near = null)
-    return restingDirections(map.directions) { direction, _ -> way(direction, map.directions) }
-}
+private fun restingOn(map: PublishedMap): List<Direction> =
+    restingDirections(map.directions, compassWay(near = null))
 
 /** What of the published map to draw: the open route alone, or every route at rest. */
 @Composable

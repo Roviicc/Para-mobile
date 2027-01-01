@@ -23,7 +23,7 @@ private val ASKS_AGAIN_AFTER = 10.seconds
 /** Holds what is drawn under the routes, and the landmarks named on it, once each has come. */
 class BasemapViewModel(
     private val source: BasemapSource,
-    private val assets: BasemapAssets,
+    private val dressing: BasemapDressing,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     // Kept apart from the flow, which starts over each time the app comes back to the screen: a
@@ -35,10 +35,10 @@ class BasemapViewModel(
             .flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BasemapState.Loading)
 
-    /** None until they come, and none when they don't: the map only names fewer places. */
+    /** None until they come. Asked for again as the style is, and the map draws without them. */
     val landmarks: StateFlow<List<MapLandmark>> =
-        flow { emit(readLandmarks()) }
-            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        flow { askForLandmarks() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     private suspend fun FlowCollector<BasemapState>.askUntilItComes() {
         while (loaded == null) {
@@ -53,20 +53,24 @@ class BasemapViewModel(
         try {
             // Every one of the website's layers that the served style had, it had from this one.
             val served = source.style(BasemapStyle.Positron)
-            val style = dressed(served, assets.layers()).toString()
-            BasemapState.Ready(Basemap(style, assets.pictures()))
+            val style = dressed(served, dressing.layers()).toString()
+            BasemapState.Ready(Basemap(style, dressing.pictures()))
         } catch (_: FileUnavailableException) {
             null
         } catch (_: RefusedFileException) {
             null
         }
 
-    private suspend fun readLandmarks(): List<MapLandmark> =
-        try {
-            source.landmarks()
-        } catch (_: FileUnavailableException) {
-            emptyList()
-        } catch (_: RefusedFileException) {
-            emptyList()
+    private suspend fun FlowCollector<List<MapLandmark>>.askForLandmarks() {
+        while (landmarks.value.isEmpty()) {
+            try {
+                emit(source.landmarks())
+            } catch (_: FileUnavailableException) {
+                delay(ASKS_AGAIN_AFTER)
+            } catch (_: RefusedFileException) {
+                // Another shape: asking again can't help.
+                return
+            }
         }
+    }
 }

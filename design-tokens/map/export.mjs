@@ -55,11 +55,15 @@ await browser.close();
 
 if (drawn.missing.length > 0) throw new Error(`No picture for ${drawn.missing.join(', ')}`);
 
+// The website takes NAIA's own name off once the landmarks name it. The app can't count on them, so
+// the name stays, and the two keep clear of each other as any two names do.
+const NOT_NAIA = JSON.stringify(['!=', ['get', 'iata'], 'MNL']);
 // A rail stop within reach of one of Para's stations is left out on the website. Those places are
 // the published map's, which changes, so none is written here.
 const withoutPlaces = (value) => {
   if (!Array.isArray(value)) return value;
-  return value[0] === 'within' ? false : value.map(withoutPlaces);
+  if (value[0] === 'within') return false;
+  return JSON.stringify(value) === NOT_NAIA ? true : value.map(withoutPlaces);
 };
 const isKept = (layer) =>
   KEPT_SOURCES.has(layer.source) &&

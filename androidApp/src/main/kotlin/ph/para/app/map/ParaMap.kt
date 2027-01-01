@@ -42,13 +42,22 @@ internal fun ParaMap(
     val mapView = rememberMapView()
     val currentOnCameraRest by rememberUpdatedState(onCameraRest)
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
+    val currentIsOpen by rememberUpdatedState(opensAt != null)
+    var hasMoved by remember(mapView) { mutableStateOf(false) }
     val commuterAt = contents.commuterAt
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
             map.cameraPosition = (opensAt ?: MapCamera.MetroManila).toCameraPosition()
+            map.addOnCameraIdleListener {
+                // Until the map has opened, where it rests by itself is nobody's place.
+                if (currentIsOpen || hasMoved) currentOnCameraRest(map.camera())
+            }
             map.addOnCameraMoveStartedListener { reason ->
-                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
+                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    hasMoved = true
+                    currentOnMoveByHand()
+                }
             }
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false
@@ -56,12 +65,9 @@ internal fun ParaMap(
         }
     }
     LaunchedEffect(mapView, opensAt != null) {
-        if (opensAt == null) return@LaunchedEffect
-        mapView.getMapAsync { map ->
-            map.cameraPosition = opensAt.toCameraPosition()
-            // From here on, as where the map rests before it is open is nobody's place.
-            map.addOnCameraIdleListener { currentOnCameraRest(map.camera()) }
-        }
+        // A commuter who moved the map, or is being followed, before it was known stays there.
+        if (opensAt == null || hasMoved || isFollowing) return@LaunchedEffect
+        mapView.getMapAsync { it.cameraPosition = opensAt.toCameraPosition() }
     }
     rememberStyle(mapView, basemap)?.let { Drawn(it, contents) }
     LaunchedEffect(mapView, commuterAt, isFollowing) {

@@ -47,4 +47,24 @@ class BasemapTest {
             assertEquals(true, picture.exists(), picture.name)
         }
     }
+
+    @Test
+    fun everyPictureALayerNamesIsInTheApp() {
+        val ids =
+            layers
+                .map {
+                    it.jsonObject
+                        .getValue("id")
+                        .toString()
+                        .trim('"')
+                }.toSet()
+        val named =
+            Regex("establishment-[a-z-]+[a-z]")
+                .findAll(layers.toString())
+                .map { it.value }
+                .toSet() - ids
+        val missing = named.filterNot { File(website, "pictures/$it.png").exists() }
+        assertEquals(emptyList(), missing)
+        assertEquals(true, named.isNotEmpty())
+    }
 }

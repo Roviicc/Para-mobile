@@ -49,7 +49,8 @@ private class BoxMiddle(
 }
 
 private fun middleOf(hotspot: Hotspot): BoxMiddle? {
-    val ring = hotspot.area?.firstOrNull()?.takeIf { it.size > 2 } ?: return null
+    // A ring comes back to its first corner, so three corners are four points.
+    val ring = hotspot.area?.firstOrNull()?.takeIf { it.distinct().size > 2 } ?: return null
     val middle =
         LngLat(
             lng = (ring.minOf { it.lng } + ring.maxOf { it.lng }) / 2,
