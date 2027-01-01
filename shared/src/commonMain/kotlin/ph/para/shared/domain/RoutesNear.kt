@@ -21,7 +21,10 @@ public data class NearWay(
     val place: Hotspot?,
     val distanceM: Double,
     val rideM: Double,
-)
+) {
+    /** Without how far off it is, which may tell where the commuter stands. */
+    override fun toString(): String = "NearWay(directionId=${direction.id})"
+}
 
 /** A route near, and the ways it can be caught, one or both, the nearest first. */
 public data class NearRoute(

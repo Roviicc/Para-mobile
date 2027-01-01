@@ -1,5 +1,6 @@
 package ph.para.app.map
 
+import android.graphics.PointF
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -42,4 +43,15 @@ internal fun MapLibreMap.camera(): MapCamera {
         bearing = position.bearing,
         tilt = position.tilt,
     )
+}
+
+/** The point in the middle of what is not covered. */
+internal fun MapLibreMap.middleOf(roomPx: DoubleArray): LngLat {
+    val (left, top, right) = roomPx.map { it.toFloat() }
+    val bottom = roomPx.last().toFloat()
+    val middle = PointF((left + width - right) / 2, (top + height - bottom) / 2)
+    return projection
+        .fromScreenLocation(
+            middle,
+        ).let { LngLat(lng = it.longitude, lat = it.latitude) }
 }

@@ -76,6 +76,7 @@
     <string name="route_via">Via %1$s</string>
     <string name="fare_free">Free</string>
     <string name="list_title">Routes here</string>
+    <string name="list_gone">These routes are no longer on the map.</string>
 
     <!-- Where the commuter is -->
     <string name="locate_turn_on">Turn on my location</string>

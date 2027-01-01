@@ -33,7 +33,10 @@ public data class NearWayRow(
     val boardAt: String?,
     val distance: String?,
     val fare: CardFare?,
-)
+) {
+    /** Without the distance, which may tell where the commuter stands. */
+    override fun toString(): String = "NearWayRow(to=$to)"
+}
 
 /**
  * A route near, as its card shows it.
@@ -55,6 +58,9 @@ public data class NearRouteCard(
     /** No way of it has a fare yet, which the card says once. */
     val hasNoFare: Boolean
         get() = rows.all { it.fare == null }
+
+    /** Without the distance, which may tell where the commuter stands. */
+    override fun toString(): String = "NearRouteCard(routeId=$routeId)"
 }
 
 /** @param date the day it is in Manila, for the fares of that day. */

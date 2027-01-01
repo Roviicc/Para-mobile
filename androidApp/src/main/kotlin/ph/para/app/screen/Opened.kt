@@ -28,6 +28,9 @@ internal data class Opened(
 ) {
     val isAnything: Boolean
         get() = destination != Destination.Routes
+
+    val isListGone: Boolean
+        get() = isMapHere && listed.isEmpty()
 }
 
 @Composable

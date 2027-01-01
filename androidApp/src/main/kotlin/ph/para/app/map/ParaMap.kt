@@ -17,6 +17,7 @@ import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
+import ph.para.shared.model.LngLat
 
 /**
  * The map: Para's basemap with the routes on it. The only part of the app that touches MapLibre.
@@ -27,7 +28,8 @@ import ph.para.app.R
  * @param room how much of it is covered, for where the app moves it to.
  * @param isFollowing keeps the camera on the commuter's dot.
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
- * @param onCameraRest the camera came to rest, moved by the commuter or not.
+ * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
+ *   that of what is not covered now, which the camera may have been set for another card's height.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
  */
@@ -38,7 +40,7 @@ internal fun ParaMap(
     room: MapRoom,
     isFollowing: Boolean,
     opensAt: MapCamera?,
-    onCameraRest: (MapCamera) -> Unit,
+    onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
     modifier: Modifier = Modifier,
@@ -61,7 +63,10 @@ internal fun ParaMap(
                     .toCameraPosition(currentRoom.toPixels(density))
             map.addOnCameraIdleListener {
                 // Until the map has opened, where it rests by itself is nobody's place.
-                if (currentIsOpen || hasMoved) currentOnCameraRest(map.camera())
+                if (currentIsOpen || hasMoved) {
+                    val middle = map.middleOf(currentRoom.toPixels(density))
+                    currentOnCameraRest(map.camera(), middle)
+                }
             }
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {

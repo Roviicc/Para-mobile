@@ -48,7 +48,7 @@ internal fun OpenCard(
         }
 
         is Destination.RoutesHere -> {
-            RoutesHereList(opened.listed, sheets.list, isDocked, openRoute)
+            RoutesHereList(opened.listed, opened.isListGone, sheets.list, isDocked, openRoute)
         }
 
         is Destination.Route -> {
