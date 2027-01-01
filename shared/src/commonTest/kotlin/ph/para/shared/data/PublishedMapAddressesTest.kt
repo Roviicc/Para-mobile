@@ -18,6 +18,14 @@ class PublishedMapAddressesTest {
     }
 
     @Test
+    fun aSignboardIsNamedByItsFile() {
+        assertEquals(
+            "https://para.ph/data/signboards/0d7b7154.svg",
+            PublishedMapAddresses.signboardUrl("0d7b7154.svg"),
+        )
+    }
+
+    @Test
     fun everyStyleComesFromParasOwnTilesServer() {
         assertEquals(
             listOf(
