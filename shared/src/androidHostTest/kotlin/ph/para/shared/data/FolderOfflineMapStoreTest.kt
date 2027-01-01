@@ -96,6 +96,35 @@ class FolderOfflineMapStoreTest {
         }
 
     @Test
+    fun aMapThatWasBegunIsRememberedUntilItIsFinished() =
+        runTest {
+            keepWhole(december)
+            assertNull(store.started())
+            store.start(january)
+            store.write(january, TILES, at = 0, ByteArray(10))
+            assertEquals(january, FolderOfflineMapStore(folder).started())
+            assertEquals(december, store.kept()?.map)
+            store.writeWhole(january, "tiles.etag", "a".toByteArray())
+            assertEquals("a", store.readWhole(january, "tiles.etag")?.decodeToString())
+            assertNull(store.readWhole(december, "tiles.etag"))
+            keepWhole(january)
+            assertNull(store.started())
+        }
+
+    @Test
+    fun aMapHalfRemovedIsNeitherWholeNorStillComing() =
+        runTest {
+            store.start(december)
+            keepWhole(december)
+            // What is left when the phone stops just after the first files went.
+            val its = File(folder, december.sha256)
+            File(its, "started.json").delete()
+            File(its, "map.json").delete()
+            assertNull(store.kept())
+            assertNull(store.started())
+        }
+
+    @Test
     fun aSmallFileCutShortIsNotThere() =
         runTest {
             val path = "letters/A,B/0-255.pbf"
