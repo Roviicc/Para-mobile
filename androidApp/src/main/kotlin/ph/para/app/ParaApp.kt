@@ -34,7 +34,7 @@ fun ParaApp(
     PlaceholderScreen(
         state = state,
         isBasemapMissing = isBasemapMissing,
-        onTryAgain = published::refresh,
+        onTryAgain = published::tryAgain,
         modifier = modifier,
     ) { mapModifier ->
         ParaMap(

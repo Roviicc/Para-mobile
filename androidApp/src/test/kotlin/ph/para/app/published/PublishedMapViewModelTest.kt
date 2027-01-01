@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -36,10 +37,9 @@ private val now = Instant.parse("2027-01-04T02:00:00Z")
 
 /** The phone's storage. A full one keeps nothing. */
 private class MemoryStore(
+    val files: MutableMap<String, KeptFile> = mutableMapOf(),
     private val isFull: Boolean = false,
 ) : MapFileStore {
-    val files = mutableMapOf<String, KeptFile>()
-
     override suspend fun read(url: String): KeptFile? = files[url]
 
     override suspend fun write(
@@ -76,6 +76,7 @@ class PublishedMapViewModelTest {
 
     /** What the site gives. Null is no network. */
     private var site: String? = null
+    private var siteTakes = 1.seconds
 
     @BeforeTest
     fun useTheTestsClock() = Dispatchers.setMain(dispatcher)
@@ -88,7 +89,7 @@ class PublishedMapViewModelTest {
             MockEngineConfig().apply {
                 dispatcher = this@PublishedMapViewModelTest.dispatcher
                 addHandler {
-                    delay(1.seconds)
+                    delay(siteTakes)
                     respond(site ?: throw IOException("No network"), HttpStatusCode.OK)
                 }
             }
@@ -170,6 +171,42 @@ class PublishedMapViewModelTest {
             viewModel.refresh()
             advanceUntilIdle()
             assertEquals(Freshness.NotRefreshed, viewModel.ready().freshness)
+        }
+
+    @Test
+    fun aFullPhoneDoesNotGoBackToTheOlderCopyItKept() =
+        test {
+            val older = KeptFile(index("2026-12-01T01:00:00Z"), etag = null)
+            site = index("2027-01-01T01:00:00Z")
+            val viewModel = viewModel(MemoryStore(mutableMapOf(INDEX to older), isFull = true))
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(3, viewModel.ready().daysOld)
+
+            site = null
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(3, viewModel.ready().daysOld)
+            assertEquals(Freshness.NotRefreshed, viewModel.ready().freshness)
+        }
+
+    @Test
+    fun tryingAgainDoesNotWaitForASlowAnswer() =
+        test {
+            store.files[INDEX] = KeptFile(index("2026-12-30T01:00:00Z"), etag = null)
+            site = index("2027-01-04T01:00:00Z")
+            siteTakes = 60.seconds
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceTimeBy(4.seconds)
+            assertEquals(Freshness.NotRefreshed, viewModel.ready().freshness)
+
+            siteTakes = 1.seconds
+            viewModel.tryAgain()
+            runCurrent()
+            assertEquals(Freshness.Checking, viewModel.ready().freshness)
+            advanceTimeBy(2.seconds)
+            assertEquals(Freshness.Fresh, viewModel.ready().freshness)
         }
 
     @Test

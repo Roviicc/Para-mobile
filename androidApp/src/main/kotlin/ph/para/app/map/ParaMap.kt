@@ -11,8 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +59,10 @@ fun ParaMap(
             map.addOnCameraIdleListener { currentOnCameraRest(map.camera()) }
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false
-            map.setStyle(PublishedMapAddresses.styleUrl(BasemapStyle.Liberty)) { loaded ->
+            map.setStyle(PublishedMapAddresses.styleUrl(BasemapStyle.Liberty))
+            // Not setStyle's own callback: MapLibre drops that one when the style fails to load, and
+            // would say nothing when it asks again and gets it.
+            map.getStyle { loaded ->
                 loaded.addRouteLayers()
                 style = loaded
                 currentOnBasemapChange(true)
@@ -77,7 +78,9 @@ fun ParaMap(
 
     AndroidView(
         factory = { mapView },
-        modifier = modifier.semantics { contentDescription = description },
+        modifier = modifier,
+        // On the view itself, in place of the words MapLibre gives it.
+        update = { it.contentDescription = description },
     )
 }
 
