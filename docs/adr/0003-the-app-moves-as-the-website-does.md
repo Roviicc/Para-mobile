@@ -5,13 +5,13 @@ date: 2027-01-01
 
 # The app moves as the website does
 
-The website's animations are the design for the app's: the same times and curves, from `design-tokens/`. The owner approved the answers below on 2027-01-01, for what the website doesn't have or the app does otherwise.
+The website's animations are the design for the app's: the same times and curves, from `design-tokens/` where the website has a token, and from its own CSS and code where it has none. The owner approved the answers below on 2027-01-01, for what the website doesn't have or the app does otherwise.
 
 ## Where the app has something of its own
 
 - **The settings** rise and sink as the website's Map Data Source sheet does.
 - **The two-week warning** slides in and out as the website's messages do.
-- **The offline download's row stays still.** Nothing on the website moves a progress bar.
+- **The offline download's bar** jumps to each new amount, with no animation. The website has no progress bar to follow.
 - **The loader** stands in the middle of the part of the map in sight. The website's stands in the middle of the screen, where the app's first cards would cover it.
 
 ## What follows
