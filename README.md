@@ -10,9 +10,9 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 
 ### Finding your way
 
-- The map of Metro Manila's routes, coloured by mode, on Para's own tiles.
+- The map of Metro Manila's routes on Para's own tiles. A route you pick takes the colour of its mode, and the LRT and MRT lines always have their own.
 - Search for a route, a hintuan or a station.
-- The routes near you, or near the middle of the map once you move it. Tap a line to list the routes there.
+- The routes near you, or near the middle of the map once you move it. Tap a line to open its route, or to list the routes where several run together.
 - A filter by mode.
 - "Where am I": a live dot that breathes, looks about, has moods and feels taps. A ghost flies out of it when you move the map.
 - Your location never leaves the phone.
@@ -28,8 +28,8 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 
 - What you have looked at on the map is kept by itself, up to 100 MB.
 - All of Metro Manila can be downloaded, about 80 MB, on Wi-Fi unless you choose otherwise.
-- A daily check for new routes and fares, and a warning when the map is over two weeks old.
-- A message when Para's server is too busy.
+- A daily check for new routes and fares, and a warning when the map has not been refreshed for over two weeks.
+- A message when Para's server is too busy and the phone has no map yet.
 
 ### Feel
 
@@ -64,7 +64,7 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 - Ads.
 - Tracking.
 - Google data.
-- Nothing you type or search leaves the phone.
+- Sending what you type or search off the phone.
 
 ## Where things are
 
