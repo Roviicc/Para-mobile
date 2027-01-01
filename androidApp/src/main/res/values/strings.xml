@@ -142,6 +142,10 @@
     <string name="trip_more_from">%1$s from %2$s</string>
     <string name="trip_view_more">View %1$s</string>
     <string name="trip_less">View less</string>
+    <string name="trip_signboard">Signboard</string>
+    <string name="trip_signboard_of">Signboard %1$d of %2$d</string>
+    <string name="trip_signboard_to">Going to %1$s</string>
+    <string name="trip_signboard_to_via">Going to %1$s via %2$s</string>
     <string name="trip_bound">Direction</string>
     <string name="trip_mode">Transport mode</string>
     <string name="trip_distance">Distance</string>
