@@ -42,7 +42,8 @@ kotlin {
             // Each app gives its own client, and collects the map as a Flow.
             api(libs.kotlinx.coroutines.core)
             api(libs.ktor.client.core)
-            implementation(libs.kotlinx.serialization.json)
+            // The basemap's style is handed on as the JSON it is.
+            api(libs.kotlinx.serialization.json)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)

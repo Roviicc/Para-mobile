@@ -18,6 +18,9 @@ public object PublishedMapAddresses {
     /** Every direction, hotspot and link. */
     public const val INDEX_URL: String = "$SITE/data/index.v$INDEX_SCHEMA.json"
 
+    /** The big places the map names before its streets show. */
+    public const val LANDMARKS_URL: String = "$SITE/data/map-landmarks.v1.json"
+
     /** One direction's full line. */
     public fun lineUrl(directionId: String): String =
         "$SITE/data/lines/${directionId.encodeURLPathPart()}.json"

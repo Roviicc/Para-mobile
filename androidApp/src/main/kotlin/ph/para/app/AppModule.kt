@@ -6,9 +6,13 @@ import org.koin.dsl.module
 import ph.para.app.location.LocationSource
 import ph.para.app.location.LocationViewModel
 import ph.para.app.location.PhoneLocationSource
+import ph.para.app.map.BasemapAssets
+import ph.para.app.map.BasemapDressing
+import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.shell.ShellViewModel
+import ph.para.shared.data.BasemapSource
 import ph.para.shared.data.FolderMapFileStore
 import ph.para.shared.data.MapFileStore
 import ph.para.shared.data.PublishedMapSource
@@ -27,9 +31,12 @@ val appModule =
         single<LocationSource> { PhoneLocationSource(androidContext()) }
         single { androidHttpClient() }
         single { PublishedMapSource(client = get(), store = get()) }
+        single { BasemapSource(client = get(), store = get()) }
+        single<BasemapDressing> { BasemapAssets(androidContext().assets) }
 
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
+        viewModel { BasemapViewModel(source = get(), dressing = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }
     }
