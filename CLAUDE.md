@@ -75,7 +75,8 @@ shared/       The core. No Android UI, no Compose, no MapLibre.
 
 ## Compose
 
-- **The owner owns the design.** Screens, colours, type and spacing come only from the owner's Figma. Never make up a look. When Figma doesn't cover something, collect the questions and send them in one batch.
+- **The owner owns the design.** Screens, colours, type and spacing come only from the owner's design: Para's website as it draws on a phone and on a tablet, and the Figma behind it. Never make up a look. When neither covers something, collect the questions and send them in one batch.
+- Colours, type, corners, shadows and motion come from `design-tokens/`, through `ph.para.app.design`. Never write a colour by hand.
 - Keep composables presentational: state comes in as parameters, events go out as callbacks. A composable that draws takes a `Modifier`, `Modifier` by default.
 - Compute what can be computed from other state. Don't store it.
 - Use an effect only to sync with something outside Compose (MapLibre, a sensor), and clean up in `onDispose`.
@@ -115,5 +116,5 @@ shared/       The core. No Android UI, no Compose, no MapLibre.
 - [ ] No new `!!`, unchecked cast or suppressed rule without its reason.
 - [ ] Imports follow the layers above.
 - [ ] Loading, error and empty are handled for any loaded data.
-- [ ] Anything on screen comes from the owner's Figma and works with TalkBack.
+- [ ] Anything on screen comes from the owner's design and works with TalkBack.
 - [ ] No commented-out code or unrelated changes.

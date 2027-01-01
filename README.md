@@ -11,6 +11,7 @@ The website, the studio where routes are drawn, and the nightly publish live in 
 | `shared/` | The core: reading the published map, and the rules that work on it |
 | `androidApp/` | The Android app |
 | `parity-fixtures/` | Questions with the website's own answers, which the core must give too |
+| `design-tokens/` | The website's colours, type and spacing, copied from Para's stylesheets |
 | `config/` | detekt's rules |
 | `docs/adr/` | Decisions |
 
@@ -52,4 +53,4 @@ You need JDK 21 and the Android SDK (Android Studio installs one). Point `ANDROI
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The map data the apps read is not part of it: Para's routes are © Para contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), its signboard pictures are under [CC BY-NC-ND](https://github.com/ParaOrg/Para/blob/staging/public/data/signboards/LICENSE.md), and the basemap is © OpenStreetMap contributors and © OpenMapTiles.
+The code is under the [MIT licence](LICENSE). The typeface, Livvic, is under the [SIL Open Font License](androidApp/src/main/assets/licences/livvic-OFL.txt). The map data the apps read is not part of it: Para's routes are © Para contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), its signboard pictures are under [CC BY-NC-ND](https://github.com/ParaOrg/Para/blob/staging/public/data/signboards/LICENSE.md), and the basemap is © OpenStreetMap contributors and © OpenMapTiles.
