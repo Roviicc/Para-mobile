@@ -5,7 +5,7 @@ import ph.para.shared.model.UsageEvent
 import ph.para.shared.model.UsageLog
 
 /**
- * What the phone keeps once this has happened.
+ * What the phone keeps once this has happened. With the counts turned off, what it did before.
  *
  * @param version the app's, `0.1.0`.
  */
@@ -13,8 +13,9 @@ public fun UsageLog.after(
     event: UsageEvent,
     today: ManilaDay,
     version: String,
-): UsageLog =
-    when (event) {
+): UsageLog {
+    if (isOff) return this
+    return when (event) {
         is UsageEvent.Opened -> opened(today, version, event.isNewOpen, event.isFreshStart)
 
         UsageEvent.Used -> used(today, version)
@@ -40,3 +41,17 @@ public fun UsageLog.after(
 
         is UsageEvent.MapTimed -> timedMap(event.load)
     }
+}
+
+/**
+ * With the counts turned off, or on again. Neither leaves anything of the days before but the two
+ * marks, so that counts turned on again have no second first day, nor a week's first twice.
+ */
+internal fun UsageLog.turned(isOn: Boolean): UsageLog {
+    val isSoAlready = isOn == !isOff
+    return if (isSoAlready) {
+        this
+    } else {
+        UsageLog(hasOpenedBefore = hasOpenedBefore, lastWeek = lastWeek, isOff = !isOn)
+    }
+}

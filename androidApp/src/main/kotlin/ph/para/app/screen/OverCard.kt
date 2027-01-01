@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import ph.para.app.filter.FilterSheet
 import ph.para.app.filter.FilterViewModel
 import ph.para.app.filter.routesLeft
@@ -13,6 +14,7 @@ import ph.para.app.offline.OfflineMapActions
 import ph.para.app.offline.OfflineMapViewModel
 import ph.para.app.offline.SettingsSheet
 import ph.para.app.sheet.Rise
+import ph.para.app.usage.UsageSwitch
 import ph.para.shared.model.PublishedMap
 
 /** The sheet that lies over everything else, joined to what it shows. The filter is there at once. */
@@ -43,8 +45,10 @@ private fun Settings(
     rise: Rise,
     onClose: () -> Unit,
     offline: OfflineMapViewModel = koinViewModel(),
+    counts: UsageSwitch = koinInject(),
 ) {
     val state by offline.state.collectAsStateWithLifecycle()
+    val isCounting by counts.isOn.collectAsStateWithLifecycle()
     LaunchedEffect(offline) { offline.ask() }
     val actions =
         remember(offline) {
@@ -55,5 +59,5 @@ private fun Settings(
                 onWifiOnly = offline::setOnWifiOnly,
             )
         }
-    SettingsSheet(state, actions, isWide, onClose, rise = rise)
+    SettingsSheet(state, actions, isCounting, counts::turn, isWide, onClose, rise = rise)
 }
