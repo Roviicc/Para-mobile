@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +33,7 @@ import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.PillButton
 import ph.para.app.design.SwitchRow
+import ph.para.app.design.fadesInWith
 import ph.para.app.design.textStyle
 import ph.para.app.sheet.OverSheet
 import ph.para.app.sheet.Rise
@@ -89,7 +89,9 @@ internal fun SettingsSheet(
             val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
             ParaText(
                 standing(state, isRemoving),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .fadesInWith(isRemoving),
                 textStyle(ParaTextSizes.sm, color = color),
             )
             when {
@@ -244,28 +246,6 @@ private fun Progress(
 @Composable
 private fun CancelButton(onCancel: () -> Unit) =
     PillButton(stringResource(R.string.cancel), onCancel, isSmall = true)
-
-@Composable
-private fun Removal(
-    isRemoving: Boolean,
-    onRemoving: (Boolean) -> Unit,
-    onRemove: () -> Unit,
-) {
-    if (!isRemoving) {
-        val remove = stringResource(R.string.offline_remove)
-        PillButton(remove, onClick = { onRemoving(true) }, isSmall = true)
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PillButton(stringResource(R.string.remove), onRemove, isSmall = true)
-        PillButton(
-            stringResource(R.string.cancel),
-            onClick = { onRemoving(false) },
-            voice = ButtonVoice.Plain,
-            isSmall = true,
-        )
-    }
-}
 
 private const val BYTES_PER_MB = 1_000_000.0
 

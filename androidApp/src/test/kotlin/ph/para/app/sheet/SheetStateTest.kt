@@ -1,12 +1,12 @@
 package ph.para.app.sheet
 
-import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import ph.para.app.Frames
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,16 +17,6 @@ private const val MAP = 800f
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SheetStateTest {
-    /** A frame each 16 ms of the test's own clock. */
-    private class Frames(
-        private val scope: TestScope,
-    ) : MonotonicFrameClock {
-        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
-            delay(16.milliseconds)
-            return onFrame(scope.testScheduler.currentTime.milliseconds.inWholeNanoseconds)
-        }
-    }
-
     private fun test(block: suspend TestScope.(SheetState) -> Unit) =
         TestScope().let { scope ->
             scope.runTest {
