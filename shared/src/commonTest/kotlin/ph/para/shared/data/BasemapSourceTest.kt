@@ -19,6 +19,8 @@ class BasemapSourceTest {
             url: String,
             file: KeptFile,
         ) = Unit
+
+        override suspend fun markChecked(url: String) = Unit
     }
 
     private fun sourceGiving(text: String) =

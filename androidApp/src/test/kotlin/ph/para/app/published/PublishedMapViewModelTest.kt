@@ -29,6 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -271,5 +272,58 @@ class PublishedMapViewModelTest {
             isRefusing = false
             advanceTimeBy(80.seconds)
             assertEquals(0, viewModel.ready().daysOld)
+        }
+
+    @Test
+    fun aRefusedPhoneAsksForNobodyWhileTheAppIsAway() =
+        test {
+            site = index("2027-01-04T01:00:00Z")
+            isRefusing = true
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            viewModel.leave()
+            isRefusing = false
+            advanceTimeBy(600.seconds)
+            assertEquals(1, asked)
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            assertEquals(2, asked)
+            assertEquals(Freshness.Fresh, viewModel.ready().freshness)
+        }
+
+    @Test
+    fun aCopyNobodyCouldCheckForTwoWeeksIsTooOld() =
+        test {
+            val old = index("2026-11-01T01:00:00Z")
+            store.files[INDEX] = KeptFile(old, etag = null, checkedAt = now - 15.days)
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(true, viewModel.ready().isTooOld)
+
+            // Once the site says it is still the newest, it is as good as new.
+            site = old
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.ready().isTooOld)
+            site = null
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(false, viewModel.ready().isTooOld)
+        }
+
+    @Test
+    fun aNewerCopyKeptByTheDailyCheckTakesTheShownOnesPlace() =
+        test {
+            site = index("2027-01-01T01:00:00Z")
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceUntilIdle()
+            store.files[INDEX] = KeptFile(index("2027-01-03T01:00:00Z"), etag = null)
+            site = null
+            viewModel.refresh()
+            advanceUntilIdle()
+            assertEquals(1, viewModel.ready().daysOld)
         }
 }

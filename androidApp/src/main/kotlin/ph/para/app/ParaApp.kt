@@ -28,6 +28,7 @@ import ph.para.app.notices.Message
 import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
 import ph.para.app.notices.mapMessage
+import ph.para.app.notices.tooOldMessage
 import ph.para.app.published.FaresViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
@@ -131,7 +132,10 @@ private fun AskedOnStart(
     LifecycleStartEffect(published, priced) {
         published.refresh()
         priced.refresh()
-        onStopOrDispose {}
+        onStopOrDispose {
+            published.leave()
+            priced.leave()
+        }
     }
 }
 
@@ -189,8 +193,12 @@ private fun Notes(
     onTryLineAgain: () -> Unit,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
+    // Said once each time the app opens. The pill goes on saying how old the map is.
+    var isAgeClosed by rememberSaveable { mutableStateOf(false) }
+    val tooOld = tooOldMessage(state, onClose = { isAgeClosed = true })
     val isBasemapMissing = basemap == BasemapState.Missing
     mapMessage(state, isBasemapMissing, onTryMapAgain)?.let { MessageCard(it) }
+    tooOld?.takeIf { !isAgeClosed }?.let { MessageCard(it) }
     ask.note?.let { MessageCard(it) }
     LineNote(opened, onTryLineAgain)
     NotRefreshedPill(state)

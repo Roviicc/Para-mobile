@@ -6,6 +6,7 @@ import ph.para.app.R
 import ph.para.app.location.LocationState
 import ph.para.app.published.MapFailure
 import ph.para.app.published.MapState
+import ph.para.shared.data.Freshness
 
 /** What the published map has to say for itself. Null while it is there to be seen. */
 @Composable
@@ -57,6 +58,20 @@ internal fun mapMessage(
             }
         }
     }
+}
+
+/**
+ * The stronger word for a copy that nobody has been able to check for two weeks. Null for any other,
+ * which the pill is enough for.
+ */
+@Composable
+internal fun tooOldMessage(
+    state: MapState,
+    onClose: () -> Unit,
+): Message? {
+    val ready = state as? MapState.Ready
+    if (ready?.freshness != Freshness.NotRefreshed || !ready.isTooOld) return null
+    return problem(R.string.map_too_old, R.string.map_too_old_why).copy(onClose = onClose)
 }
 
 /** Why there is no dot, once the commuter has asked for it. Null while there is nothing wrong. */

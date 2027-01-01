@@ -2,6 +2,7 @@ package ph.para.app.published
 
 import ph.para.shared.data.Freshness
 import ph.para.shared.model.PublishedMap
+import kotlin.time.Instant
 
 /** The published map, as a screen shows it. */
 sealed interface MapState {
@@ -11,11 +12,15 @@ sealed interface MapState {
     /**
      * @property freshness whether this is the site's own, or the copy kept from before.
      * @property daysOld whole days since it was published. Null when its date can't be read.
+     * @property checkedAt when the site last said that it is the newest. Null when not known.
+     * @property isTooOld whether that was so long ago that its routes and fares may have changed.
      */
     data class Ready(
         val map: PublishedMap,
         val freshness: Freshness,
         val daysOld: Int?,
+        val checkedAt: Instant?,
+        val isTooOld: Boolean,
     ) : MapState
 
     /** The map came, with no route on it to draw. */

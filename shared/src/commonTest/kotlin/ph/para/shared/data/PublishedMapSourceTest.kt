@@ -28,6 +28,7 @@ import ph.para.shared.model.LineFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -44,6 +45,8 @@ class PublishedMapSourceTest {
         val failure: Exception? = null,
         val writeTakes: Duration = Duration.ZERO,
     ) : MapFileStore {
+        val checked = mutableListOf<String>()
+
         override suspend fun read(url: String): KeptFile? {
             failure?.let { throw it }
             return files[url]
@@ -56,6 +59,11 @@ class PublishedMapSourceTest {
             failure?.let { throw it }
             delay(writeTakes)
             files[url] = file
+        }
+
+        override suspend fun markChecked(url: String) {
+            failure?.let { throw it }
+            checked += url
         }
     }
 
@@ -137,6 +145,7 @@ class PublishedMapSourceTest {
                 source.seen(),
             )
             assertEquals(index("old"), store.files[INDEX]?.text)
+            assertEquals(listOf(INDEX), store.checked)
         }
 
     @Test
@@ -150,7 +159,36 @@ class PublishedMapSourceTest {
                     what,
                 )
                 assertEquals(index("old"), store.files[INDEX]?.text, what)
+                assertEquals(emptyList(), store.checked, what)
             }
+        }
+
+    @Test
+    fun aCopyIsBroughtUpToDateWithNoOneWatching() =
+        runTest {
+            val store = storeWith(index("old"))
+            assertTrue(sourceOf(store) { file(index("new")) }.refreshCopy())
+            assertEquals(KeptFile(index("new"), "W/\"new\""), store.files[INDEX])
+            assertEquals("W/\"old\"", asked.single().headers[HttpHeaders.IfNoneMatch])
+            val unchanged = sourceOf(store) { respond("", HttpStatusCode.NotModified) }
+            assertTrue(unchanged.refreshCopy())
+            assertEquals(listOf(INDEX), store.checked)
+        }
+
+    @Test
+    fun aCheckThatFailsLeavesTheCopyAndSaysToAskAgain() =
+        runTest {
+            val busy: Site = { _ -> respond("", HttpStatusCode.TooManyRequests) }
+            for ((what, site) in anyFailure + ("a refusal" to busy)) {
+                val store = storeWith(index("old"))
+                assertFalse(sourceOf(store, site).refreshCopy(), what)
+                assertEquals(index("old"), store.files[INDEX]?.text, what)
+            }
+            // Asking again can't make this app newer.
+            val store = storeWith(index("old"))
+            val newer = index("new").replace("\"schema\":6", "\"schema\":7")
+            assertTrue(sourceOf(store) { file(newer) }.refreshCopy())
+            assertEquals(index("old"), store.files[INDEX]?.text)
         }
 
     @Test

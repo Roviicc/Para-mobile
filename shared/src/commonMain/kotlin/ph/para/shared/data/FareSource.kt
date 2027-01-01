@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import ph.para.shared.domain.FareTables
 import ph.para.shared.domain.Fares
@@ -13,6 +14,8 @@ import ph.para.shared.domain.NoFareTables
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeSource
+
+private const val URL = PublishedMapAddresses.FARES_URL
 
 /**
  * The one place that asks for what a ride costs.
@@ -44,33 +47,40 @@ public class FareSource(
      */
     public fun fares(): Flow<Fares> =
         flow {
-            val url = PublishedMapAddresses.FARES_URL
-            val held = fetched ?: files.kept(url, ::readFareFile)
+            val held = held()
             emit(Fares(held?.value ?: shippedTables()))
-            val answer =
-                try {
-                    files.ask(url, held, ::readFareFile)
-                } catch (_: RefusedFileException) {
-                    return@flow
-                }
-            if (answer !is Answer.Fresh) return@flow
-            fetched = Kept(answer.value, answer.toKeep?.etag ?: held?.etag)
-            files.keep(url, answer)
-            if (answer.toKeep != null) emit(Fares(answer.value))
+            // The same fares again when there is nothing newer, which changes nothing shown.
+            if (askSite(held)) fetched?.let { emit(Fares(it.value)) }
         }.flowOn(dispatcher)
 
     /**
-     * Asks for the fares with no one waiting to see them, and keeps any new ones.
+     * Brings the copy kept of the fares up to date, with no one waiting to see it. Nothing that
+     * goes wrong replaces the copy.
      *
      * @return false when the site gave nothing, and asking again later may help.
      */
-    public suspend fun refreshCopy(): Boolean {
-        fares().collect()
-        return hasAnswered
+    public suspend fun refreshCopy(): Boolean = withContext(dispatcher) { askSite(held()) }
+
+    private suspend fun held(): Kept<FareTables>? = fetched ?: files.kept(URL, ::readFareFile)
+
+    /** Whether the site gave an answer, if only a file this build does not take. */
+    private suspend fun askSite(held: Kept<FareTables>?): Boolean {
+        val answer =
+            try {
+                files.ask(URL, held, ::readFareFile)
+            } catch (_: RefusedFileException) {
+                return true
+            }
+        if (answer is Answer.Fresh) {
+            fetched =
+                Kept(answer.value, answer.toKeep.let { if (it == null) held?.etag else it.etag })
+            files.keep(URL, answer)
+        }
+        return answer is Answer.Fresh
     }
 
-    /** How long until the site may be asked again, as it refused the last asking, or null. */
-    public fun refusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.FARES_URL)
+    /** How long until the site may be asked again, as [PublishedMapSource.mapRefusedFor] has it. */
+    public fun refusedFor(): Duration? = files.refusedFor(URL)
 
     /** A build whose own copy is broken still shows the map. A test keeps it from shipping. */
     private suspend fun shippedTables(): FareTables {

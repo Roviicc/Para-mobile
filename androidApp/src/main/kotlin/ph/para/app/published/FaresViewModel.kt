@@ -34,6 +34,7 @@ class FaresViewModel(
     private val clock: Clock,
 ) : ViewModel() {
     private val fares = MutableStateFlow<Fares?>(null)
+    private val patient = PatientAsking(source::refusedFor)
     private var asking: Job? = null
 
     /**
@@ -46,11 +47,17 @@ class FaresViewModel(
 
     /** Asks whether the fares changed, each time the app comes to the front, as the map does. */
     fun refresh() {
+        patient.isInFront.value = true
         if (asking?.isActive == true) return
         asking =
             viewModelScope.launch {
-                untilAnswered(source::refusedFor) { source.fares().collect { fares.value = it } }
+                patient.untilAnswered { source.fares().collect { fares.value = it } }
             }
+    }
+
+    /** The app is no longer in front. What was asked for still comes, and nothing more is asked. */
+    fun leave() {
+        patient.isInFront.value = false
     }
 
     private fun days(): Flow<String> =

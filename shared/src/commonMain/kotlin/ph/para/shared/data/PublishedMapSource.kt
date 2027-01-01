@@ -81,7 +81,14 @@ public class PublishedMapSource(
         channelFlow {
             val url = PublishedMapAddresses.INDEX_URL
             val kept = files.kept(url, ::readIndexFile)
-            val notRefreshed = kept?.let { LoadedMap(it.value, Freshness.NotRefreshed, it.checkedAt) }
+            val notRefreshed =
+                kept?.let {
+                    LoadedMap(
+                        it.value,
+                        Freshness.NotRefreshed,
+                        it.checkedAt,
+                    )
+                }
             if (notRefreshed != null) send(notRefreshed.copy(freshness = Freshness.Checking))
             var isCalledNotRefreshed = false
             val late =
@@ -119,8 +126,9 @@ public class PublishedMapSource(
         withContext(dispatcher) { files.refresh(PublishedMapAddresses.INDEX_URL, ::readIndexFile) }
 
     /**
-     * How long until the site may be asked for the map again, as it refused the last asking. Null
-     * when it did not. Collecting [map] sooner gives the kept copy and sends nothing.
+     * How long until the site may be asked for the map again, as it refused the last asking: nought
+     * once the wait is over. Null when it did not. Collecting [map] sooner gives the kept copy and
+     * sends nothing.
      */
     public fun mapRefusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.INDEX_URL)
 

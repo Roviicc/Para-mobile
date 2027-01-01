@@ -24,4 +24,27 @@ class MapAgeTest {
     fun aDateThatCannotBeReadHasNoAge() {
         assertNull(daysSincePublished("last night", Instant.parse("2027-01-06T12:00:00Z")))
     }
+
+    @Test
+    fun aMapIsTooOldOnceNobodyHasCheckedItForTwoWeeks() {
+        val now = Instant.parse("2027-01-15T02:00:00Z")
+        val isTooOld = { checkedAt: String? ->
+            isMapTooOld("2026-11-01T00:00:00Z", checkedAt?.let(Instant::parse), now)
+        }
+        assertEquals(false, isTooOld("2027-01-01T02:00:01Z"))
+        assertEquals(true, isTooOld("2027-01-01T02:00:00Z"))
+        // A phone whose clock went back.
+        assertEquals(false, isTooOld("2027-03-01T02:00:00Z"))
+        // With no word of a check, the day it was published is all there is.
+        assertEquals(true, isTooOld(null))
+        assertEquals(false, isMapTooOld("2027-01-10T00:00:00Z", checkedAt = null, now))
+        assertEquals(false, isMapTooOld("soon", checkedAt = null, now))
+    }
+
+    @Test
+    fun theLaterOfTwoMapsIsToldByItsDate() {
+        assertEquals(true, isPublishedBefore("2027-01-01T00:00:00Z", "2027-01-01T00:00:00.5Z"))
+        assertEquals(false, isPublishedBefore("2027-01-01T00:00:00Z", "2027-01-01T00:00:00Z"))
+        assertEquals(false, isPublishedBefore("soon", "2027-01-01T00:00:00Z"))
+    }
 }

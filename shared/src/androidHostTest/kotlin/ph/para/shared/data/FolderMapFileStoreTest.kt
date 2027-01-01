@@ -9,7 +9,11 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 private const val INDEX = PublishedMapAddresses.INDEX_URL
 private val LINE = PublishedMapAddresses.lineUrl("a/direction?")
@@ -35,7 +39,7 @@ class FolderMapFileStoreTest {
         runTest {
             val file = KeptFile("{\n  \"name\": \"Parañaque\"\r\n}\n", etag = "W/\"a1\"")
             store.write(INDEX, file)
-            assertEquals(file, store.read(INDEX))
+            assertEquals(file, store.read(INDEX)?.copy(checkedAt = null))
         }
 
     @Test
@@ -43,7 +47,7 @@ class FolderMapFileStoreTest {
         runTest {
             val file = KeptFile("{}", etag = null)
             store.write(INDEX, file)
-            assertEquals(file, store.read(INDEX))
+            assertEquals(file, store.read(INDEX)?.copy(checkedAt = null))
         }
 
     @Test
@@ -60,8 +64,25 @@ class FolderMapFileStoreTest {
         runTest {
             store.write(INDEX, KeptFile("a longer, older copy", etag = "1"))
             store.write(INDEX, KeptFile("new", etag = "2"))
-            assertEquals(KeptFile("new", etag = "2"), store.read(INDEX))
+            assertEquals(KeptFile("new", etag = "2"), store.read(INDEX)?.copy(checkedAt = null))
             assertEquals(1, folder.list()?.size)
+        }
+
+    @Test
+    fun aCopyRemembersWhenItWasLastChecked() =
+        runTest {
+            store.write(INDEX, KeptFile("index", etag = "1"))
+            val longAgo = Clock.System.now() - 20.days
+            folder.listFiles()?.single()?.setLastModified(longAgo.toEpochMilliseconds())
+            val before = assertNotNull(store.read(INDEX)?.checkedAt)
+            assertTrue(Clock.System.now() - before >= 19.days)
+            store.markChecked(INDEX)
+            val after = assertNotNull(store.read(INDEX)?.checkedAt)
+            assertTrue(Clock.System.now() - after < 1.days)
+            assertEquals("index", store.read(INDEX)?.text)
+            // One that is not kept has nothing to note.
+            store.markChecked(LINE)
+            assertNull(store.read(LINE))
         }
 
     @Test
@@ -97,7 +118,7 @@ class FolderMapFileStoreTest {
             val files =
                 (1..50).associate { "address $it" to KeptFile("$it".repeat(20_000), etag = "$it") }
             files.map { (url, file) -> launch { store.write(url, file) } }.forEach { it.join() }
-            assertEquals(files, files.keys.associateWith { store.read(it) })
+            assertEquals(files, files.mapValues { store.read(it.key)?.copy(checkedAt = null) })
         }
 
     @Test

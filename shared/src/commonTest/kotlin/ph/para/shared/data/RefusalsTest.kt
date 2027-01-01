@@ -101,16 +101,11 @@ class RefusalsTest {
             assertFailsWith<FileUnavailableException> { source.map().toList() }
             assertEquals(1, asked)
 
-            delay(assertNotNull(source.mapRefusedFor()))
+            delay(1.minutes)
+            // The wait is over, and the map is still to be asked for.
+            assertEquals(Duration.ZERO, source.mapRefusedFor())
+            assertEquals(listOf(Freshness.Fresh), source.map().toList().map { it.freshness })
             assertNull(source.mapRefusedFor())
-            assertEquals(
-                Freshness.Fresh,
-                source
-                    .map()
-                    .toList()
-                    .single()
-                    .freshness,
-            )
         }
 
     @Test

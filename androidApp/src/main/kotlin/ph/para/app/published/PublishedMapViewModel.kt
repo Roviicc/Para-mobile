@@ -14,8 +14,11 @@ import ph.para.shared.data.MapTooNewException
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.UnreadableFileException
 import ph.para.shared.domain.daysSincePublished
+import ph.para.shared.domain.isMapTooOld
+import ph.para.shared.domain.isPublishedBefore
 import ph.para.shared.model.PublishedMap
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Holds the published map for every screen, so that none asks for it on its own. */
 class PublishedMapViewModel(
@@ -25,6 +28,7 @@ class PublishedMapViewModel(
     private val mutableState = MutableStateFlow<MapState>(MapState.Loading)
     val state: StateFlow<MapState> = mutableState.asStateFlow()
 
+    private val patient = PatientAsking(source::mapRefusedFor)
     private var asking: Job? = null
 
     /**
@@ -32,7 +36,13 @@ class PublishedMapViewModel(
      * until there is a better one.
      */
     fun refresh() {
+        patient.isInFront.value = true
         if (asking?.isActive != true) ask()
+    }
+
+    /** The app is no longer in front. What was asked for still comes, and nothing more is asked. */
+    fun leave() {
+        patient.isInFront.value = false
     }
 
     /** Asks anew, as the commuter told it to, and gives up on an answer that is slow to come. */
@@ -43,7 +53,7 @@ class PublishedMapViewModel(
 
     private fun ask() {
         if (state.value is MapState.Failed) mutableState.value = MapState.Loading
-        asking = viewModelScope.launch { untilAnswered(source::mapRefusedFor, ::askOnce) }
+        asking = viewModelScope.launch { patient.untilAnswered(::askOnce) }
     }
 
     private suspend fun askOnce() =
@@ -61,12 +71,21 @@ class PublishedMapViewModel(
         loaded: LoadedMap,
         shown: MapState,
     ): MapState {
-        // A phone too full to keep the newest map still holds an older copy. The one on screen is
-        // never older than that, so it stays.
-        val isOnlyTheCopy = loaded.freshness != Freshness.Fresh
-        val map = if (isOnlyTheCopy && shown is MapState.Ready) shown.map else loaded.map
-        if (map.directions.none { it.line != null }) return MapState.Empty
-        return readyState(map, loaded.freshness)
+        if (loaded.freshness != Freshness.Fresh && shown is MapState.Ready &&
+            !loaded.isNewerThan(shown)
+        ) {
+            // A phone too full to keep the newest map still holds an older copy, so the one on
+            // screen stays. One that the daily check has kept since takes its place.
+            val checkedAt = listOfNotNull(shown.checkedAt, loaded.checkedAt).maxOrNull()
+            return readyState(shown.map, loaded.freshness, checkedAt)
+        }
+        if (loaded.map.directions.none { it.line != null }) return MapState.Empty
+        return readyState(
+            loaded.map,
+            loaded.freshness,
+            checkedAt =
+                clock.now().takeIf { loaded.freshness == Freshness.Fresh } ?: loaded.checkedAt,
+        )
     }
 
     /** A phone that could keep no copy at all still has the map it is showing. */
@@ -76,7 +95,7 @@ class PublishedMapViewModel(
     ): MapState =
         when (shown) {
             is MapState.Ready -> {
-                readyState(shown.map, Freshness.NotRefreshed)
+                readyState(shown.map, Freshness.NotRefreshed, shown.checkedAt)
             }
 
             MapState.Empty -> {
@@ -91,5 +110,18 @@ class PublishedMapViewModel(
     private fun readyState(
         map: PublishedMap,
         freshness: Freshness,
-    ) = MapState.Ready(map, freshness, daysSincePublished(map.publishedAt, clock.now()))
+        checkedAt: Instant?,
+    ): MapState.Ready {
+        val now = clock.now()
+        return MapState.Ready(
+            map = map,
+            freshness = freshness,
+            daysOld = daysSincePublished(map.publishedAt, now),
+            checkedAt = checkedAt,
+            isTooOld = isMapTooOld(map.publishedAt, checkedAt, now),
+        )
+    }
+
+    private fun LoadedMap.isNewerThan(shown: MapState.Ready): Boolean =
+        isPublishedBefore(shown.map.publishedAt, map.publishedAt)
 }

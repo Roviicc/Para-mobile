@@ -8,6 +8,7 @@ internal class MemoryFileStore(
     private val isFull: Boolean = false,
 ) : MapFileStore {
     val files = mutableMapOf(*kept)
+    val checked = mutableListOf<String>()
 
     override suspend fun read(url: String): KeptFile? = files[url]
 
@@ -17,5 +18,9 @@ internal class MemoryFileStore(
     ) {
         if (isFull) throw IOException("No room")
         files[url] = file
+    }
+
+    override suspend fun markChecked(url: String) {
+        checked += url
     }
 }
