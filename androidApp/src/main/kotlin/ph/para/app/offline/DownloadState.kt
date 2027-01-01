@@ -34,9 +34,11 @@ sealed interface DownloadState {
      * Asked for, and not running: it waits for a signal, or for Wi-Fi.
      *
      * @property isOnWifiOnly whether any other signal is no use to it.
+     * @property hasStopped it ran and broke off, and goes on by itself in a while.
      */
     data class Waiting(
         val isOnWifiOnly: Boolean,
+        val hasStopped: Boolean = false,
     ) : DownloadState
 
     /** @property totalBytes nought until the server has said how large it is. */

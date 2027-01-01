@@ -26,6 +26,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -137,6 +138,21 @@ class BasemapViewModelTest {
                 "file:///offline/first/letters/{fontstack}/{range}.pbf",
             )
             assertEquals(emptyList(), asked)
+        }
+
+    @Test
+    fun comingBackToTheOfflineMapDrawsNothingAnew() =
+        runTest(dispatcher) {
+            offline.keep("first")
+            val viewModel = viewModel()
+            val screen = show(viewModel.state)
+            advanceTimeBy(1.seconds)
+            val first = viewModel.state.value
+            screen.cancel()
+            advanceTimeBy(1.seconds)
+            show(viewModel.state)
+            advanceTimeBy(1.seconds)
+            assertSame(first, viewModel.state.value)
         }
 
     @Test

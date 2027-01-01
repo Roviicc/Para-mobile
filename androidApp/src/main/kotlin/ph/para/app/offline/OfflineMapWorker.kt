@@ -2,6 +2,7 @@ package ph.para.app.offline
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.delay
@@ -34,33 +35,40 @@ class OfflineMapWorker(
         val isRefresh = inputData.getBoolean(IS_REFRESH, false)
         // Removed since. There is nothing to bring up to date.
         if (isRefresh && source.kept.value == null) return Result.success()
-        return when (val result = download()) {
-            DownloadResult.Done -> {
-                if (!isRefresh) scheduleMonthlyRefresh(context)
-                Result.success()
-            }
-
-            is DownloadResult.Stopped -> {
-                Result.retry()
-            }
-
-            DownloadResult.NotOffered, DownloadResult.NoRoom, DownloadResult.Broken -> {
-                Result.failure(workDataOf(WHY to DownloadFailure.of(result)?.name))
-            }
-        }
+        val result = download()
+        if (result == DownloadResult.Done && !isRefresh) scheduleMonthlyRefresh(context)
+        return outcomeOf(result)
     }
 
     /** Waits here while the server is asked too often: Android would start it again too soon. */
-    private suspend fun download(): DownloadResult {
-        while (true) {
-            val result =
-                source.download {
-                    setProgress(
-                        workDataOf(DONE_BYTES to it.doneBytes, TOTAL_BYTES to it.totalBytes),
-                    )
-                }
-            val wait = (result as? DownloadResult.Stopped)?.askAgainIn ?: return result
-            delay(wait)
+    private suspend fun download(): DownloadResult =
+        patiently {
+            source.download {
+                setProgress(workDataOf(DONE_BYTES to it.doneBytes, TOTAL_BYTES to it.totalBytes))
+            }
         }
+}
+
+/** Downloads again for as long as the server says to ask later, once each wait is over. */
+internal suspend fun patiently(download: suspend () -> DownloadResult): DownloadResult {
+    while (true) {
+        val result = download()
+        delay((result as? DownloadResult.Stopped)?.askAgainIn ?: return result)
     }
 }
+
+/** What WorkManager is to do next. Only a download that can go on is started again by itself. */
+internal fun outcomeOf(result: DownloadResult): ListenableWorker.Result =
+    when (result) {
+        DownloadResult.Done -> {
+            ListenableWorker.Result.success()
+        }
+
+        is DownloadResult.Stopped -> {
+            ListenableWorker.Result.retry()
+        }
+
+        DownloadResult.NotOffered, DownloadResult.NoRoom, DownloadResult.Broken -> {
+            ListenableWorker.Result.failure(workDataOf(WHY to DownloadFailure.of(result)?.name))
+        }
+    }
