@@ -1,8 +1,6 @@
 package ph.para.app.sheet
 
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.Composable
@@ -14,9 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -37,26 +32,14 @@ internal fun Modifier.pullsOff(
     val density = LocalDensity.current
     val currentOnClose by rememberUpdatedState(onClose)
     val pull = remember(rise, density) { Pull(rise, density) { currentOnClose() } }
-    return onSizeChanged { pull.heightPx = it.height }
-        .pointerInput(pull) { awaitEachGesture { holds(pull) } }
+    return watchedBy(pull.finger)
+        .onSizeChanged { pull.heightPx = it.height }
         .nestedScroll(pull)
         .draggable(
             state = rememberDraggableState { pull.by(it) },
             orientation = Orientation.Vertical,
             onDragStopped = { pull.letGo(it) },
         )
-}
-
-private suspend fun AwaitPointerEventScope.holds(pull: Pull) {
-    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-    pull.isHeld = true
-    try {
-        do {
-            val touches = awaitPointerEvent(PointerEventPass.Initial).changes
-        } while (touches.any { it.pressed })
-    } finally {
-        pull.isHeld = false
-    }
 }
 
 /** A finger's pull in pixels, on the sheet itself or through the rows that scroll in it. */
@@ -68,8 +51,7 @@ private class Pull(
     /** The sheet's own. */
     var heightPx = 0
 
-    /** TalkBack and a mouse's wheel scroll the rows with no finger to let the sheet go again. */
-    var isHeld = false
+    val finger = FingerDown()
 
     fun by(downPx: Float): Float = with(density) { rise.pullBy(downPx.toDp().value).dp.toPx() }
 
@@ -83,8 +65,8 @@ private class Pull(
         available: Offset,
         source: NestedScrollSource,
     ): Offset {
-        val isBackUp =
-            isHeld && source == NestedScrollSource.UserInput && available.y < 0 && rise.isPulled
+        val isFinger = finger.isDown && source == NestedScrollSource.UserInput
+        val isBackUp = isFinger && available.y < 0 && rise.isPulled
         return if (isBackUp) Offset(0f, by(available.y)) else Offset.Zero
     }
 
@@ -94,8 +76,8 @@ private class Pull(
         available: Offset,
         source: NestedScrollSource,
     ): Offset {
-        val isDown = isHeld && source == NestedScrollSource.UserInput && available.y > 0
-        return if (isDown) Offset(0f, by(available.y)) else Offset.Zero
+        val isFinger = finger.isDown && source == NestedScrollSource.UserInput
+        return if (isFinger && available.y > 0) Offset(0f, by(available.y)) else Offset.Zero
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
