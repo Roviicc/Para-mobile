@@ -70,6 +70,7 @@
     <string name="offline_progress">%1$d of %2$d MB</string>
     <string name="offline_waiting_wifi">Waiting for Wi-Fi. It goes on by itself.</string>
     <string name="offline_waiting">Waiting for a signal. It goes on by itself.</string>
+    <string name="offline_stopped">The download stopped. It goes on by itself in a while.</string>
     <string name="offline_no_room">There isn’t enough space on your phone for the map.</string>
     <string name="offline_broken">The map didn’t arrive whole, so it wasn’t kept.</string>
     <string name="offline_kept">On this phone · %1$d MB · map from %2$s</string>

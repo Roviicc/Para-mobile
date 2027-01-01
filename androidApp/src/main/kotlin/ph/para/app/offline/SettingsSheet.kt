@@ -16,13 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -38,7 +36,6 @@ import ph.para.app.design.PillButton
 import ph.para.app.design.SwitchRow
 import ph.para.app.design.textStyle
 import ph.para.app.sheet.OverSheet
-import ph.para.shared.data.KeptOfflineMap
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -62,19 +59,30 @@ internal fun SettingsSheet(
         modifier = modifier,
         foot = { if (!isWide) Box(Modifier.navigationBarsPadding()) },
     ) {
+        // Asked once more before the map goes.
+        var isRemoving by rememberSaveable(state?.kept?.map?.sha256) { mutableStateOf(false) }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ParaText(
                 stringResource(R.string.offline_map),
                 Modifier.semantics { heading() },
                 textStyle(ParaTextSizes.base, FontWeight.Medium),
             )
+            // One line that is always here, so that TalkBack reads each change of it. How much has
+            // come is left out of it, or TalkBack would never stop.
+            val isProblem = state?.kept == null && state?.download is DownloadState.Failed
+            val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
+            ParaText(
+                standing(state, isRemoving),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                textStyle(ParaTextSizes.sm, color = color),
+            )
             when {
-                state == null -> Words(stringResource(R.string.offline_asking))
-                state.kept != null -> Kept(state.kept, actions.onRemove)
-                else -> NotKept(state, actions)
+                state == null -> Unit
+                state.kept != null -> Removal(isRemoving, { isRemoving = it }, actions.onRemove)
+                else -> Downloading(state, actions)
             }
         }
         if (state != null && state.kept == null && state.offer is Offer.Map) {
@@ -87,85 +95,120 @@ internal fun SettingsSheet(
     }
 }
 
+/** How the offline map stands, in a sentence. */
 @Composable
-private fun NotKept(
+private fun standing(
+    state: OfflineMapState?,
+    isRemoving: Boolean,
+): String =
+    when {
+        state == null -> {
+            stringResource(R.string.offline_asking)
+        }
+
+        state.kept != null && isRemoving -> {
+            stringResource(R.string.offline_remove_sure)
+        }
+
+        state.kept != null -> {
+            val day = dayOf(state.kept.map.builtAt)
+            stringResource(R.string.offline_kept, megabytes(state.kept.storedBytes), day)
+        }
+
+        else -> {
+            standing(state.download, state.offer)
+        }
+    }
+
+@Composable
+private fun standing(
+    download: DownloadState,
+    offer: Offer,
+): String =
+    when (download) {
+        is DownloadState.Running -> {
+            stringResource(R.string.offline_coming)
+        }
+
+        is DownloadState.Waiting -> {
+            stringResource(
+                when {
+                    download.hasStopped -> R.string.offline_stopped
+                    download.isOnWifiOnly -> R.string.offline_waiting_wifi
+                    else -> R.string.offline_waiting
+                },
+            )
+        }
+
+        is DownloadState.Failed -> {
+            stringResource(failure(download.why))
+        }
+
+        DownloadState.None -> {
+            when (offer) {
+                Offer.Asking -> stringResource(R.string.offline_asking)
+                Offer.None -> stringResource(R.string.offline_none)
+                Offer.Unknown -> stringResource(R.string.offline_unknown)
+                is Offer.Map -> stringResource(R.string.offline_why, megabytes(offer.bytes))
+            }
+        }
+    }
+
+private fun failure(why: DownloadFailure): Int =
+    when (why) {
+        DownloadFailure.NotOffered -> R.string.offline_none
+        DownloadFailure.NoRoom -> R.string.offline_no_room
+        DownloadFailure.Broken -> R.string.offline_broken
+    }
+
+/** What can be done while the phone holds no map. */
+@Composable
+private fun Downloading(
     state: OfflineMapState,
     actions: OfflineMapActions,
 ) {
     when (val download = state.download) {
         is DownloadState.Running -> {
-            Coming(download.doneBytes, download.totalBytes, actions.onRemove)
-        }
-
-        is DownloadState.Waiting -> {
-            val isForWifi = download.isOnWifiOnly
-            val words = if (isForWifi) R.string.offline_waiting_wifi else R.string.offline_waiting
-            Words(stringResource(words), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Progress(download.doneBytes, download.totalBytes)
             CancelButton(actions.onRemove)
         }
 
-        is DownloadState.Failed -> {
-            Words(stringResource(failure(download.why)), isProblem = true)
-            Offered(state.offer, actions)
+        is DownloadState.Waiting -> {
+            CancelButton(actions.onRemove)
         }
 
-        DownloadState.None -> {
-            Offered(state.offer, actions)
-        }
-    }
-}
-
-@Composable
-private fun Offered(
-    offer: Offer,
-    actions: OfflineMapActions,
-) {
-    when (offer) {
-        Offer.Asking -> {
-            Words(stringResource(R.string.offline_asking))
-        }
-
-        Offer.None -> {
-            Words(stringResource(R.string.offline_none))
-        }
-
-        Offer.Unknown -> {
-            Words(stringResource(R.string.offline_unknown))
-            PillButton(stringResource(R.string.try_again), actions.onAskAgain, isSmall = true)
-        }
-
-        is Offer.Map -> {
-            Words(stringResource(R.string.offline_why, megabytes(offer.bytes)))
-            PillButton(
-                stringResource(R.string.offline_download),
-                actions.onDownload,
-                Modifier.padding(top = 8.dp),
-                voice = ButtonVoice.Primary,
-            )
+        is DownloadState.Failed, DownloadState.None -> {
+            if (state.offer is Offer.Map) {
+                PillButton(
+                    stringResource(R.string.offline_download),
+                    actions.onDownload,
+                    voice = ButtonVoice.Primary,
+                )
+            } else if (state.offer == Offer.Unknown) {
+                PillButton(stringResource(R.string.try_again), actions.onAskAgain, isSmall = true)
+            }
         }
     }
 }
 
 /** How much has come, as a bar and in words. */
 @Composable
-private fun Coming(
+private fun Progress(
     doneBytes: Long,
     totalBytes: Long,
-    onCancel: () -> Unit,
 ) {
-    val part = if (totalBytes > 0) doneBytes.toFloat() / totalBytes else 0f
-    val name = stringResource(R.string.offline_coming)
+    // Its letters come first, and then the server says how large it is.
+    if (totalBytes <= 0) return
+    val part = doneBytes.toFloat() / totalBytes
+    val words =
+        stringResource(R.string.offline_progress, megabytes(doneBytes), megabytes(totalBytes))
     Box(
         Modifier
-            .padding(vertical = 8.dp)
             .fillMaxWidth()
             .height(6.dp)
             .clip(CircleShape)
             .background(ParaColors.brandRingTrack)
-            .semantics {
-                contentDescription = name
-                progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f)
-            },
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) },
     ) {
         Box(
             Modifier
@@ -174,76 +217,34 @@ private fun Coming(
                 .background(ParaColors.brandSurface, CircleShape),
         )
     }
-    if (totalBytes > 0) {
-        val (done, total) = megabytes(doneBytes) to megabytes(totalBytes)
-        Words(stringResource(R.string.offline_progress, done, total))
-    } else {
-        Words(name)
-    }
-    CancelButton(onCancel)
+    ParaText(words, style = textStyle(ParaTextSizes.sm, color = ParaColors.contentQuaternary))
 }
 
 @Composable
 private fun CancelButton(onCancel: () -> Unit) =
-    PillButton(
-        stringResource(R.string.cancel),
-        onCancel,
-        Modifier.padding(top = 8.dp),
-        isSmall = true,
-    )
+    PillButton(stringResource(R.string.cancel), onCancel, isSmall = true)
 
 @Composable
-private fun Kept(
-    kept: KeptOfflineMap,
+private fun Removal(
+    isRemoving: Boolean,
+    onRemoving: (Boolean) -> Unit,
     onRemove: () -> Unit,
 ) {
-    var isAsked by rememberSaveable { mutableStateOf(false) }
-    val stored = megabytes(kept.storedBytes)
-    Words(stringResource(R.string.offline_kept, stored, dayOf(kept.map.builtAt)))
-    if (!isAsked) {
-        PillButton(
-            stringResource(R.string.offline_remove),
-            onClick = { isAsked = true },
-            modifier = Modifier.padding(top = 8.dp),
-            isSmall = true,
-        )
+    if (!isRemoving) {
+        val remove = stringResource(R.string.offline_remove)
+        PillButton(remove, onClick = { onRemoving(true) }, isSmall = true)
         return
     }
-    Words(
-        stringResource(R.string.offline_remove_sure),
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
-    Row(
-        Modifier.padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PillButton(stringResource(R.string.remove), onRemove, isSmall = true)
         PillButton(
             stringResource(R.string.cancel),
-            onClick = { isAsked = false },
+            onClick = { onRemoving(false) },
             voice = ButtonVoice.Plain,
             isSmall = true,
         )
     }
 }
-
-@Composable
-private fun Words(
-    words: String,
-    modifier: Modifier = Modifier,
-    isProblem: Boolean = false,
-) {
-    val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
-    ParaText(words, modifier, textStyle(ParaTextSizes.sm, color = color))
-}
-
-private fun failure(why: DownloadFailure): Int =
-    when (why) {
-        DownloadFailure.NotOffered -> R.string.offline_none
-        DownloadFailure.NoRoom -> R.string.offline_no_room
-        DownloadFailure.Broken -> R.string.offline_broken
-    }
 
 private const val BYTES_PER_MB = 1_000_000.0
 

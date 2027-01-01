@@ -36,7 +36,7 @@ import ph.para.app.sheet.SheetState
 private val DOCKED_FROM = PANEL_WIDTH * 2
 
 /** The buttons ride on the sheet until only this much of the map shows, and go under it then. */
-private val ROOM_FOR_BUTTONS = 200.dp
+private val ROOM_FOR_BUTTONS = 260.dp
 
 /** How a screen this wide lays out what is over its map. */
 internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM

@@ -3,12 +3,16 @@ package ph.para.app.offline
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ph.para.shared.data.FileUnavailableException
 import ph.para.shared.data.KeptOfflineMap
 import ph.para.shared.data.OfflineMapSource
@@ -53,14 +57,11 @@ class OfflineMapViewModel(
     private val isOnWifiOnly = MutableStateFlow(true)
     private var asking: Job? = null
 
+    /** Null until what the phone holds is read. */
     val state: StateFlow<OfflineMapState?> =
-        combine(
-            source.kept,
-            downloads.state,
-            offer,
-            isOnWifiOnly,
-        ) { kept, download, offer, isWifi ->
-            OfflineMapState(kept, download, offer, download.isOnWifiOnly ?: isWifi)
+        flow {
+            source.load()
+            emitAll(combine(source.kept, downloads.state, offer, isOnWifiOnly, ::stateOf))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     /** Asks what the server offers, as settings is opened or the commuter tries again. */
@@ -92,9 +93,17 @@ class OfflineMapViewModel(
     /** Takes the map off the phone, or gives up one that is still coming, with what came of it. */
     fun remove() {
         downloads.stop()
-        viewModelScope.launch { source.remove() }
+        // To its end, also when the app is closed meanwhile: no part of a map is to be left.
+        viewModelScope.launch { withContext(NonCancellable) { source.remove() } }
     }
 }
+
+private fun stateOf(
+    kept: KeptOfflineMap?,
+    download: DownloadState,
+    offer: Offer,
+    isOnWifiOnly: Boolean,
+) = OfflineMapState(kept, download, offer, download.isOnWifiOnly ?: isOnWifiOnly)
 
 /** The rule a download under way goes by. Null when none is. */
 private val DownloadState.isOnWifiOnly: Boolean?
