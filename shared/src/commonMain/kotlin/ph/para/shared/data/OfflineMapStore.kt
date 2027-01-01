@@ -16,6 +16,9 @@ public data class KeptOfflineMap(
 public object OfflineMapFiles {
     public const val TILES: String = "tiles.pmtiles"
 
+    /** What the server called the tiles' file, to go on with that one and no other. */
+    internal const val TILES_ETAG: String = "tiles.etag"
+
     /** The markers, as a style names them: without their ending. */
     public const val SPRITE: String = "sprite/markers"
 
@@ -23,14 +26,8 @@ public object OfflineMapFiles {
     public const val GLYPHS: String = "letters/{fontstack}/{range}.pbf"
 }
 
-/**
- * Where offline maps are kept on the phone. Each app gives its own. A map that is still coming, or
- * was given up half way, is never the one that [kept] gives.
- */
-public interface OfflineMapStore {
-    /** The last that was finished, or null while none is whole. */
-    public suspend fun kept(): KeptOfflineMap?
-
+/** The files that make up each map, whole or still coming. */
+public interface OfflineMapParts {
     /** How much of one of a map's files has come, in bytes. Nought when none has. */
     public suspend fun length(
         map: OfflineMap,
@@ -52,11 +49,32 @@ public interface OfflineMapStore {
         bytes: ByteArray,
     )
 
+    /** One of a map's small files, or null when there is none. */
+    public suspend fun readWhole(
+        map: OfflineMap,
+        path: String,
+    ): ByteArray?
+
     /** What one of a map's files adds up to, in lower-case hex. */
     public suspend fun sha256(
         map: OfflineMap,
         path: String,
     ): String
+}
+
+/**
+ * Where offline maps are kept on the phone. Each app gives its own. A map that is still coming, or
+ * was given up half way, is never the one that [kept] gives.
+ */
+public interface OfflineMapStore : OfflineMapParts {
+    /** The last that was finished, or null while none is whole. */
+    public suspend fun kept(): KeptOfflineMap?
+
+    /** Notes that a map's download has begun, so that [started] gives it until it is finished. */
+    public suspend fun start(map: OfflineMap)
+
+    /** The map whose download was begun and is not finished, or null. */
+    public suspend fun started(): OfflineMap?
 
     /** How much more the phone can hold, in bytes. */
     public suspend fun freeBytes(): Long
