@@ -78,6 +78,7 @@
     <string name="offline_no_room">There isn’t enough space on your phone for the map.</string>
     <string name="offline_broken">The map didn’t arrive whole, so it wasn’t kept.</string>
     <string name="offline_kept">On this phone · %1$d MB · map from %2$s</string>
+    <string name="offline_finished">The map now works offline</string>
     <string name="offline_remove">Remove offline map</string>
     <string name="offline_remove_sure">The map will need a signal again, but for places you’ve looked at.</string>
     <string name="usage_counts">Share anonymous usage counts</string>

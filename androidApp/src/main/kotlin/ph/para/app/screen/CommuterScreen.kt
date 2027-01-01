@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -51,6 +55,7 @@ internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM
  * @param overview the button that shows the whole route again, over the card.
  * @param notes what stands at the top: messages, and how old the map is.
  * @param credits whose the map is, which stands on the sheet too.
+ * @param news what is said once, for a moment. Over everything, also while something covers the rest.
  * @param over what covers everything else, such as the filter. Null while nothing does.
  */
 @Composable
@@ -63,25 +68,18 @@ internal fun CommuterScreen(
     back: (@Composable () -> Unit)?,
     overview: (@Composable () -> Unit)?,
     notes: @Composable () -> Unit,
+    news: @Composable () -> Unit,
     card: @Composable (isDocked: Boolean) -> Unit,
     over: (@Composable (isDocked: Boolean) -> Unit)?,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().background(ParaColors.surfaceSecondary)) {
         val isDocked = isDockedAt(maxWidth)
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        // One and the same wherever it stands, so that closing a sheet doesn't say it again.
+        val currentNews by rememberUpdatedState(news)
+        val movedNews = remember { movableContentOf { currentNews() } }
         val ridesTo = (maxHeight - ROOM_FOR_BUTTONS).coerceAtLeast(0.dp)
-        // Covered, none of it is there for TalkBack.
-        Box(
-            Modifier.fillMaxSize().then(
-                if (over ==
-                    null
-                ) {
-                    Modifier
-                } else {
-                    Modifier.clearAndSetSemantics {}
-                },
-            ),
-        ) {
+        Box(Modifier.fillMaxSize().then(if (over == null) Modifier else Covered)) {
             map(
                 MapRoom(
                     left = if (isDocked) PANEL_WIDTH else 0.dp,
@@ -113,12 +111,26 @@ internal fun CommuterScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (over == null) movedNews()
                 notes()
             }
         }
-        over?.invoke(isDocked)
+        if (over != null) {
+            over(isDocked)
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
+                    .safeDrawingPadding()
+                    .padding(16.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            ) { movedNews() }
+        }
     }
 }
+
+/** Under what covers it, none of it is there for TalkBack. */
+private val Covered = Modifier.clearAndSetSemantics {}
 
 /** The buttons and the credits, which stand on the sheet and move with it. */
 @Composable
