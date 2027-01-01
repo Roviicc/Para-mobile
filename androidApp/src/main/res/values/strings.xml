@@ -2,10 +2,21 @@
 <resources>
     <string name="app_name">Para</string>
 
-    <!-- The map spike. Throwaway words, until the owner's Figma has a screen. -->
-    <string name="spike_loading">Loading the map…</string>
-    <string name="spike_failed">The map did not load. Check the connection and open the app again.</string>
-    <string name="spike_empty">The published map has no routes.</string>
-    <string name="spike_map">Map of Para’s routes</string>
-    <string name="spike_credits">© Para contributors, ODbL · © OpenStreetMap contributors · © OpenMapTiles</string>
+    <!-- Placeholder words, until the owner's Figma has the screens. -->
+    <string name="map_description">Map of Para’s routes</string>
+    <string name="basemap_credits">© OpenStreetMap contributors · © OpenMapTiles</string>
+    <string name="basemap_missing">The streets could not load. The map shows once there is a connection.</string>
+    <string name="map_loading">Loading the routes…</string>
+    <string name="map_empty">There are no routes on the map.</string>
+    <string name="map_updated_today">Map updated less than a day ago</string>
+    <plurals name="map_updated_days_ago">
+        <item quantity="one">Map updated %d day ago</item>
+        <item quantity="other">Map updated %d days ago</item>
+    </plurals>
+    <string name="map_checking">Checking for a newer map…</string>
+    <string name="map_not_refreshed">Not refreshed: this is the copy kept on the phone.</string>
+    <string name="map_unavailable">The routes could not load. Check your connection and try again.</string>
+    <string name="map_too_new">This map needs a newer Para. Update the app.</string>
+    <string name="map_unreadable">The published map could not be read. Try again later.</string>
+    <string name="try_again">Try again</string>
 </resources>

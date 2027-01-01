@@ -4,7 +4,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- MapLibre asks for these for its own location dot, which the spike doesn't use. -->
+    <!-- MapLibre asks for these for its own location dot, which the app doesn't use. -->
     <uses-permission
         android:name="android.permission.ACCESS_COARSE_LOCATION"
         tools:node="remove" />
@@ -13,6 +13,7 @@
         tools:node="remove" />
 
     <application
+        android:name=".ParaApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_content"
