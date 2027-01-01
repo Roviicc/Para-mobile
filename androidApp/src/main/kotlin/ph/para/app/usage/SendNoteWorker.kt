@@ -1,0 +1,87 @@
+package ph.para.app.usage
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+import ph.para.shared.data.FailedTries
+import ph.para.shared.data.NextSending
+import ph.para.shared.data.UsageSending
+import ph.para.shared.model.ManilaDay
+import java.util.concurrent.TimeUnit
+import kotlin.time.Clock
+
+private const val NAME = "usage-note"
+private const val FAILED_ON = "failed-on"
+private const val FAILED_TIMES = "failed-times"
+
+/** Sends one note when Android runs it, with a signal, and asks to be run for the next. */
+class SendNoteWorker(
+    context: Context,
+    parameters: WorkerParameters,
+) : CoroutineWorker(context, parameters),
+    KoinComponent {
+    private val notes: SendsNotes by inject()
+
+    override suspend fun doWork(): Result {
+        notes.send(failedTriesIn(inputData))
+        return Result.success()
+    }
+}
+
+/**
+ * Has the notes sent in the background. Android keeps the work when the phone is started again.
+ *
+ * @param sending null for a build that sends nothing.
+ */
+class SendsNotes(
+    private val context: Context,
+    private val sending: UsageSending?,
+) {
+    /**
+     * The app was opened, so there will be a day to send. Work that is planned already stays as it
+     * is. Work that the phone lost is planned anew.
+     */
+    fun plan() {
+        sending?.let { enqueue(it.first(), ExistingWorkPolicy.KEEP) }
+    }
+
+    /** Called by the work itself, so the next is put after it. In its place, it would be stopped. */
+    suspend fun send(failed: FailedTries?) {
+        sending?.run(failed)?.let { enqueue(it, ExistingWorkPolicy.APPEND_OR_REPLACE) }
+    }
+
+    private fun enqueue(
+        next: NextSending,
+        policy: ExistingWorkPolicy,
+    ) {
+        val withASignal =
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        val wait = (next.at - Clock.System.now()).inWholeMilliseconds.coerceAtLeast(0)
+        val request =
+            OneTimeWorkRequestBuilder<SendNoteWorker>()
+                .setInitialDelay(wait, TimeUnit.MILLISECONDS)
+                .setConstraints(withASignal)
+                .setInputData(dataOf(next.failed))
+                .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(NAME, policy, request)
+    }
+}
+
+internal fun dataOf(failed: FailedTries?): Data =
+    if (failed == null) {
+        Data.EMPTY
+    } else {
+        workDataOf(FAILED_ON to failed.day.date, FAILED_TIMES to failed.count)
+    }
+
+internal fun failedTriesIn(data: Data): FailedTries? =
+    data.getString(FAILED_ON)?.let { FailedTries(ManilaDay(it), data.getInt(FAILED_TIMES, 0)) }
