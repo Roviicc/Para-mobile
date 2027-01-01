@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Writes the website's icons as Android's vector drawables.
+
+    python3 design-tokens/icons.py ../Para
+
+Each is the website's own drawing, path for path. Add a line to ICONS for a new one: the drawable's
+name, the file in Para it is drawn in, and the symbol or component there. Uses Python's own library
+only.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+RES = Path(__file__).resolve().parent.parent / "androidApp/src/main/res/drawable"
+UI = "src/shared/ui"
+EXPLORE = "src/app/public-map/explore-cards-icons.tsx"
+ICONS = {
+    "ic_close": (f"{UI}/route-icons.svg", "close"),
+    "ic_filter": (f"{UI}/route-icons.svg", "filter"),
+    "ic_information": (f"{UI}/route-icons.svg", "information"),
+    "ic_bus": (f"{UI}/vehicle-icons.svg", "bus"),
+    "ic_e_jeep": (f"{UI}/vehicle-icons.svg", "e-jeep"),
+    "ic_ferry": (f"{UI}/vehicle-icons.svg", "ferry"),
+    "ic_jeepney": (f"{UI}/vehicle-icons.svg", "jeepney"),
+    "ic_train": (f"{UI}/vehicle-icons.svg", "train"),
+    "ic_uv_express": (f"{UI}/vehicle-icons.svg", "uv-express"),
+    "ic_two": ("src/features/routes/cards/mode-filter-icon.tsx", "PointToPointIcon"),
+    "ic_search": ("src/features/routes/search/magnifier-icon.tsx", "MagnifierIcon"),
+    "ic_alert": ("src/design-system/primitives/field-icons.tsx", "AlertCircleIcon"),
+    "ic_route": (EXPLORE, "RouteIcon"),
+    "ic_location": (EXPLORE, "LocationIcon"),
+    "ic_navigation": ("src/features/locator/locator-button.tsx", "NavigationIcon"),
+    "ic_navigation_off": ("src/features/locator/locator-button.tsx", "NavigationOffIcon"),
+}
+
+
+def drawing(source, name):
+    """The markup of one icon: a sprite's symbol, or what a component returns."""
+    if match := re.search(rf'<symbol id="{re.escape(name)}".*?</symbol>', source, re.S):
+        return match[0]
+    component = re.search(rf"function {name}\(.*?\n}}\n", source, re.S)
+    if not component:
+        sys.exit(f"No drawing named {name}")
+    return re.search(r"<svg.*?</svg>", component[0], re.S)[0]
+
+
+def attribute(tag, name):
+    """An attribute by its SVG name, or as React writes it: stroke-width, strokeWidth."""
+    camel = re.sub(r"-(\w)", lambda part: part[1].upper(), name)
+    match = re.search(rf'\b(?:{name}|{camel})=["{{]"?([^"}}]+)', tag, re.S)
+    return match[1] if match else None
+
+
+def path(tag, svg):
+    data = re.sub(r"\s+", " ", attribute(tag, "d"))
+    if attribute(svg, "stroke") == "currentColor":
+        look = (
+            f'android:strokeColor="#FF000000" android:strokeWidth="{attribute(svg, "stroke-width")}"'
+            f' android:strokeLineCap="{attribute(svg, "stroke-linecap")}"'
+            f' android:strokeLineJoin="{attribute(svg, "stroke-linejoin")}"'
+        )
+    else:
+        look = 'android:fillColor="#FF000000"'
+        if attribute(tag, "fill-rule") == "evenodd":
+            look += ' android:fillType="evenOdd"'
+    return f'<path {look} android:pathData="{data}" />'
+
+
+def group(tag):
+    moved = re.fullmatch(r"translate\(([-\d.]+)[ ,]+([-\d.]+)\)", attribute(tag, "transform") or "")
+    if not moved:
+        sys.exit(f"Only a moved group is read, not {tag}")
+    return f'<group android:translateX="{moved[1]}" android:translateY="{moved[2]}">'
+
+
+def vector(markup):
+    svg = re.match(r"<(?:svg|symbol)\b[^>]*>", markup, re.S)[0]
+    left, top, width, height = attribute(svg, "viewBox").split()
+    is_moved = float(left) or float(top)
+    move = f'<group android:translateX="{-float(left):g}" android:translateY="{-float(top):g}">'
+    lines = [move] if is_moved else []
+    for tag in re.findall(r"<[^!][^>]*>", markup[len(svg) :], re.S):
+        if tag.startswith("<path"):
+            lines.append(path(tag, svg))
+        elif tag.startswith("<g"):
+            lines.append(group(tag))
+        elif tag == "</g>":
+            lines.append("</group>")
+        elif tag not in ("</path>", "</svg>", "</symbol>"):
+            sys.exit(f"Only paths and moved groups are read, not {tag[:80]}")
+    return (
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        f'    android:width="{width}dp"\n    android:height="{height}dp"\n'
+        f'    android:viewportWidth="{width}"\n    android:viewportHeight="{height}">\n    '
+        + "\n    ".join([*lines, "</group>"] if is_moved else lines)
+        + "\n</vector>\n"
+    )
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    para = Path(sys.argv[1])
+    RES.mkdir(parents=True, exist_ok=True)
+    for name, (path, symbol) in ICONS.items():
+        header = f"<!-- {symbol}, from Para's {path}, by design-tokens/icons.py. -->\n"
+        xml = header + vector(drawing((para / path).read_text(), symbol))
+        (RES / f"{name}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + xml)
+
+
+if __name__ == "__main__":
+    main()
