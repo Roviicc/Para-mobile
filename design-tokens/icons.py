@@ -4,7 +4,7 @@
     python3 design-tokens/icons.py ../Para
 
 Each is the website's own drawing, path for path. Add a line to ICONS for a new one: the drawable's
-name, the file in Para it is drawn in, and the symbol or component there. Uses Python's own library
+name, the file in Para it is drawn in, and the symbol or component there, or None for the whole file. Uses Python's own library
 only.
 """
 
@@ -43,12 +43,15 @@ ICONS = {
     "ic_route": (EXPLORE, "RouteIcon"),
     "ic_location": (EXPLORE, "LocationIcon"),
     "ic_navigation": ("src/features/locator/locator-button.tsx", "NavigationIcon"),
+    "ic_settings": ("src/features/contribute/account/settings-icon.svg", None),
     "ic_navigation_off": ("src/features/locator/locator-button.tsx", "NavigationOffIcon"),
 }
 
 
 def drawing(source, name):
-    """The markup of one icon: a sprite's symbol, or what a component returns."""
+    """The markup of one icon: a whole file, a sprite's symbol, or what a component returns."""
+    if name is None:
+        return source
     if match := re.search(rf'<symbol id="{re.escape(name)}".*?</symbol>', source, re.S):
         return match[0]
     component = re.search(rf"function {name}\(.*?\n}}\n", source, re.S)
@@ -80,6 +83,8 @@ def path(tag, svg):
 
 
 def group(tag):
+    if not attribute(tag, "transform"):
+        return "<group>"
     moved = re.fullmatch(r"translate\(([-\d.]+)[ ,]+([-\d.]+)\)", attribute(tag, "transform") or "")
     if not moved:
         sys.exit(f"Only a moved group is read, not {tag}")
@@ -116,7 +121,7 @@ def main():
     para = Path(sys.argv[1])
     RES.mkdir(parents=True, exist_ok=True)
     for name, (path, symbol) in ICONS.items():
-        header = f"<!-- {symbol}, from Para's {path}, by design-tokens/icons.py. -->\n"
+        header = f"<!-- {symbol or 'All of it'}, from Para's {path}, by design-tokens/icons.py. -->\n"
         xml = header + vector(drawing((para / path).read_text(), symbol))
         (RES / f"{name}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + xml)
 

@@ -57,6 +57,26 @@
     <string name="mode_train">Train</string>
     <string name="mode_ferry">Ferry</string>
 
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="offline_map">Metro Manila map</string>
+    <string name="offline_why">Use the map with no signal. %1$d MB.</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_wifi_only">Download on Wi-Fi only</string>
+    <string name="offline_asking">Checking the size…</string>
+    <string name="offline_none">The offline map isn’t ready to download yet. Places you’ve looked at stay on your phone.</string>
+    <string name="offline_unknown">The size could not load. Check your connection and try again.</string>
+    <string name="offline_coming">Downloading the map…</string>
+    <string name="offline_progress">%1$d of %2$d MB</string>
+    <string name="offline_waiting_wifi">Waiting for Wi-Fi. It goes on by itself.</string>
+    <string name="offline_waiting">Waiting for a signal. It goes on by itself.</string>
+    <string name="offline_no_room">There isn’t enough space on your phone for the map.</string>
+    <string name="offline_broken">The map didn’t arrive whole, so it wasn’t kept.</string>
+    <string name="offline_kept">On this phone · %1$d MB · map from %2$s</string>
+    <string name="offline_remove">Remove offline map</string>
+    <string name="offline_remove_sure">The map will need a signal again, but for places you’ve looked at.</string>
+    <string name="remove">Remove</string>
+
     <!-- Kinds of ride on a card -->
     <string name="vehicle_jeep">Jeep</string>
     <string name="vehicle_lrt_1">LRT 1</string>
