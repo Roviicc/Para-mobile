@@ -71,7 +71,7 @@ internal fun OverSheet(
 ) {
     // At the bottom, its foot reaches under the gesture bar and keeps its buttons clear of it.
     val density = LocalDensity.current
-    val peek = rememberBackPeek(isEnabled = rise?.isLeaving != true, onBack = onClose)
+    val peek = rememberBackPeek(title, isEnabled = rise?.isLeaving != true, onBack = onClose)
     val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Top
     val insets = WindowInsets.safeDrawing.run { if (isWide) this else only(sides) }
     val round = ParaRadii.xl4
@@ -96,13 +96,10 @@ internal fun OverSheet(
         Column(
             Modifier
                 // From under the screen, and in the middle of a wide one too.
-                .graphicsLayer {
-                    translationY = (1 - (rise?.share() ?: 1f)) * size.height
-                    // Loose from the sides, and at the bottom still on the screen's edge.
-                    transformOrigin = if (isWide) TransformOrigin.Center else BottomCenter
-                    scaleX = 1 - PEEK_SHRINKS_BY * peek.share()
-                    scaleY = scaleX
-                }.onSizeChanged { rise?.measure(with(density) { it.height.toDp().value }) }
+                .graphicsLayer { translationY = (1 - (rise?.share() ?: 1f)) * size.height }
+                .onSizeChanged { rise?.measure(with(density) { it.height.toDp().value }) }
+                // Loose from the sides, and at the bottom still on the screen's edge.
+                .peeksWith(peek) { if (isWide) TransformOrigin.Center else BottomCenter }
                 .then(if (isWide) Modifier.fillMaxHeight().wrapContentHeight() else Modifier)
                 .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)

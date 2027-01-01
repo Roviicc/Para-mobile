@@ -50,6 +50,12 @@ class ShellViewModel(
                 opened.value.lastOrNull() ?: Destination.Routes,
             )
 
+    /** What Back would show. Null with nothing open, when Back leaves the app. */
+    val behind: StateFlow<Destination?> =
+        opened
+            .map(::behindOf)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, behindOf(opened.value))
+
     /** The open route's full line. Loading, and not read, while no route is open. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val line: StateFlow<LineState> =
@@ -156,3 +162,6 @@ class ShellViewModel(
         }
     }
 }
+
+private fun behindOf(opened: List<Destination>): Destination? =
+    if (opened.isEmpty()) null else opened.dropLast(1).lastOrNull() ?: Destination.Routes

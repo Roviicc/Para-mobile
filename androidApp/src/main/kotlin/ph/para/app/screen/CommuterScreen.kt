@@ -130,7 +130,7 @@ internal fun CommuterScreen(
 }
 
 /** Under what covers it, none of it is there for TalkBack. */
-private val Covered = Modifier.clearAndSetSemantics {}
+internal val Covered = Modifier.clearAndSetSemantics {}
 
 /** The buttons and the credits, which stand on the sheet and move with it. */
 @Composable

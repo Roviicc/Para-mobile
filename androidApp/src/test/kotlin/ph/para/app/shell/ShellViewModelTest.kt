@@ -119,6 +119,25 @@ class ShellViewModelTest {
         }
 
     @Test
+    fun whatIsBehindIsWhereBackGoes() =
+        test {
+            val viewModel = viewModel()
+            runCurrent()
+            assertEquals(null, viewModel.behind.value)
+            val list = Destination.RoutesHere(listOf("120", "121"))
+            viewModel.open(list)
+            runCurrent()
+            assertEquals(Destination.Routes, viewModel.behind.value)
+            viewModel.open(Destination.Route("120"))
+            runCurrent()
+            val behind = viewModel.behind.value
+            assertEquals(list, behind)
+            viewModel.back()
+            runCurrent()
+            assertEquals(behind, viewModel.destination.value)
+        }
+
+    @Test
     fun whatWasOpenIsOpenAgainAfterAndroidClosedTheApp() =
         test {
             val savedState = SavedStateHandle()
