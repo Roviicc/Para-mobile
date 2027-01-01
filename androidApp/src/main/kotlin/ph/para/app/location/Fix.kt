@@ -13,12 +13,14 @@ private val HOLDS_FOR = 10.seconds
  * @property provider what read it: satellites, cell towers, or the phone joining the two.
  * @property accuracyM the true place is likely within this many metres.
  * @property at when it was read, on the clock that runs since the phone started.
+ * @property speedMps in metres a second. Nought when it doesn't say.
  */
 internal data class Fix(
     val provider: String,
     val point: LngLat,
     val accuracyM: Float,
     val at: Duration,
+    val speedMps: Float = 0f,
 ) {
     /** Without the point, so that no log or crash report carries it. */
     override fun toString(): String = "Fix(accuracyM=$accuracyM)"

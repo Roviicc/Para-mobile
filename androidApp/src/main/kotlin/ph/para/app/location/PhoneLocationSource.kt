@@ -65,7 +65,7 @@ class PhoneLocationSource(
             fun take(fix: Fix) {
                 if (!fix.replaces(last)) return
                 last = fix
-                trySend(LocationUpdate.At(fix.point, fix.accuracyM))
+                trySend(LocationUpdate.At(fix.point, fix.accuracyM, fix.speedMps))
             }
 
             val listener =
@@ -139,4 +139,5 @@ private fun Location.toFix() =
         // One that doesn't say may be anywhere, and reads as nought.
         accuracyM = if (hasAccuracy()) accuracy else Float.MAX_VALUE,
         at = elapsedRealtimeNanos.nanoseconds,
+        speedMps = if (hasSpeed()) speed else 0f,
     )

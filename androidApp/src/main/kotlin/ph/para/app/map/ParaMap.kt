@@ -1,5 +1,7 @@
 package ph.para.app.map
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -9,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -19,6 +22,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
 import ph.para.app.design.LocalIsStill
+import ph.para.app.locator.DOT_RADIUS
 import ph.para.shared.model.LngLat
 
 /**
@@ -54,37 +58,85 @@ internal fun ParaMap(
     val description = stringResource(R.string.map_description)
     val mapView = rememberMapView()
     val camera = remember(mapView) { CameraWatch() }
+    var hasMoved by remember(mapView) { mutableStateOf(false) }
+    Heard(
+        mapView = mapView,
+        camera = camera,
+        opensAt = opensAt,
+        room = room,
+        commuterAt = contents.commuter?.where?.at,
+        // Until the map has opened, where it rests by itself is nobody's place.
+        onCameraRest = { at, middle ->
+            if (opensAt != null || hasMoved) onCameraRest(at, middle)
+        },
+        onMoveByHand = {
+            hasMoved = true
+            onMoveByHand()
+        },
+        onTap = onTap,
+    )
+    OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
+    val ghost = rememberGhostRound(contents)
+    val style = rememberStyle(mapView, basemap)
+    style?.let {
+        TellsOnceDrawn(mapView, it, contents, onAllDrawn)
+        Drawn(it, contents, isSpent = ghost.isOut)
+        PoppingMarks(it, contents.markedTrip)
+        FlowingChevrons(it, contents.lit, camera)
+    }
+    LaunchedEffect(style) { if (style != null) onDrawn() }
+    MovedTo(mapView, contents, room, isFollowing)
+
+    Box(modifier.tapsOnDot(camera, contents.commuter?.where?.at)) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            // On the view itself, in place of the words MapLibre gives it.
+            update = { it.contentDescription = description },
+        )
+        OverTheMap(camera, contents, ghost, isFollowing)
+    }
+}
+
+/** Sets the map up once, and passes on what happens to it. */
+@Composable
+private fun Heard(
+    mapView: MapView,
+    camera: CameraWatch,
+    opensAt: MapCamera?,
+    room: MapRoom,
+    commuterAt: LngLat?,
+    onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
+    onMoveByHand: () -> Unit,
+    onTap: (directionIds: List<String>) -> Unit,
+) {
     val currentOnCameraRest by rememberUpdatedState(onCameraRest)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
-    val currentIsOpen by rememberUpdatedState(opensAt != null)
-    var hasMoved by remember(mapView) { mutableStateOf(false) }
-    val density = LocalDensity.current
     val currentRoom by rememberUpdatedState(room)
-
+    val currentCommuterAt by rememberUpdatedState(commuterAt)
+    val density = LocalDensity.current
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
             map.cameraPosition =
-                (opensAt ?: MapCamera.MetroManila)
-                    .toCameraPosition(currentRoom.toPixels(density))
-            map.addOnCameraIdleListener {
-                // Until the map has opened, where it rests by itself is nobody's place.
-                if (currentIsOpen || hasMoved) {
-                    val middle = map.middleOf(currentRoom.toPixels(density))
-                    currentOnCameraRest(map.camera(), middle)
-                }
+                (opensAt ?: MapCamera.MetroManila).toCameraPosition(currentRoom.toPixels(density))
+            val onRest = {
+                val middle = map.middleOf(currentRoom.toPixels(density))
+                currentOnCameraRest(map.camera(), middle)
             }
+            map.addOnCameraIdleListener(onRest)
             map.addOnCameraMoveStartedListener { reason ->
-                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                    hasMoved = true
-                    currentOnMoveByHand()
-                }
+                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
             }
-            camera.watch(map)
+            camera.watch(map, { map.sightIn(currentRoom.toPixels(density)) }, onLook = onRest)
             map.addOnMapClickListener { place ->
                 camera.onTouch()
                 val finger = map.projection.toScreenLocation(place)
-                currentOnTap(map.routesUnder(finger, density.density))
+                val radiusPx = with(density) { DOT_RADIUS.toPx() }
+                // The dot has taken that one already.
+                if (!camera.isOnDot(Offset(finger.x, finger.y), currentCommuterAt, radiusPx)) {
+                    currentOnTap(map.routesUnder(finger, density.density))
+                }
                 true
             }
             // The credits are words on the screen: the style has none for this button to show.
@@ -92,23 +144,6 @@ internal fun ParaMap(
             map.uiSettings.isLogoEnabled = false
         }
     }
-    OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
-    val style = rememberStyle(mapView, basemap)
-    style?.let {
-        TellsOnceDrawn(mapView, it, contents, onAllDrawn)
-        Drawn(it, contents)
-        PoppingMarks(it, contents.markedTrip)
-        FlowingChevrons(it, contents.lit, camera)
-    }
-    LaunchedEffect(style) { if (style != null) onDrawn() }
-    MovedTo(mapView, contents, room, isFollowing)
-
-    AndroidView(
-        factory = { mapView },
-        modifier = modifier,
-        // On the view itself, in place of the words MapLibre gives it.
-        update = { it.contentDescription = description },
-    )
 }
 
 /**
@@ -211,6 +246,7 @@ private fun TellsOnceDrawn(
 private fun Drawn(
     style: Style,
     contents: MapContents,
+    isSpent: Boolean,
 ) {
     LaunchedEffect(style, contents.resting) {
         style.showRoutes(withContext(Dispatchers.Default) { routeFeatures(contents.resting) })
@@ -225,7 +261,9 @@ private fun Drawn(
     LaunchedEffect(style, contents.landmarks) { style.showLandmarks(contents.landmarks) }
     LaunchedEffect(style, contents.lit) { style.showLit(contents.lit) }
     LaunchedEffect(style, contents.marks) { style.showTripMarks(contents.marks) }
-    LaunchedEffect(style, contents.commuter) { style.showCommuter(contents.commuter) }
+    LaunchedEffect(style, contents.commuter?.where, isSpent) {
+        style.showCommuter(contents.commuter?.where, isSpent)
+    }
 }
 
 /** Moves the camera to what the app brings into sight: the commuter, or a whole route. */
@@ -237,7 +275,7 @@ private fun MovedTo(
     isFollowing: Boolean,
 ) {
     val density = LocalDensity.current
-    val commuterAt = contents.commuter?.at
+    val commuterAt = contents.commuter?.where?.at
     val isStill = LocalIsStill.current
     // The room it last went to them in. Null while it is elsewhere.
     var wentIn by remember(mapView) { mutableStateOf<MapRoom?>(null) }

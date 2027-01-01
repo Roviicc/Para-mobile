@@ -53,8 +53,9 @@ private class Whereabouts(
     val hasMovedMap: Boolean = false,
     val middleAt: LngLat? = null,
 ) {
-    fun point(): NearbyPoint =
-        nearbyPoint(nearbyFrom(commuterAt != null, isOnCommuter, hasMovedMap), commuterAt, middleAt)
+    val from: NearbyFrom? = nearbyFrom(commuterAt != null, isOnCommuter, hasMovedMap)
+
+    fun point(): NearbyPoint = nearbyPoint(from, commuterAt, middleAt)
 }
 
 /** All that the routes near a point are worked out from. */
@@ -99,6 +100,15 @@ class NearViewModel(
                 }
             }.map { (_, near) -> near }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), NearRoutes())
+
+    /**
+     * Whether the routes will be those near the middle, from the moment a finger moves the map. The
+     * list itself waits until the map rests.
+     */
+    val isFromMiddle: StateFlow<Boolean> =
+        whereabouts
+            .map { it.from == NearbyFrom.Middle }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     /** @param fares null until they are read. The routes wait for them. */
     fun show(

@@ -5,10 +5,14 @@ import ph.para.shared.model.LngLat
 
 /** What the phone says of where it is. */
 sealed interface LocationUpdate {
-    /** @property accuracyM the true place is likely within this many metres. */
+    /**
+     * @property accuracyM the true place is likely within this many metres.
+     * @property speedMps in metres a second. Nought when the phone doesn't say.
+     */
     data class At(
         val point: LngLat,
         val accuracyM: Float,
+        val speedMps: Float = 0f,
     ) : LocationUpdate {
         /** Without the point, so that no log or crash report carries it. */
         override fun toString(): String = "At"

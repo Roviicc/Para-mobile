@@ -65,7 +65,7 @@ internal fun Modifier.surface(
 }
 
 /** CSS blurs a shadow by half its length, and Android by about 0.58 of the radius it is given. */
-private const val CSS_BLUR_TO_RADIUS = 0.87f
+internal const val CSS_BLUR_TO_RADIUS = 0.87f
 
 private fun ShadowLayer.toShadow() =
     Shadow(
