@@ -10,6 +10,9 @@ internal data class LineLook(
     val arrow: Color,
 )
 
+/** What a list's lines wear while none of them is picked. */
+internal val ListedLook = light(ParaColors.mapRouteLineSurfaceSelected)
+
 /** A picked card's line wears the card's colour, and the chevrons its words' light or dark. */
 internal fun lineLookOf(livery: Livery): LineLook =
     when (livery) {

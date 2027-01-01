@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import ph.para.app.MemoryStore
+import ph.para.app.direction
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.model.Line
 import ph.para.shared.model.LineFile
@@ -173,5 +174,22 @@ class ShellViewModelTest {
             viewModel.retryLine()
             advanceUntilIdle()
             assertEquals(lineFrom(120.0), viewModel.line.value)
+        }
+
+    @Test
+    fun aTapOnOneRouteOpensItAndOnSeveralListsThem() =
+        test {
+            val viewModel = viewModel()
+            val one = direction("a", line = null)
+            val other = one.copy(id = "b", routeId = "another")
+            viewModel.openTapped(listOf(one))
+            advanceUntilIdle()
+            assertEquals(Destination.Route("a"), viewModel.destination.value)
+            viewModel.openTapped(listOf(one, other))
+            advanceUntilIdle()
+            assertEquals(Destination.RoutesHere(listOf("a", "b")), viewModel.destination.value)
+            viewModel.openTapped(emptyList())
+            advanceUntilIdle()
+            assertEquals(Destination.Routes, viewModel.destination.value)
         }
 }

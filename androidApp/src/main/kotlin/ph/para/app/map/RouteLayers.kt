@@ -19,7 +19,7 @@ import org.maplibre.geojson.FeatureCollection
 import ph.para.app.design.ParaColors
 import ph.para.shared.model.RailLine
 
-private const val ROUTES = "para-routes"
+internal const val ROUTES = "para-routes"
 private const val LIT = "para-lit"
 private const val LIT_CASING = "para-lit-casing"
 private const val PASS = "para-pass"

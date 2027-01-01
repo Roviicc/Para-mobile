@@ -9,6 +9,12 @@ sealed interface Destination {
     @Serializable
     data object Routes : Destination
 
+    /** The routes whose lines were tapped, where more than one runs. */
+    @Serializable
+    data class RoutesHere(
+        val directionIds: List<String>,
+    ) : Destination
+
     /** One direction of a route, lit on the map. */
     @Serializable
     data class Route(

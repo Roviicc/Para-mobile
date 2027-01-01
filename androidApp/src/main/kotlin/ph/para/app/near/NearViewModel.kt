@@ -1,0 +1,147 @@
+package ph.para.app.near
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import ph.para.shared.domain.Fares
+import ph.para.shared.domain.ModePick
+import ph.para.shared.domain.NearRouteCard
+import ph.para.shared.domain.NearbyFrom
+import ph.para.shared.domain.NearbyPoint
+import ph.para.shared.domain.RoutesNear
+import ph.para.shared.domain.compassWay
+import ph.para.shared.domain.hasMovedEnough
+import ph.para.shared.domain.hasMovedMapNow
+import ph.para.shared.domain.manilaDate
+import ph.para.shared.domain.nearRouteCard
+import ph.para.shared.domain.nearbyFrom
+import ph.para.shared.domain.nearbyPoint
+import ph.para.shared.domain.passesModePicks
+import ph.para.shared.model.LngLat
+import ph.para.shared.model.PublishedMap
+import kotlin.time.Clock
+
+/**
+ * The routes that can be caught near a point.
+ *
+ * @property isFromMiddle near the middle of the map in sight, and not the commuter.
+ * @property turn goes up each time they are worked out anew, for a list to start from its top.
+ */
+data class NearRoutes(
+    val cards: List<NearRouteCard> = emptyList(),
+    val isFromMiddle: Boolean = false,
+    val turn: Int = 0,
+)
+
+/** What the point is worked out from. Kept in memory only, and in no text a log could carry. */
+private class Whereabouts(
+    val commuterAt: LngLat? = null,
+    val isOnCommuter: Boolean = false,
+    val hasMovedMap: Boolean = false,
+    val middleAt: LngLat? = null,
+) {
+    fun point(): NearbyPoint =
+        nearbyPoint(nearbyFrom(commuterAt != null, isOnCommuter, hasMovedMap), commuterAt, middleAt)
+}
+
+/** Holds the routes near the commuter, or near the middle of the map once they have moved it. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class NearViewModel(
+    private val fares: Fares,
+    private val clock: Clock,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+    private val map = MutableStateFlow<PublishedMap?>(null)
+    private val picks = MutableStateFlow(emptySet<ModePick>())
+    private var turn = 0
+    private val whereabouts = MutableStateFlow(Whereabouts())
+
+    val near: StateFlow<NearRoutes> =
+        combine(
+            map.filterNotNull().map(::RoutesNear),
+            picks,
+            whereabouts.map { it.point() }.distinctUntilChanged { old, new ->
+                old.from == new.from && !hasMovedEnough(old.at, new.at)
+            },
+            ::Triple,
+        ).mapLatest { (routes, picks, point) -> nearRoutes(routes, picks, point) }
+            .flowOn(dispatcher)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), NearRoutes())
+
+    fun show(
+        map: PublishedMap?,
+        picks: Set<ModePick>,
+    ) {
+        this.map.value = map
+        this.picks.value = picks
+    }
+
+    /** @param isFollowing the map is kept on the commuter. */
+    fun onCommuter(
+        at: LngLat?,
+        isFollowing: Boolean,
+    ) = whereabouts.update { last ->
+        // Asked where they are and not found yet, they are nowhere the map could be on.
+        val isOnCommuter = isFollowing && at != null
+        Whereabouts(
+            commuterAt = at,
+            isOnCommuter = isOnCommuter,
+            hasMovedMap = hasMovedMapNow(last.isOnCommuter, isOnCommuter, last.hasMovedMap),
+            middleAt = last.middleAt.takeUnless { isOnCommuter },
+        )
+    }
+
+    /** The last middle holds until the map rests, so the list stays under a moving finger. */
+    fun onMapMoveByHand() =
+        whereabouts.update { last ->
+            Whereabouts(
+                commuterAt = last.commuterAt,
+                isOnCommuter = false,
+                hasMovedMap = true,
+                middleAt = last.middleAt,
+            )
+        }
+
+    /** Where the map rests counts only once the commuter has moved it there. */
+    fun onMapRest(middle: LngLat) =
+        whereabouts.update { last ->
+            Whereabouts(
+                commuterAt = last.commuterAt,
+                isOnCommuter = last.isOnCommuter,
+                hasMovedMap = last.hasMovedMap,
+                middleAt = if (last.hasMovedMap) middle else last.middleAt,
+            )
+        }
+
+    private fun nearRoutes(
+        routes: RoutesNear,
+        picks: Set<ModePick>,
+        point: NearbyPoint,
+    ): NearRoutes {
+        val at = point.at ?: return NearRoutes()
+        val date = manilaDate(clock.now())
+        val isFromMiddle = point.from == NearbyFrom.Middle
+        val way = compassWay(near = at.takeUnless { isFromMiddle })
+        return NearRoutes(
+            cards =
+                routes
+                    .at(at, isKept = { passesModePicks(it, picks) }, way)
+                    .map { nearRouteCard(it, fares, date) },
+            isFromMiddle = isFromMiddle,
+            turn = ++turn,
+        )
+    }
+}

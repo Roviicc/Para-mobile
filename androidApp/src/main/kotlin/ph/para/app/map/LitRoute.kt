@@ -23,9 +23,10 @@ internal data class LitRoute(
 internal fun litRoute(
     direction: Direction,
     hotspots: List<Hotspot>,
+    look: LineLook = lineLookOf(liveryOf(direction)),
 ): LitRoute =
     LitRoute(
         line = lineAsRidden(direction, hotspots),
         pass = passStretches(direction, hotspots),
-        look = lineLookOf(liveryOf(direction)),
+        look = look,
     )

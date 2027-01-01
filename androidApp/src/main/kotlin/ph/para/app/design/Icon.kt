@@ -10,17 +10,22 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 
-/** One of the website's icons. A picture beside words that say the same, so TalkBack skips it. */
+/**
+ * One of the website's icons.
+ *
+ * @param name what TalkBack reads. Null beside words that say the same, which it then skips.
+ */
 @Composable
 internal fun Icon(
     @DrawableRes icon: Int,
     size: Dp,
     color: Color,
     modifier: Modifier = Modifier,
+    name: String? = null,
 ) {
     Image(
         painter = painterResource(icon),
-        contentDescription = null,
+        contentDescription = name,
         modifier = modifier.size(size),
         colorFilter = ColorFilter.tint(color),
     )

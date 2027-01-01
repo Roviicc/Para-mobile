@@ -18,24 +18,21 @@ import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
+import ph.para.app.near.NearViewModel
 import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
-import ph.para.app.notices.locationMessage
 import ph.para.app.notices.mapMessage
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.screen.CommuterScreen
+import ph.para.app.screen.LocationAsk
 import ph.para.app.screen.MapPane
 import ph.para.app.screen.OpenCard
-import ph.para.app.screen.rememberLocate
-import ph.para.app.sheet.SheetRest
-import ph.para.app.sheet.rememberSheetState
-import ph.para.app.shell.Destination
+import ph.para.app.screen.rememberLocationAsk
+import ph.para.app.screen.rememberOpened
+import ph.para.app.screen.rememberSheets
+import ph.para.app.screen.shownFor
 import ph.para.app.shell.ShellViewModel
-import ph.para.app.shell.onFullLine
-
-/** How much of the map a list or a trip opens over, as on the website. */
-private const val CARD_SHARE = 0.45f
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
 @Composable
@@ -47,53 +44,53 @@ fun ParaApp(
     location: LocationViewModel = koinViewModel(),
     streets: BasemapViewModel = koinViewModel(),
     filter: FilterViewModel = koinViewModel(),
+    nearby: NearViewModel = koinViewModel(),
 ) {
     val state by published.state.collectAsStateWithLifecycle()
-    val destination by shell.destination.collectAsStateWithLifecycle()
-    val line by shell.line.collectAsStateWithLifecycle()
     val picks by filter.picks.collectAsStateWithLifecycle()
     val map = (state as? MapState.Ready)?.map
-    val openRoute = (destination as? Destination.Route)?.directionId
-    val open = onFullLine(map?.directions?.find { it.id == openRoute }, line)
-    val firstSheet = rememberSheetState(SheetRest.Full, hasTwoRests = true)
-    val routeSheet = rememberSheetState(SheetRest.Share(CARD_SHARE))
+    val opened = rememberOpened(shell, map)
+    val near by nearby.near.collectAsStateWithLifecycle()
+    val sheets = rememberSheets()
     var isFiltering by rememberSaveable { mutableStateOf(false) }
-    // Closed until the next time they ask where they are, which says it again.
-    var isLocationNoteClosed by rememberSaveable { mutableStateOf(false) }
-    val askWhere = rememberLocate(location)
-    val locate = {
-        isLocationNoteClosed = false
-        askWhere()
-    }
+    val ask = rememberLocationAsk(location)
 
     LifecycleStartEffect(published) {
         published.refresh()
         onStopOrDispose {}
     }
-    BackHandler(enabled = openRoute != null, onBack = shell::back)
+    BackHandler(enabled = opened.isAnything, onBack = shell::back)
     // After the one before, so that Back closes the filter first.
     BackHandler(enabled = isFiltering && map != null) { isFiltering = false }
 
     CommuterScreen(
-        sheet = if (openRoute == null) firstSheet else routeSheet,
+        sheet = sheets.shownFor(opened.destination, near),
         credit = map?.attribution,
         modifier = modifier,
-        map = { room -> MapPane(map, open, picks, room, streets, mapCamera, location) },
+        map = { room ->
+            MapPane(
+                map = map,
+                opened = opened,
+                picks = picks,
+                room = room,
+                streets = streets,
+                camera = mapCamera,
+                location = location,
+                near = nearby,
+                onTap = shell::openTapped,
+            )
+        },
         controls = {
-            val whereabouts by location.state.collectAsStateWithLifecycle()
-            val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
-            // Nothing to narrow until the routes are in, or while one is open.
-            val onFilter = { isFiltering = true }.takeIf { map != null && openRoute == null }
-            MapControls(whereabouts, isFollowing, onLocate = locate, onFilter = onFilter)
+            // Nothing to narrow until the routes are in, or while a card is open.
+            val canFilter = map != null && !opened.isAnything
+            Controls(location, ask, onFilter = { isFiltering = true }.takeIf { canFilter })
         },
         notes = {
             Notes(state, streets, published::tryAgain)
-            val whereabouts by location.state.collectAsStateWithLifecycle()
-            val note = locationMessage(whereabouts) { isLocationNoteClosed = true }
-            note?.takeIf { !isLocationNoteClosed }?.let { MessageCard(it) }
+            ask.note?.let { MessageCard(it) }
         },
         card = { isDocked ->
-            OpenCard(destination, map, firstSheet, routeSheet, isDocked, shell, onLocate = locate)
+            OpenCard(opened, near, sheets, isDocked, shell, onLocate = ask.locate)
         },
         over =
             if (isFiltering && map != null) {
@@ -110,6 +107,17 @@ fun ParaApp(
                 null
             },
     )
+}
+
+@Composable
+private fun Controls(
+    location: LocationViewModel,
+    ask: LocationAsk,
+    onFilter: (() -> Unit)?,
+) {
+    val whereabouts by location.state.collectAsStateWithLifecycle()
+    val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    MapControls(whereabouts, isFollowing, onLocate = ask.locate, onFilter = onFilter)
 }
 
 /** What the app has to say, at the top of the map. */

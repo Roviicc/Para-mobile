@@ -13,6 +13,7 @@ import ph.para.app.location.LocationState
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
+import ph.para.app.map.ListedLook
 import ph.para.app.map.LitRoute
 import ph.para.app.map.MapCamera
 import ph.para.app.map.MapCameraViewModel
@@ -20,6 +21,7 @@ import ph.para.app.map.MapContents
 import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
 import ph.para.app.map.litRoute
+import ph.para.app.near.NearViewModel
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.busiestHotspot
 import ph.para.shared.domain.compassWay
@@ -32,17 +34,19 @@ import ph.para.shared.model.PublishedMap
 /**
  * Joins the map to the state it draws.
  *
- * @param open the direction that is open, on its full line once that is read. Null draws them all.
+ * @param opened an open route is drawn alone, and a list's routes are lit over the rest.
  */
 @Composable
 internal fun MapPane(
     map: PublishedMap?,
-    open: Direction?,
+    opened: Opened,
     picks: Set<ModePick>,
     room: MapRoom,
     streets: BasemapViewModel,
     camera: MapCameraViewModel,
     location: LocationViewModel,
+    near: NearViewModel,
+    onTap: (List<Direction>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
@@ -50,17 +54,33 @@ internal fun MapPane(
     val opensAt by camera.camera.collectAsStateWithLifecycle()
     val whereabouts by location.state.collectAsStateWithLifecycle()
     val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    LaunchedEffect(map, picks) { near.show(map, picks) }
+    LaunchedEffect(whereabouts, isFollowing) {
+        near.onCommuter(whereabouts.where()?.at, isFollowing)
+    }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
         contents =
-            mapContents(map, open, picks)
+            mapContents(map, opened.direction, opened.listed, picks)
                 .copy(landmarks = landmarks, commuter = whereabouts.where()),
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
-        onCameraRest = camera::onCameraRest,
-        onMoveByHand = location::onMapMoveByHand,
+        onCameraRest = { at, middleInSight ->
+            camera.onCameraRest(at)
+            near.onMapRest(middleInSight)
+        },
+        onMoveByHand = {
+            location.onMapMoveByHand()
+            near.onMapMoveByHand()
+        },
+        // An open trip is alone on the map, so no tap there is on another route.
+        onTap = { ids ->
+            if (opened.direction == null) {
+                onTap(map?.directions.orEmpty().filter { it.id in ids })
+            }
+        },
         modifier = modifier,
     )
 }
@@ -89,13 +109,20 @@ private fun restingOn(
 private fun mapContents(
     map: PublishedMap?,
     open: Direction?,
+    listed: List<Direction>,
     picks: Set<ModePick>,
 ): MapContents {
     val resting = remember(map, picks) { map?.let { restingOn(it, picks) }.orEmpty() }
     val hotspots = map?.hotspots.orEmpty()
-    val lit by produceState(emptyList<LitRoute>(), open, hotspots) {
+    val lit by produceState(emptyList<LitRoute>(), open, listed, hotspots) {
         value =
-            withContext(Dispatchers.Default) { listOfNotNull(open?.let { litRoute(it, hotspots) }) }
+            withContext(Dispatchers.Default) {
+                if (open == null) {
+                    listed.map { litRoute(it, hotspots, ListedLook) }
+                } else {
+                    listOf(litRoute(open, hotspots))
+                }
+            }
     }
     return MapContents(
         resting = if (open == null) resting else emptyList(),
