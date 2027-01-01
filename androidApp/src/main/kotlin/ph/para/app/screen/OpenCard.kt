@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -44,24 +43,23 @@ internal fun OpenCard(
     trip: OpenTrip?,
     near: NearRoutes,
     sheets: Sheets,
+    lists: CardLists,
     isDocked: Boolean,
     shell: ShellViewModel,
     search: SearchViewModel,
     onLocate: () -> Unit,
 ) {
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
-    val nearList = rememberLazyListState()
-    val foundList = rememberLazyListState()
     val openRoute = { direction: Direction -> shell.open(Destination.Route(direction.id)) }
     when (opened.destination) {
         Destination.Routes -> {
             if (isSearching) {
-                SearchCard(search, sheets.search, isDocked, foundList, shell)
+                SearchCard(search, sheets.search, isDocked, lists.found, shell)
             } else if (near.cards.isEmpty()) {
                 ExploreCard(sheets.explore, isDocked, search::open, onLocate)
             } else {
                 val onWay = { row: NearWayRow -> openRoute(row.way.direction) }
-                NearList(near, sheets.near, isDocked, nearList, search::open, onWay)
+                NearList(near, sheets.near, isDocked, lists.near, search::open, onWay)
             }
         }
 

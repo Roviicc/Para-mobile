@@ -12,6 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -22,7 +26,7 @@ import ph.para.app.design.ParaMotion
 private val PeekEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
 
 /** How much smaller what closes is at the end of the swipe, by Android's guide. */
-internal const val PEEK_SHRINKS_BY = 0.1f
+private const val PEEK_SHRINKS_BY = 0.1f
 
 /** How far a back swipe has come, for what it would close to shrink with it. */
 @Stable
@@ -66,13 +70,29 @@ internal class BackPeek {
         }
 }
 
-/** Closes something by Back, which the swipe lets peek first. */
+/** Shrinks with the swipe, towards [origin]. */
+internal fun Modifier.peeksWith(
+    peek: BackPeek,
+    origin: GraphicsLayerScope.() -> TransformOrigin,
+): Modifier =
+    graphicsLayer {
+        transformOrigin = origin()
+        scaleX = 1 - PEEK_SHRINKS_BY * peek.share()
+        scaleY = scaleX
+    }
+
+/**
+ * Closes something by Back, which the swipe lets peek first.
+ *
+ * @param what it closes. Another one stands whole, however far the last one had shrunk.
+ */
 @Composable
 internal fun rememberBackPeek(
+    what: Any?,
     isEnabled: Boolean,
     onBack: () -> Unit,
 ): BackPeek {
-    val peek = remember { BackPeek() }
+    val peek = remember(what) { BackPeek() }
     val isStill = LocalIsStill.current
     LaunchedEffect(peek, isEnabled) { if (isEnabled) peek.reset() }
     PredictiveBackHandler(isEnabled) { swipe ->

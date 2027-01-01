@@ -52,6 +52,15 @@ internal fun rememberOpened(
 ): Opened {
     val destination by shell.destination.collectAsStateWithLifecycle()
     val line by shell.line.collectAsStateWithLifecycle()
+    return rememberOpened(destination, line, map)
+}
+
+@Composable
+private fun rememberOpened(
+    destination: Destination,
+    line: LineState,
+    map: PublishedMap?,
+): Opened {
     val place =
         remember(destination, map) {
             val open = destination as? Destination.Place
@@ -76,4 +85,14 @@ internal fun rememberOpened(
             place = place,
         )
     }
+}
+
+/** What Back would show. Its line is not read, as it is not on the map. */
+@Composable
+internal fun rememberBehind(
+    shell: ShellViewModel,
+    map: PublishedMap?,
+): Opened {
+    val behind by shell.behind.collectAsStateWithLifecycle()
+    return rememberOpened(behind ?: Destination.Routes, LineState.Loading, map)
 }

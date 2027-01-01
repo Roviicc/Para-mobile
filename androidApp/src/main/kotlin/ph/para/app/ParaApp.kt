@@ -39,14 +39,15 @@ import ph.para.app.offline.rememberFinishedNote
 import ph.para.app.published.FaresViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
+import ph.para.app.screen.Cards
 import ph.para.app.screen.CommuterScreen
 import ph.para.app.screen.LocationAsk
 import ph.para.app.screen.MapPane
-import ph.para.app.screen.OpenCard
 import ph.para.app.screen.Opened
 import ph.para.app.screen.Over
 import ph.para.app.screen.OverCard
 import ph.para.app.screen.glidingTo
+import ph.para.app.screen.rememberBehind
 import ph.para.app.screen.rememberCover
 import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
@@ -93,15 +94,12 @@ fun ParaApp(
     val over = asked.takeUnless { it == Over.Filter && map == null }
     val cover = rememberCover(over)
     val ask = rememberLocationAsk(location)
-    val finished = rememberFinishedNote()
 
     AskedOnStart(published, priced)
     CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
     LaunchedEffect(map, picks) { search.show(map, picks) }
+    // Before the cards' own and that of what covers them, so that Back closes the newest first.
     BackHandler(enabled = isSearching, onBack = search::close)
-    // After the one it lies over, so that Back closes the newest first. What covers it all comes
-    // later still, and closes itself.
-    BackHandler(enabled = opened.isAnything, onBack = shell::back)
 
     CommuterScreen(
         sheet = shownSheet,
@@ -131,9 +129,12 @@ fun ParaApp(
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
         overview = if (trip != null && !framing.isWhole) ({ Overview(framing::ask) }) else null,
         notes = { Notes(published, state, opened, streets, ask, shell::retryLine) },
-        news = { SlidingMessage(finished) },
+        news = { SlidingMessage(rememberFinishedNote()) },
         card = { isDocked ->
-            OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
+            Cards(opened, trip, near, sheets, isDocked, shell, search, ask.locate) {
+                val behind = rememberBehind(shell, map)
+                behind to rememberTrip(behind.direction, map, fares, where.where())
+            }
         },
         over = cover?.let { { isWide -> OverCard(it, filter, map, isWide) { asked = null } } },
     )
