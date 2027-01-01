@@ -14,20 +14,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
 import ph.para.app.published.MapFailure
 import ph.para.app.published.MapState
 import ph.para.shared.data.Freshness
+import ph.para.shared.model.PublishedMap
 
 /**
  * Stands in for the owner's screens until they come: the map, with plain words under it for each
  * state it can be in. Nothing here is a design, and ticket 05 replaces all of it.
  *
  * @param map draws the map, in the room it is given.
+ * @param open what is open over the map, drawn once there is a map.
  */
 @Composable
 internal fun PlaceholderScreen(
@@ -36,23 +35,26 @@ internal fun PlaceholderScreen(
     onTryAgain: () -> Unit,
     modifier: Modifier = Modifier,
     map: @Composable (Modifier) -> Unit,
+    open: @Composable (PublishedMap, Modifier) -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
         map(Modifier.fillMaxWidth().weight(1f))
         Column(
             Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = 16.dp),
         ) {
             (state as? MapState.Ready)?.map?.attribution?.let { BasicText(it) }
             BasicText(stringResource(R.string.basemap_credits))
-            if (isBasemapMissing) BasicText(stringResource(R.string.basemap_missing))
-            // Read out when it changes, as nothing else tells TalkBack that it did.
-            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            Announced {
+                if (isBasemapMissing) BasicText(stringResource(R.string.basemap_missing))
                 MapStateWords(state, onTryAgain)
             }
+        }
+        if (state is MapState.Ready) {
+            open(state.map, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp))
         }
     }
 }

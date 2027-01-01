@@ -25,6 +25,7 @@ import ph.para.app.R
 import ph.para.shared.data.BasemapStyle
 import ph.para.shared.data.PublishedMapAddresses
 import ph.para.shared.model.Direction
+import ph.para.shared.model.Line
 import ph.para.shared.model.LngLat
 
 /**
@@ -32,6 +33,7 @@ import ph.para.shared.model.LngLat
  *
  * It shows no credits of its own, as Para's style file carries none. Whoever places it shows them.
  *
+ * @param lit the line of the route that is open, drawn over the others.
  * @param opensAt where the camera is when the map is made. A later change moves nothing.
  * @param onCameraRest the camera came to rest, moved by the commuter or not.
  * @param onBasemapChange whether the streets under the routes could be had. Without them nothing is
@@ -40,6 +42,7 @@ import ph.para.shared.model.LngLat
 @Composable
 fun ParaMap(
     routes: List<Direction>,
+    lit: Line?,
     opensAt: MapCamera,
     onCameraRest: (MapCamera) -> Unit,
     onBasemapChange: (isLoaded: Boolean) -> Unit,
@@ -75,6 +78,8 @@ fun ParaMap(
         val drawnOn = style ?: return@LaunchedEffect
         drawnOn.showRoutes(withContext(Dispatchers.Default) { routeFeatures(routes) })
     }
+
+    LaunchedEffect(style, lit) { style?.showLit(lit) }
 
     AndroidView(
         factory = { mapView },

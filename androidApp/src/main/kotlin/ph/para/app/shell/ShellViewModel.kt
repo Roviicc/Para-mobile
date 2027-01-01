@@ -1,0 +1,104 @@
+package ph.para.app.shell
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import ph.para.shared.data.FileUnavailableException
+import ph.para.shared.data.PublishedMapSource
+import ph.para.shared.data.RefusedFileException
+
+private const val OPENED = "opened"
+
+/**
+ * Holds what is open over the map, and the line of the route that is.
+ *
+ * What was opened is kept when Android closes the app to make room, so a commuter who comes back
+ * finds the route they left.
+ */
+class ShellViewModel(
+    private val savedState: SavedStateHandle,
+    private val source: PublishedMapSource,
+) : ViewModel() {
+    /** Opened one over another, the newest last. The routes are under them all. */
+    private val opened = MutableStateFlow(openedBefore())
+    private val tries = MutableStateFlow(0)
+
+    val destination: StateFlow<Destination> =
+        opened
+            .map { it.lastOrNull() ?: Destination.Routes }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.Eagerly,
+                opened.value.lastOrNull() ?: Destination.Routes,
+            )
+
+    /** The open route's full line. Loading, and not read, while no route is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val line: StateFlow<LineState> =
+        combine(destination, tries) { open, _ -> open }
+            .flatMapLatest(::lineOf)
+            .stateIn(viewModelScope, SharingStarted.Lazily, LineState.Loading)
+
+    /** Opens it over the rest. Tapped twice, it is opened once. */
+    fun open(route: Destination.Route) {
+        if (opened.value.lastOrNull() != route) setOpened(opened.value + route)
+    }
+
+    /** Closes the newest. With nothing opened there is nothing to close, and the app is left. */
+    fun back() = setOpened(opened.value.dropLast(1))
+
+    fun retryLine() {
+        tries.value += 1
+    }
+
+    private fun lineOf(open: Destination): Flow<LineState> =
+        when (open) {
+            Destination.Routes -> {
+                flowOf(LineState.Loading)
+            }
+
+            is Destination.Route -> {
+                flow {
+                    emit(LineState.Loading)
+                    emit(readLine(open.directionId))
+                }
+            }
+        }
+
+    private suspend fun readLine(directionId: String): LineState =
+        try {
+            LineState.Ready(directionId, source.lineFile(directionId).line)
+        } catch (_: FileUnavailableException) {
+            LineState.Failed
+        } catch (_: RefusedFileException) {
+            LineState.Failed
+        }
+
+    private fun setOpened(now: List<Destination.Route>) {
+        opened.value = now
+        savedState[OPENED] = Json.encodeToString(now)
+    }
+
+    private fun openedBefore(): List<Destination.Route> {
+        val saved = savedState.get<String>(OPENED) ?: return emptyList()
+        return try {
+            Json.decodeFromString(saved)
+        } catch (_: SerializationException) {
+            // Saved by a version of the app with other destinations: open at the routes.
+            emptyList()
+        }
+    }
+}
