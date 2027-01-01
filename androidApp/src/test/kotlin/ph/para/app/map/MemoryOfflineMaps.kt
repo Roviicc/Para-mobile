@@ -48,6 +48,15 @@ class MemoryOfflineMaps(
                 bytes: ByteArray,
             ) = Unit
 
+            override suspend fun readWhole(
+                map: OfflineMap,
+                path: String,
+            ): ByteArray? = null
+
+            override suspend fun start(map: OfflineMap) = Unit
+
+            override suspend fun started(): OfflineMap? = null
+
             override suspend fun sha256(
                 map: OfflineMap,
                 path: String,

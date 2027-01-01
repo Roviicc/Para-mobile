@@ -250,7 +250,7 @@ private fun refused(
 ) = Answer.None("$url is asked for too often", askAgainIn = askAgainIn)
 
 /** Whether a header can hold the ETag. One it can't would fail each time, and never be replaced. */
-private fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }
+internal fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }
 
 /**
  * What `block` gives, or whatever it failed with but a cancellation. An engine fails in ways of its
