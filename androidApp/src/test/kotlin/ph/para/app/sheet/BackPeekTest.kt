@@ -48,6 +48,10 @@ class BackPeekTest {
             letGo.complete(Unit)
             swipe.join()
             assertEquals(1, backs)
+            // It closes as small as it was, and is whole when it is open again.
+            assertEquals(1f, peek.share())
+            peek.reset()
+            assertEquals(0f, peek.share())
         }
 
     @Test
@@ -59,7 +63,10 @@ class BackPeekTest {
                 }
             delay(16.milliseconds)
             assertTrue(peek.share() > 0.5f)
-            swipe.cancelAndJoin()
+            swipe.cancel()
+            delay(48.milliseconds)
+            assertTrue(peek.share() in 0.05f..0.7f)
+            swipe.join()
             assertEquals(0f, peek.share())
             assertEquals(0, backs)
         }

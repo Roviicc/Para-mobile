@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,6 +56,9 @@ internal class BackPeek {
         onBack()
     }
 
+    /** What closed by the swipe is open again, and stands whole. */
+    suspend fun reset() = mover.mutate { peeked = 0f }
+
     private suspend fun putBack() =
         mover.mutate {
             val spec = tween<Float>(ParaMotion.GENTLE_MS, easing = ParaMotion.enter)
@@ -70,6 +74,7 @@ internal fun rememberBackPeek(
 ): BackPeek {
     val peek = remember { BackPeek() }
     val isStill = LocalIsStill.current
+    LaunchedEffect(peek, isEnabled) { if (isEnabled) peek.reset() }
     PredictiveBackHandler(isEnabled) { swipe ->
         peek.follow(isStill, onBack) { onProgress -> swipe.collect { onProgress(it.progress) } }
     }
