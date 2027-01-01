@@ -74,9 +74,39 @@ class SheetScrollTest {
         }
         rule.waitForIdle()
         assertTrue(state.shownDp > state.restingDp)
+        assertEquals(0, list.firstVisibleItemIndex)
         assertEquals(0, list.firstVisibleItemScrollOffset)
         rows().performTouchInput { up() }
         rule.waitForIdle()
         assertEquals(state.restingDp, state.shownDp)
+    }
+
+    /** Its last move and its lift come at once, before the list has heard of the move. */
+    @Test
+    fun aQuickFlickOnTheListThrowsTheSheet() {
+        show()
+        rows().performTouchInput {
+            down(center)
+            repeat(3) { moveBy(Offset(0f, -40f), delayMillis = 10) }
+            up()
+        }
+        rule.waitForIdle()
+        // All the way, and the list goes on with what is left of its speed.
+        assertEquals(SheetRest.Full, state.rest)
+        assertTrue(list.firstVisibleItemIndex > 0)
+    }
+
+    /** The finger's flag must not outlive it, or TalkBack's next scroll would move the sheet. */
+    @Test
+    fun afterAFingerTalkBackStillLeavesTheSheetAlone() {
+        show()
+        rows().performTouchInput {
+            down(center)
+            up()
+        }
+        rule.waitForIdle()
+        scrollAsTalkBack(FAR_PX)
+        assertEquals(state.restingDp, state.shownDp)
+        assertTrue(list.firstVisibleItemIndex > 0)
     }
 }
