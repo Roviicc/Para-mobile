@@ -131,9 +131,10 @@ internal class SheetState(
 
     suspend fun step() = goTo(stepFrom(rest, mapDp, heights, hasTwoRests))
 
-    suspend fun goTo(rest: SheetRest) {
+    /** @param rest null for the one it has, or is on its way to. */
+    suspend fun goTo(rest: SheetRest? = null) {
         hold()
-        this.rest = rest
+        if (rest != null) this.rest = rest
         glideTo(restingDp)
     }
 
