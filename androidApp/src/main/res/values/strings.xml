@@ -81,6 +81,9 @@
     <string name="offline_finished">The map now works offline</string>
     <string name="offline_remove">Remove offline map</string>
     <string name="offline_remove_sure">The map will need a signal again, but for places you’ve looked at.</string>
+    <string name="usage_counts">Share anonymous usage counts</string>
+    <string name="usage_counts_why">How often Para is used and where it falls short. Never your location, your routes or what you type.</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="remove">Remove</string>
 
     <!-- Kinds of ride on a card -->

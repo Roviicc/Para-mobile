@@ -62,6 +62,7 @@ public data class DayCounts(
  * @property unsent the notes of days that are over, the oldest first.
  * @property hasOpenedBefore stays once the first day is counted, so that there is no second.
  * @property lastWeek the Monday of the week last counted, so that it isn't counted again.
+ * @property isOff the commuter turned the counts off. Then only the two marks above are kept beside it.
  */
 @Serializable
 public data class UsageLog(
@@ -69,4 +70,5 @@ public data class UsageLog(
     val unsent: List<UsageNote> = emptyList(),
     val hasOpenedBefore: Boolean = false,
     val lastWeek: ManilaDay? = null,
+    val isOff: Boolean = false,
 )
