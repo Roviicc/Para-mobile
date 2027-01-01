@@ -35,4 +35,14 @@ class NoneNearWatch(
                 if (this@NoneNearWatch.isEmpty) count(UsageEvent.NoneNear)
             }
     }
+
+    /**
+     * The phone is finding out anew where the commuter is. A list from where they were before the app
+     * was last left says nothing of this open, so the next is taken for its first.
+     */
+    fun onPlaceLost() {
+        val undecided = waiting?.takeIf { it.isActive } ?: return
+        undecided.cancel()
+        askedIn = 0
+    }
 }

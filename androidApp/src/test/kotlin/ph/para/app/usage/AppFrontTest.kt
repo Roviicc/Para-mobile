@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.testTimeSource
+import ph.para.shared.model.ManilaDay
 import ph.para.shared.model.MapLoad
 import ph.para.shared.model.UsageEvent
 import kotlin.test.Test
@@ -18,6 +19,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppFrontTest {
     private val events = mutableListOf<UsageEvent>()
+    private var day = ManilaDay("2027-02-01")
     private val opens get() = events.filterIsInstance<UsageEvent.Opened>()
     private val loads get() = events.filterIsInstance<UsageEvent.MapTimed>().map { it.load }
 
@@ -36,7 +38,7 @@ class AppFrontTest {
         leftBefore: Duration? = null,
     ): Started {
         val mapLoad = MapLoadWatch(events::add, backgroundScope, startedAt, sinceStart())
-        val front = AppFront(events::add, mapLoad, sinceStart())
+        val front = AppFront(events::add, mapLoad, sinceStart(), today = { day })
         front.onStart(leftBefore)
         runCurrent()
         return Started(front, mapLoad)
@@ -123,6 +125,34 @@ class AppFrontTest {
                 runCurrent()
             }
             assertEquals(listOf(null, MapLoad.NotDrawn), loads)
+        }
+
+    @Test
+    fun aShortAbsenceOverMidnightBeginsAnotherOpensLists() =
+        runTest {
+            val front = start().front
+            front.onStop()
+            day = ManilaDay("2027-02-02")
+            front.onStart(leftBefore = null)
+            assertEquals(2, front.openNumber)
+        }
+
+    @Test
+    fun aListFromWhereTheyWereBeforeDecidesNothing() =
+        runTest {
+            val front = start().front
+            val none = NoneNearWatch(events::add, backgroundScope, front, testTimeSource)
+            none.onList(isEmpty = true)
+            none.onPlaceLost()
+            pass(5.seconds)
+            none.onList(isEmpty = false)
+            pass(5.seconds)
+            assertEquals(0, events.count { it == UsageEvent.NoneNear })
+            // Decided, it stays so for the open.
+            none.onPlaceLost()
+            none.onList(isEmpty = true)
+            pass(5.seconds)
+            assertEquals(0, events.count { it == UsageEvent.NoneNear })
         }
 
     @Test

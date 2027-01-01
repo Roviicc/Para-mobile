@@ -13,6 +13,7 @@ import ph.para.shared.data.FileUsageStore
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.UsageCounter
 import ph.para.shared.data.UsageStore
+import ph.para.shared.domain.manilaDay
 import ph.para.shared.model.UsageEvent
 import java.io.File
 import kotlin.time.Clock
@@ -41,7 +42,14 @@ val usageModule =
             val startedAt = Process.getStartElapsedRealtime().milliseconds
             MapLoadWatch(counting(), get(), startedAt, ::sinceBoot)
         }
-        single { AppFront(counting(), get(), ::sinceBoot) }
+        single {
+            AppFront(
+                counting(),
+                get(),
+                ::sinceBoot,
+                today = { manilaDay(Clock.System.now()) },
+            )
+        }
         single { TripWatch(counting(), get(), get<AppFront>().isInFront) }
         single { RouteListWatch(counting(), get(), get<AppFront>().isInFront) }
         single { NoneNearWatch(counting(), get(), get()) }
