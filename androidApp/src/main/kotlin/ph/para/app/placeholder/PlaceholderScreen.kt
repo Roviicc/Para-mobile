@@ -48,8 +48,10 @@ internal fun PlaceholderScreen(
         ) {
             (state as? MapState.Ready)?.map?.attribution?.let { BasicText(it) }
             BasicText(stringResource(R.string.basemap_credits))
-            if (isBasemapMissing) AnnouncedText(stringResource(R.string.basemap_missing))
-            MapStateWords(state, onTryAgain)
+            Announced {
+                if (isBasemapMissing) BasicText(stringResource(R.string.basemap_missing))
+                MapStateWords(state, onTryAgain)
+            }
         }
         if (state is MapState.Ready) {
             open(state.map, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp))
@@ -64,24 +66,24 @@ private fun MapStateWords(
 ) {
     when (state) {
         MapState.Loading -> {
-            AnnouncedText(stringResource(R.string.map_loading))
+            BasicText(stringResource(R.string.map_loading))
         }
 
         MapState.Empty -> {
-            AnnouncedText(stringResource(R.string.map_empty))
+            BasicText(stringResource(R.string.map_empty))
             PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
         }
 
         is MapState.Ready -> {
             state.daysOld?.let { BasicText(mapAge(it)) }
-            freshnessWords(state.freshness)?.let { AnnouncedText(it) }
+            freshnessWords(state.freshness)?.let { BasicText(it) }
             if (state.freshness == Freshness.NotRefreshed) {
                 PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
             }
         }
 
         is MapState.Failed -> {
-            AnnouncedText(failureWords(state.why))
+            BasicText(failureWords(state.why))
             // Asking again can't make this app newer.
             if (state.why != MapFailure.TooNew) {
                 PlaceholderButton(stringResource(R.string.try_again), onTryAgain)

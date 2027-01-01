@@ -2,6 +2,7 @@ package ph.para.app.placeholder
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -33,11 +34,14 @@ internal fun PlaceholderButton(
     }
 }
 
-/** Words that TalkBack reads out when they change, as nothing else tells it that they did. */
+/**
+ * Has TalkBack read out the words in it when they change, as nothing else tells it that they did.
+ * It has to be there before they are: words that come with a container of their own are not read.
+ */
 @Composable
-internal fun AnnouncedText(
-    text: String,
+internal fun Announced(
     modifier: Modifier = Modifier,
+    words: @Composable () -> Unit,
 ) {
-    BasicText(text, modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }) { words() }
 }
