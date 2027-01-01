@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import ph.para.shared.model.DayCounts
 import ph.para.shared.model.FirstDay
+import ph.para.shared.model.ManilaDay
 import ph.para.shared.model.MapLoad
 import ph.para.shared.model.SearchOutcome
 import ph.para.shared.model.UsageEvent
@@ -171,5 +172,97 @@ class UsageCounterTest {
             store.text = """{"hasOpenedBefore":true,"isNew":1}"""
             count(opened)
             assertNull(counts.firstDay)
+        }
+
+    @Test
+    fun turnedOffOnlyTheTwoMarksAreKeptAndNothingIsCounted() =
+        runTest {
+            val counter = counter()
+            counter.count(opened)
+            now += 1.days
+            counter.count(opened)
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, kept.unsent.size)
+            counter.turn(isOn = false)
+            val marks =
+                UsageLog(hasOpenedBefore = true, lastWeek = ManilaDay("2027-02-01"), isOff = true)
+            assertEquals(marks, kept)
+            val writes = store.writes
+            now += 7.days
+            listOf(opened, UsageEvent.Used, UsageEvent.TripLookedUp, UsageEvent.Left)
+                .forEach(counter::count)
+            testScheduler.advanceUntilIdle()
+            assertEquals(marks, kept)
+            assertEquals(writes, store.writes)
+        }
+
+    @Test
+    fun whatHappenedJustBeforeItWasTurnedOffGoesToo() =
+        runTest {
+            val counter = counter()
+            counter.count(opened)
+            counter.turn(isOn = false)
+            testScheduler.advanceUntilIdle()
+            assertNull(kept.counting)
+        }
+
+    @Test
+    fun turnedOnAgainItCountsFromThenWithNoSecondFirst() =
+        runTest {
+            val counter = counter()
+            counter.count(opened)
+            counter.count(UsageEvent.TripLookedUp)
+            counter.turn(isOn = false)
+            counter.turn(isOn = true)
+            assertNull(kept.counting)
+            counter.count(UsageEvent.Used)
+            testScheduler.advanceUntilIdle()
+            assertEquals(1, counts.opens)
+            assertEquals(0, counts.trips)
+            assertNull(counts.firstDay)
+            assertEquals(false, counts.isWeekFirst)
+        }
+
+    @Test
+    fun theChoiceOutlivesTheAppAndIsOnFromTheStart() =
+        runTest {
+            val first = counter()
+            assertNull(first.isOn.value)
+            first.count(opened)
+            testScheduler.advanceUntilIdle()
+            assertEquals(true, first.isOn.value)
+            first.turn(isOn = false)
+            assertEquals(false, first.isOn.value)
+            val second = counter()
+            second.count(opened)
+            testScheduler.advanceUntilIdle()
+            assertEquals(false, second.isOn.value)
+            assertNull(kept.counting)
+        }
+
+    @Test
+    fun aFullPhoneStopsCountingAtOnceAndKeepsTheChoiceOnceThereIsRoom() =
+        runTest {
+            val counter = counter()
+            counter.count(opened)
+            testScheduler.advanceUntilIdle()
+            store.isFull = true
+            counter.turn(isOn = false)
+            assertEquals(false, counter.isOn.value)
+            counter.count(UsageEvent.TripLookedUp)
+            testScheduler.advanceUntilIdle()
+            store.isFull = false
+            counter.count(UsageEvent.Left)
+            testScheduler.advanceUntilIdle()
+            assertTrue(kept.isOff)
+            assertNull(kept.counting)
+        }
+
+    @Test
+    fun countsThatCantBeReadStayTurnedOff() =
+        runTest {
+            store.text = """{"counting":"of another version","isOff":true}"""
+            count(opened)
+            assertEquals("""{"counting":"of another version","isOff":true}""", store.text)
         }
 }

@@ -56,7 +56,14 @@ val usageModule =
         single { RouteListWatch(counting(), get(), get<AppFront>().isInFront) }
         single { NoneNearWatch(counting(), get(), get()) }
         factory { SearchWatch(counting()) }
-        single { SendsNotes(androidContext(), sending = countsAddress?.let { sendingTo(it) }) }
+        single {
+            SendsNotes(
+                androidContext(),
+                sending = countsAddress?.let { sendingTo(it) },
+                scope = get(),
+            )
+        }
+        single { UsageSwitch(counter = get(), notes = get(), scope = get()) }
     }
 
 /** A debug build sends nothing unless it was built with an address to try (README.md). */

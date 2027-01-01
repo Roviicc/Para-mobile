@@ -12,7 +12,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
 import androidx.work.workDataOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -47,19 +49,32 @@ class SendNoteWorker(
  * Has the notes sent in the background. Android keeps the work when the phone is started again.
  *
  * @param sending null for a build that sends nothing.
+ * @param scope for as long as the app runs.
  */
 class SendsNotes(
     private val context: Context,
     private val sending: UsageSending?,
+    private val scope: CoroutineScope,
 ) {
     private val oneAtATime = Mutex()
 
     /**
      * The app was opened, so there will be a day to send. Work that is planned already stays as it
-     * is. Work that the phone lost is planned anew.
+     * is. Work that the phone lost is planned anew. With the counts turned off, none is left.
+     *
+     * After a note that is on its way, as the next is planned once that has its answer.
      */
     fun plan() {
-        sending?.let { enqueue(it.first(), ExistingWorkPolicy.KEEP) }
+        scope.launch {
+            oneAtATime.withLock {
+                val first = sending?.first()
+                if (first == null) {
+                    WorkManager.getInstance(context).cancelUniqueWork(NAME)
+                } else {
+                    enqueue(first, ExistingWorkPolicy.KEEP)
+                }
+            }
+        }
     }
 
     /**

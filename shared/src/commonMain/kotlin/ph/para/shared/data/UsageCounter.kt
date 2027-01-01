@@ -3,16 +3,21 @@ package ph.para.shared.data
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import ph.para.shared.domain.after
 import ph.para.shared.domain.confirmedMap
 import ph.para.shared.domain.isDayOver
 import ph.para.shared.domain.manilaDay
+import ph.para.shared.domain.turned
 import ph.para.shared.domain.withDayOver
 import ph.para.shared.model.UsageEvent
 import ph.para.shared.model.UsageLog
@@ -22,6 +27,12 @@ import kotlin.time.Instant
 
 /** What an older version of the app kept is read too, and what a newer one added is left out. */
 private val LogJson = Json { ignoreUnknownKeys = true }
+
+/** The one thing looked for in counts that can't be read whole. */
+@Serializable
+private class KeptChoice(
+    val isOff: Boolean = false,
+)
 
 /**
  * Counts a day's use, on the phone alone. It can't slow the app or stop it: each event is counted
@@ -43,6 +54,13 @@ public class UsageCounter(
     private val inOrder = dispatcher.limitedParallelism(1)
     private val changing = Mutex()
     private var log: UsageLog? = null
+
+    /** A full phone could not keep the last turn off or on. It holds, and is tried again. */
+    private var isTurnUnwritten = false
+    private val choice = MutableStateFlow<Boolean?>(null)
+
+    /** Whether the commuter shares the counts. Null until what the phone keeps has been read. */
+    public val isOn: StateFlow<Boolean?> = choice.asStateFlow()
 
     public fun count(event: UsageEvent) {
         val today = manilaDay(clock.now())
@@ -75,6 +93,18 @@ public class UsageCounter(
         }
     }
 
+    /**
+     * Off lets go of the day's counts and of the notes, and nothing more is counted. On begins anew.
+     * Either holds from here on, on a phone too full to keep it too.
+     */
+    public suspend fun turn(isOn: Boolean) {
+        withContext(inOrder) { attempt { change(isTurn = true) { it.turned(isOn) } } }
+    }
+
+    /** The same as [isOn], read first if it has to be. Not on where that fails: nothing counts then. */
+    internal suspend fun isCounting(): Boolean =
+        withContext(inOrder) { attempt { !change { it }.isOff }.getOrDefault(false) }
+
     /** Lets go of a note that is finished with. */
     public suspend fun settle(note: UsageNote): UsageLog =
         withContext(inOrder) { change { it.copy(unsent = it.unsent - note) } }
@@ -82,17 +112,29 @@ public class UsageCounter(
     /** What is not written is not counted, so that the phone never holds two accounts of a day. */
     private suspend fun change(
         isWrittenAnyway: Boolean = false,
+        isTurn: Boolean = false,
         step: suspend (UsageLog) -> UsageLog,
     ): UsageLog =
         changing.withLock {
-            val before = log ?: read().also { log = it }
+            val before = log ?: read().also(::hold)
             val next = step(before)
-            if (next != before || isWrittenAnyway) {
+            val isChanged = next != before
+            if (isTurn && isChanged) {
+                isTurnUnwritten = true
+                hold(next)
+            }
+            if (isChanged || isWrittenAnyway || isTurnUnwritten) {
                 store.write(LogJson.encodeToString(next))
-                log = next
+                isTurnUnwritten = false
+                hold(next)
             }
             next
         }
+
+    private fun hold(next: UsageLog) {
+        log = next
+        choice.value = !next.isOff
+    }
 
     private suspend fun read(): UsageLog {
         val text = store.read() ?: return UsageLog()
@@ -100,7 +142,15 @@ public class UsageCounter(
             LogJson.decodeFromString(text)
         } catch (_: SerializationException) {
             // Something was kept, so this is not the phone's first day.
-            UsageLog(hasOpenedBefore = true)
+            UsageLog(hasOpenedBefore = true, isOff = isOffIn(text))
         }
     }
+
+    /** Counts that this version can't make sense of may still say that they were turned off. */
+    private fun isOffIn(text: String): Boolean =
+        try {
+            LogJson.decodeFromString<KeptChoice>(text).isOff
+        } catch (_: SerializationException) {
+            false
+        }
 }

@@ -34,16 +34,20 @@ public class UsageSending(
     /**
      * When to send for the first time after the app is opened with nothing planned. Notes that wait
      * don't go at once, as that would tell when the phone was used.
+     *
+     * @return null when the counts are turned off.
      */
-    public fun first(): NextSending = NextSending(sendsAt(manilaDay(clock.now())))
+    public suspend fun first(): NextSending? =
+        NextSending(sendsAt(manilaDay(clock.now()))).takeIf { counter.isCounting() }
 
     /**
      * A phone that can't keep its notes now, such as a full one, may tomorrow.
      *
-     * @return null when there is nothing to send until the app is opened again.
+     * @return null when there is nothing to send until the app is opened again, or the counts were
+     *   turned off, which they may be while a note is on its way.
      */
     public suspend fun run(failed: FailedTries?): NextSending? =
-        attempt { sendOne(failed) }.getOrElse { first() }
+        attempt { sendOne(failed) }.getOrElse { first() }.takeIf { counter.isCounting() }
 
     private suspend fun sendOne(failed: FailedTries?): NextSending? {
         val log = counter.closeDay()
