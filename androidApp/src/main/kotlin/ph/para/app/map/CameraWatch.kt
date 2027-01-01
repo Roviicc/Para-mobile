@@ -36,6 +36,7 @@ internal class CameraWatch {
     var sight by mutableStateOf<Rect?>(null)
         private set
     private var sightNow: () -> Rect? = { null }
+    private var onLook: () -> Unit = {}
 
     /** How often the commuter's dot was tapped. */
     var pokes by mutableIntStateOf(0)
@@ -52,13 +53,18 @@ internal class CameraWatch {
     /** A finger on the map, whether it moves it or not. */
     val touches: Flow<Unit> = mutableTouches.asSharedFlow()
 
-    /** @param sightNow in pixels, what is not covered as it is asked. */
+    /**
+     * @param sightNow in pixels, what is not covered as it is asked.
+     * @param onLook it was found to be another part of the map, with the camera at rest.
+     */
     fun watch(
         map: MapLibreMap,
         sightNow: () -> Rect,
+        onLook: () -> Unit,
     ) {
         this.map = map
         this.sightNow = sightNow
+        this.onLook = onLook
         map.addOnCameraMoveStartedListener { reason ->
             moving(true)
             if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
@@ -85,7 +91,10 @@ internal class CameraWatch {
 
     /** Looks again at what is not covered, which a card may have changed with the map at rest. */
     fun look() {
-        if (!isMovingNow) sight = sightNow()
+        val now = sightNow()
+        if (isMovingNow || now == sight) return
+        sight = now
+        onLook()
     }
 
     /** Whether two quick taps bring the map closer. On the dot they are two taps on it. */

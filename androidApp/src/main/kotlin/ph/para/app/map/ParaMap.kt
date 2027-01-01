@@ -116,14 +116,15 @@ private fun Heard(
         mapView.getMapAsync { map ->
             map.cameraPosition =
                 (opensAt ?: MapCamera.MetroManila).toCameraPosition(currentRoom.toPixels(density))
-            map.addOnCameraIdleListener {
+            val onRest = {
                 val middle = map.middleOf(currentRoom.toPixels(density))
                 currentOnCameraRest(map.camera(), middle)
             }
+            map.addOnCameraIdleListener(onRest)
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
             }
-            camera.watch(map) { map.sightIn(currentRoom.toPixels(density)) }
+            camera.watch(map, { map.sightIn(currentRoom.toPixels(density)) }, onLook = onRest)
             map.addOnMapClickListener { place ->
                 camera.onTouch()
                 val finger = map.projection.toScreenLocation(place)
