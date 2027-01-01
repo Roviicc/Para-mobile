@@ -54,6 +54,9 @@ internal class SheetState(
     var isCoasting = false
         private set
 
+    /** Where a finger brings it to an end, for the hand to feel. */
+    val ends = SheetEnds()
+
     /** How much of it shows now, in dp, as it is dragged or glides. */
     val shownDp: Float
         get() = shown.coerceAtLeast(0f)
@@ -105,6 +108,7 @@ internal class SheetState(
         hold()
         val from = shown
         shown = (from + upDp).coerceIn(heights.low, heights.full)
+        ends.onMove(shown, heights)
         return shown - from
     }
 
@@ -126,6 +130,7 @@ internal class SheetState(
             } finally {
                 payOwed()
             }
+        if (hasArrived) ends.onMove(shown, heights)
         return if (hasArrived) landing.speedLeft else 0f
     }
 
@@ -135,6 +140,7 @@ internal class SheetState(
     suspend fun goTo(rest: SheetRest? = null) {
         hold()
         if (rest != null) this.rest = rest
+        ends.goTo(this.rest)
         glideTo(restingDp)
     }
 

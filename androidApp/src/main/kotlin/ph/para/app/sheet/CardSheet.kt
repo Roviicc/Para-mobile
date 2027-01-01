@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,7 @@ import ph.para.app.design.ParaColors
 import ph.para.app.design.ParaRadii
 import ph.para.app.design.ParaShadows
 import ph.para.app.design.surface
+import ph.para.app.design.tick
 
 /** The website's panel on a wide screen. */
 internal val PANEL_WIDTH = 384.dp
@@ -108,6 +110,8 @@ private fun Sheet(
     body: @Composable (CardRoom) -> Unit,
 ) {
     val density = LocalDensity.current
+    val view = LocalView.current
+    LaunchedEffect(state, view) { state.ends.reached.collect { view.tick() } }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var contentDp by remember { mutableStateOf<Float?>(null) }
