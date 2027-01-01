@@ -34,6 +34,7 @@ import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.PillButton
 import ph.para.app.design.SwitchRow
+import ph.para.app.design.fadesInWith
 import ph.para.app.design.textStyle
 import ph.para.app.sheet.OverSheet
 import ph.para.app.sheet.Rise
@@ -89,7 +90,9 @@ internal fun SettingsSheet(
             val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
             ParaText(
                 standing(state, isRemoving),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .fadesInWith(isRemoving),
                 textStyle(ParaTextSizes.sm, color = color),
             )
             when {
@@ -251,17 +254,33 @@ private fun Removal(
     onRemoving: (Boolean) -> Unit,
     onRemove: () -> Unit,
 ) {
-    if (!isRemoving) {
-        val remove = stringResource(R.string.offline_remove)
-        PillButton(remove, onClick = { onRemoving(true) }, isSmall = true)
-        return
+    Box(Modifier.fadesInWith(isRemoving)) {
+        if (isRemoving) {
+            RemovalAnswers(onCancel = { onRemoving(false) }, onRemove)
+        } else {
+            val remove = stringResource(R.string.offline_remove)
+            PillButton(remove, onClick = { onRemoving(true) }, isSmall = true)
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PillButton(stringResource(R.string.remove), onRemove, isSmall = true)
+}
+
+/** Remove stands at the far end, out from under the finger that tapped the button before it. */
+@Composable
+private fun RemovalAnswers(
+    onCancel: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val secondTap = rememberSecondTap()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         PillButton(
             stringResource(R.string.cancel),
-            onClick = { onRemoving(false) },
+            onClick = { secondTap.guard(onCancel) },
             voice = ButtonVoice.Plain,
+            isSmall = true,
+        )
+        PillButton(
+            stringResource(R.string.remove),
+            onClick = { secondTap.guard(onRemove) },
             isSmall = true,
         )
     }
