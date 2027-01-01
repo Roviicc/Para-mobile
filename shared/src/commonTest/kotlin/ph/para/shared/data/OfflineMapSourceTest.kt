@@ -372,6 +372,76 @@ class OfflineMapSourceTest {
         }
 
     @Test
+    fun aBegunBuildThatBecameAnotherFileGivesWayToTheNewest() =
+        runTest {
+            val source = sourceOf(MemoryOfflineMapStore())
+            beginAndMoveOn(source)
+            tilesAnswer = {
+                val headers =
+                    headersOf(
+                        HttpHeaders.ContentLength to listOf("4"),
+                        HttpHeaders.ETag to listOf("\"other\""),
+                    )
+                respond("Else", HttpStatusCode.OK, headers)
+            }
+            assertEquals(DownloadResult.Done, source.download {})
+            assertEquals(
+                "parapo-2027-01-18.pmtiles",
+                source.kept.value
+                    ?.map
+                    ?.file,
+            )
+        }
+
+    @Test
+    fun aBegunBuildThatComesOutWrongGivesWayTheNextTime() =
+        runTest {
+            val source = sourceOf(MemoryOfflineMapStore())
+            val december = beginAndMoveOn(source)
+            val wrong = december.copyOf().also { it[CHUNK] = (it[CHUNK] + 1).toByte() }
+            tilesAnswer = { part(it, until = wrong.size, of = wrong) }
+            assertEquals(DownloadResult.Broken, source.download {})
+            assertEquals(DownloadResult.Done, source.download {})
+            assertEquals(
+                "parapo-2027-01-18.pmtiles",
+                source.kept.value
+                    ?.map
+                    ?.file,
+            )
+        }
+
+    @Test
+    fun aPartKeptBeforeTheAppNotedWhatItBeganIsUsedOnlyForTheSameBuild() =
+        runTest {
+            for (hasMovedOn in listOf(false, true)) {
+                val store = MemoryOfflineMapStore()
+                val source = sourceOf(store)
+                tilesAnswer = { part(it, until = CHUNK) }
+                source.download {}
+                store.forgetStarted()
+                if (hasMovedOn) {
+                    builtOn = "2027-02-18"
+                    tiles = ByteArray(CHUNK * 2) { 5 }
+                }
+                assertEquals(DownloadResult.Done, source.download {})
+                val from = if (hasMovedOn) 0 else CHUNK
+                assertEquals("bytes=$from-", asksForTiles.last().headers[HttpHeaders.Range])
+                assertEquals(1, store.files.size)
+            }
+        }
+
+    @Test
+    fun aPhoneThatFillsUpWhileFinishingGivesUpThePart() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            val source = sourceOf(store)
+            beginAndMoveOn(source)
+            store.isFull = true
+            assertEquals(DownloadResult.NoRoom, source.download {})
+            assertTrue(store.files.isEmpty())
+        }
+
+    @Test
     fun aFirstAskingNamesNoFileAndAWeakNameIsNeverSent() =
         runTest {
             etag = "W/\"weak\""

@@ -150,7 +150,8 @@ public class OfflineMapSource(
 
     /**
      * Goes on with the build that was begun, also when the server offers a newer one by now: most of
-     * it may be here. Null when none was, or when the server no longer has it.
+     * it may be here. The newer one then comes with the next download, the monthly one at the
+     * latest. Null when none was, or when the server no longer has it.
      */
     private suspend fun finishStarted(
         onProgress: suspend (DownloadProgress) -> Unit,

@@ -46,6 +46,9 @@ internal class MemoryOfflineMapStore(
         begun += map
     }
 
+    /** As a build of the app that did not note it would have left a part. */
+    fun forgetStarted() = begun.clear()
+
     override suspend fun started(): OfflineMap? = files.keys.find { it in begun && it !in whole }
 
     override suspend fun sha256(

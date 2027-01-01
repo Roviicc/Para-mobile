@@ -112,6 +112,19 @@ class FolderOfflineMapStoreTest {
         }
 
     @Test
+    fun aMapHalfRemovedIsNeitherWholeNorStillComing() =
+        runTest {
+            store.start(december)
+            keepWhole(december)
+            // What is left when the phone stops just after the first files went.
+            val its = File(folder, december.sha256)
+            File(its, "started.json").delete()
+            File(its, "map.json").delete()
+            assertNull(store.kept())
+            assertNull(store.started())
+        }
+
+    @Test
     fun aSmallFileCutShortIsNotThere() =
         runTest {
             val path = "letters/A,B/0-255.pbf"

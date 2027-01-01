@@ -179,8 +179,12 @@ private fun File.writeWhole(bytes: ByteArray) {
     Files.move(unfinished.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
 }
 
-/** Removes a map's folder, its description first, so that one half removed is not called whole. */
+/**
+ * Removes a map's folder, the two files that speak for it first, so that one half removed is taken
+ * neither for a whole map nor for one still coming.
+ */
 private fun File.removeMap() {
+    File(this, STARTED).delete()
     File(this, DESCRIPTION).delete()
     deleteRecursively()
 }

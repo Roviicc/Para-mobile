@@ -223,8 +223,12 @@ internal class OfflineMapDownload(
             }
         answerOf {
             request.execute { response ->
-                val startsAt = startOf(url, response, map, at)
-                if (startsAt == 0L) store.keepETag(map, response.headers[HttpHeaders.ETag])
+                val startsAt = startOf(url, response, map, at, etag)
+                if (startsAt == 0L) {
+                    // The old part goes first, or a phone that stops here would join two files.
+                    store.startOver(map)
+                    store.keepETag(map, response.headers[HttpHeaders.ETag])
+                }
                 keepAsItComes(map, response, startsAt, onProgress)
             }
         }
@@ -236,26 +240,13 @@ internal class OfflineMapDownload(
         response: HttpResponse,
         map: OfflineMap,
         askedFrom: Long,
+        askedBy: String?,
     ): Long {
-        val part = PART.matchEntire(response.headers[HttpHeaders.ContentRange].orEmpty())
-        val size = part?.groupValues?.get(2)?.toLongOrNull()
-        val isOfAnotherSize =
-            (size != null && size != map.bytes) ||
-                // The file ends before what is asked for.
-                response.status == HttpStatusCode.RequestedRangeNotSatisfiable
-        val failure =
-            when {
-                isOfAnotherSize -> BrokenException()
-                response.status == HttpStatusCode.NotFound -> GoneException()
-                else -> null
-            }
-        if (failure != null) throw failure
-        val isThePart = part?.groupValues?.get(1)?.toLongOrNull() == askedFrom
-        // Nothing else says how long it is, and a page that says all is well is no map.
-        val isTheWhole = response.headers[HttpHeaders.ContentLength]?.toLongOrNull() == map.bytes
+        val said = TilesAnswer(response)
+        said.failure(map, askedBy)?.let { throw it }
         return when {
-            response.status == HttpStatusCode.PartialContent && isThePart -> askedFrom
-            response.status == HttpStatusCode.OK && isTheWhole -> 0
+            said.isPartFrom(askedFrom) -> askedFrom
+            said.isTheWhole(map) -> 0
             else -> throw stoppedBy(url, response)
         }
     }
@@ -307,17 +298,65 @@ private suspend fun OfflineMapStore.hasLetters(
     return length(map, last) > 0
 }
 
-/** Only one that names the file to the byte can be asked by: a weak one may stand for two. */
+/** Whether an ETag names a file to the byte, and can be asked by. A weak one may stand for two. */
+private fun isExact(etag: String): Boolean = etag.startsWith('"') && canBeSent(etag)
+
 private suspend fun OfflineMapStore.keepETag(
     map: OfflineMap,
     etag: String?,
 ) {
-    val exact = etag?.takeIf { it.startsWith('"') && canBeSent(it) }.orEmpty()
+    val exact = etag?.takeIf(::isExact).orEmpty()
     writeWhole(map, OfflineMapFiles.TILES_ETAG, exact.encodeToByteArray())
 }
 
 private suspend fun OfflineMapStore.startOver(map: OfflineMap) =
     write(map, OfflineMapFiles.TILES, at = 0, ByteArray(0))
+
+/** What the server says of the tiles' file as it answers, before any of it is read. */
+private class TilesAnswer(
+    private val response: HttpResponse,
+) {
+    private val part = PART.matchEntire(response.headers[HttpHeaders.ContentRange].orEmpty())
+    private val from = part?.groupValues?.get(1)?.toLongOrNull()
+    private val size = part?.groupValues?.get(2)?.toLongOrNull()
+    private val length = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+    private val etag = response.headers[HttpHeaders.ETag]?.takeIf(::isExact)
+
+    fun isPartFrom(askedFrom: Long): Boolean =
+        response.status == HttpStatusCode.PartialContent && from == askedFrom
+
+    /** Nothing else says how long it is, and a page that says all is well is no map. */
+    fun isTheWhole(map: OfflineMap): Boolean =
+        response.status == HttpStatusCode.OK && length == map.bytes
+
+    /** Why the file can't be had as it was described, or null when nothing says so. */
+    fun failure(
+        map: OfflineMap,
+        askedBy: String?,
+    ): Exception? =
+        when {
+            // It ends before what is asked for.
+            response.status == HttpStatusCode.RequestedRangeNotSatisfiable -> BrokenException()
+
+            size != null && size != map.bytes -> BrokenException()
+
+            response.status == HttpStatusCode.NotFound -> GoneException()
+
+            isAnotherFile(map, askedBy) -> GoneException()
+
+            else -> null
+        }
+
+    /** Under the same name, and neither the file that was begun nor of its size. */
+    private fun isAnotherFile(
+        map: OfflineMap,
+        askedBy: String?,
+    ): Boolean =
+        response.status == HttpStatusCode.OK &&
+            length != map.bytes &&
+            askedBy != null &&
+            etag.let { it != null && it != askedBy }
+}
 
 private class Filled(
     val bytes: Int,
