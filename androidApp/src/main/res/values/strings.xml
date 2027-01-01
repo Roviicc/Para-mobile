@@ -96,6 +96,10 @@
     <string name="search_routes">Routes</string>
     <string name="search_places">Hintuans &amp; stations</string>
     <string name="search_route">Route</string>
+    <plurals name="search_found">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
     <plurals name="search_directions">
         <item quantity="one">%1$s · %2$d direction</item>
         <item quantity="other">%1$s · %2$d directions</item>

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,7 +56,7 @@ internal fun SearchBar(
     }
 }
 
-/** The field being typed in, with Cancel beside it. It takes the keyboard as it comes. */
+/** The field being typed in, with Cancel beside it. Empty, it takes the keyboard as it comes. */
 @Composable
 internal fun SearchField(
     typed: String,
@@ -67,7 +68,9 @@ internal fun SearchField(
     val name = stringResource(R.string.search)
     val field = rememberTextFieldState(typed)
     val currentOnType by rememberUpdatedState(onType)
-    LaunchedEffect(focus) { focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Back from a result, the words are there and the keyboard stays down.
+    LaunchedEffect(focus) { if (typed.isEmpty()) focus.requestFocus() }
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { currentOnType(it) } }
     Row(
         modifier.fillMaxWidth(),
@@ -92,6 +95,7 @@ internal fun SearchField(
                             .semantics { contentDescription = name },
                     textStyle = textStyle(ParaTextSizes.baseLower),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = { keyboard?.hide() },
                     lineLimits = TextFieldLineLimits.SingleLine,
                     cursorBrush = SolidColor(ParaColors.brandSurface),
                 )

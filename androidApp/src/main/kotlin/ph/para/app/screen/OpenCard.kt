@@ -51,11 +51,12 @@ internal fun OpenCard(
 ) {
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val nearList = rememberLazyListState()
+    val foundList = rememberLazyListState()
     val openRoute = { direction: Direction -> shell.open(Destination.Route(direction.id)) }
     when (opened.destination) {
         Destination.Routes -> {
             if (isSearching) {
-                SearchCard(search, sheets.search, isDocked, shell)
+                SearchCard(search, sheets.search, isDocked, foundList, shell)
             } else if (near.cards.isEmpty()) {
                 ExploreCard(sheets.explore, isDocked, search::open, onLocate)
             } else {

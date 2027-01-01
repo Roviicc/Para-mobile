@@ -2,6 +2,7 @@ package ph.para.shared.domain
 
 import ph.para.shared.model.Direction
 import ph.para.shared.model.Hotspot
+import ph.para.shared.model.HotspotKind
 import ph.para.shared.model.PublishedMap
 import ph.para.shared.model.Vehicle
 
@@ -17,7 +18,11 @@ public data class RouteMatch(
 public data class PlaceMatch(
     val label: String,
     val hotspots: List<Hotspot>,
-)
+) {
+    /** The box whose card opens: the terminal where the place has one, else its first. */
+    public val box: Hotspot
+        get() = hotspots.firstOrNull { it.kind == HotspotKind.Terminal } ?: hotspots.first()
+}
 
 private class Found<T>(
     val match: T,

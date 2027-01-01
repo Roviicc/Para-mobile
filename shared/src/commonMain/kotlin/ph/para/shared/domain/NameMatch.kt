@@ -6,10 +6,14 @@ private val PLAIN_LETTERS: Map<Char, Char> =
         .flatMap { same -> same.drop(1).map { it to same.first() } }
         .toMap()
 
+/** The marks some phones type after a letter, in place of one letter that has its mark. */
+private val LOOSE_MARKS = '\u0300'..'\u036F'
+
 /** A name as a search reads it: small plain letters and digits, one space between words. */
 internal fun foldForSearch(text: String): String =
     text
         .lowercase()
+        .filterNot { it in LOOSE_MARKS }
         .map { PLAIN_LETTERS[it] ?: it }
         .joinToString("") { if (it.isLetterOrDigit()) it.toString() else " " }
         .split(' ')

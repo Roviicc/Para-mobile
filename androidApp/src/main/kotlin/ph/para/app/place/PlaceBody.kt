@@ -112,11 +112,7 @@ private fun RouteCount(
     card: HintuanCard,
     onSwitch: () -> Unit,
 ) {
-    val count =
-        card.cards
-            .flatMap { it.rows }
-            .distinctBy { it.direction.routeId }
-            .size
+    val count = card.cards.size
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

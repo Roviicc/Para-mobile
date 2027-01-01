@@ -13,6 +13,7 @@ class NameMatchTest {
     @Test
     fun aNameIsReadWithNoMarksCaseOrPunctuation() {
         assertEquals("dona soledad ave", foldForSearch("  Doña  Soledad-Ave. "))
+        assertEquals("dona", foldForSearch("Don\u0303a"))
     }
 
     @Test

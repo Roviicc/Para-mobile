@@ -3,14 +3,17 @@ package ph.para.app.search
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,6 +22,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -37,10 +41,16 @@ import ph.para.shared.domain.PlaceMatch
 import ph.para.shared.domain.RouteMatch
 import ph.para.shared.model.HotspotKind
 
-/** What was found, the routes first and then the places, as on the website. */
+/**
+ * What was found, the routes first and then the places, as on the website.
+ *
+ * @param isCurrent whether they are for the words in the field now, and not the ones before.
+ */
 @Composable
 internal fun SearchResults(
     results: Results,
+    isCurrent: Boolean,
+    listState: LazyListState,
     listEnd: PaddingValues,
     onRoute: (RouteMatch) -> Unit,
     onPlace: (PlaceMatch) -> Unit,
@@ -48,7 +58,10 @@ internal fun SearchResults(
 ) {
     val routes = stringResource(R.string.search_routes)
     val places = stringResource(R.string.search_places)
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = listEnd) {
+    val count = results.routes.size + results.places.size
+    val isNone = isCurrent && count == 0 && results.typed.isNotBlank()
+    Found(count, isCurrent)
+    LazyColumn(modifier.fillMaxWidth(), listState, contentPadding = listEnd) {
         group(routes, results.routes, { "route-${it.routeId}" }) { route ->
             val kind = route.vehicle?.let { badgeName(it) } ?: stringResource(R.string.search_route)
             val count = route.directions.size
@@ -61,7 +74,7 @@ internal fun SearchResults(
             )
         }
         group(places, results.places, { "place-${it.label}" }) { place ->
-            val isTerminal = place.hotspots.first().kind == HotspotKind.Terminal
+            val isTerminal = place.box.kind == HotspotKind.Terminal
             ResultRow(
                 icon = if (isTerminal) R.drawable.ic_terminal else R.drawable.ic_hintuan,
                 name = place.label,
@@ -70,20 +83,33 @@ internal fun SearchResults(
                 onPick = { onPlace(place) },
             )
         }
-        val hasNone = results.routes.isEmpty() && results.places.isEmpty()
-        item {
-            // There from the start, so that TalkBack reads the words as they come.
-            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                if (results.typed.isNotBlank() && hasNone) {
-                    ParaText(
-                        stringResource(R.string.search_none, results.typed),
-                        Modifier.padding(16.dp),
-                        textStyle(ParaTextSizes.baseLower),
-                    )
-                }
+        if (isNone) {
+            item {
+                ParaText(
+                    stringResource(R.string.search_none, results.typed),
+                    Modifier
+                        .padding(16.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    textStyle(ParaTextSizes.baseLower),
+                )
             }
         }
     }
+}
+
+/** How many were found, for TalkBack alone: it is there from the start, so each change is read. */
+@Composable
+private fun Found(
+    count: Int,
+    isCurrent: Boolean,
+) {
+    val words = pluralStringResource(R.plurals.search_found, count, count)
+    Box(
+        Modifier.size(1.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            if (count > 0 && isCurrent) contentDescription = words
+        },
+    )
 }
 
 private fun <T> LazyListScope.group(

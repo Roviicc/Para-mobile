@@ -1,8 +1,13 @@
 package ph.para.app.screen
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -12,6 +17,7 @@ import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.textStyle
 import ph.para.app.place.PlaceBody
+import ph.para.app.search.Results
 import ph.para.app.search.SearchField
 import ph.para.app.search.SearchResults
 import ph.para.app.search.SearchViewModel
@@ -29,21 +35,30 @@ internal fun SearchCard(
     search: SearchViewModel,
     sheet: SheetState,
     isDocked: Boolean,
+    listState: LazyListState,
     shell: ShellViewModel,
 ) {
     val typed by search.typed.collectAsStateWithLifecycle()
     val results by search.results.collectAsStateWithLifecycle()
+    // From the top for other words, and where it was left on the way back from a result.
+    var shownFor by rememberSaveable { mutableStateOf(typed) }
+    LaunchedEffect(typed) {
+        if (typed != shownFor) listState.scrollToItem(0)
+        shownFor = typed
+    }
     CardSheet(stringResource(R.string.search), isDocked, sheet) { room ->
         SearchField(typed, search::type, search::close, FieldRoom)
         SearchResults(
-            results = results,
+            results = if (typed.isBlank()) Results() else results,
+            isCurrent = results.typed == typed,
+            listState = listState,
             listEnd = room.listEnd,
             onRoute = { route ->
                 // The way round the map shows it at rest.
                 val way = restingDirections(route.directions, compassWay(near = null))
                 shell.open(Destination.Route((way.firstOrNull() ?: route.directions.first()).id))
             },
-            onPlace = { shell.open(Destination.Place(it.hotspots.first().id)) },
+            onPlace = { shell.open(Destination.Place(it.box.id)) },
         )
     }
 }
@@ -77,11 +92,8 @@ internal fun PlaceCard(
             onBox = { shell.turnTo(Destination.Place(it)) },
             onSwitch = {
                 // The other way may leave from the box across the road.
-                val across = place.card.switchTo?.id
-                if (across == place.hotspot.id) {
-                    place.onFlip()
-                } else {
-                    across?.let { shell.turnTo(Destination.Place(it)) }
+                place.card.switchTo?.let {
+                    shell.turnTo(Destination.Place(it.id, isFlipped = !place.card.isTheWayBack))
                 }
             },
             onRoute = { shell.open(Destination.Route(it.id)) },

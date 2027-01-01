@@ -2,10 +2,7 @@ package ph.para.app.screen
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.para.app.shell.Destination
 import ph.para.app.shell.LineState
@@ -17,11 +14,9 @@ import ph.para.shared.model.Direction
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.PublishedMap
 
-/** @property onFlip shows its routes the other way round. */
 internal class OpenPlace(
     val hotspot: Hotspot,
     val card: HintuanCard,
-    val onFlip: () -> Unit,
 )
 
 /**
@@ -55,13 +50,12 @@ internal fun rememberOpened(
 ): Opened {
     val destination by shell.destination.collectAsStateWithLifecycle()
     val line by shell.line.collectAsStateWithLifecycle()
-    var isFlipped by rememberSaveable(destination) { mutableStateOf(false) }
     val place =
-        remember(destination, map, isFlipped) {
-            val hotspotId = (destination as? Destination.Place)?.hotspotId
-            map?.hotspots?.find { it.id == hotspotId }?.let { hotspot ->
-                val card = hintuanCard(hotspot, map, isWholePlace = false, isFlipped)
-                OpenPlace(hotspot, card, onFlip = { isFlipped = !card.isTheWayBack })
+        remember(destination, map) {
+            val open = destination as? Destination.Place
+            map?.hotspots?.find { it.id == open?.hotspotId }?.let { hotspot ->
+                val isFlipped = open?.isFlipped == true
+                OpenPlace(hotspot, hintuanCard(hotspot, map, isWholePlace = false, isFlipped))
             }
         }
     return remember(destination, line, map, place) {
