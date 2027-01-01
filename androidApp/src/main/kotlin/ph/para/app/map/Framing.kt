@@ -11,7 +11,8 @@ import androidx.compose.runtime.setValue
 
 /**
  * Whether the map shows the whole of what is open. Opening something leaves the map where the
- * commuter had it: the owner's rule on the website. They ask for the whole of it.
+ * commuter had it: the owner's rule on the website. They ask for the whole of it. Only a route
+ * opened from the routes near takes the map to the walk ([MapCameraViewModel.openNear]).
  */
 @Stable
 internal class Framing(

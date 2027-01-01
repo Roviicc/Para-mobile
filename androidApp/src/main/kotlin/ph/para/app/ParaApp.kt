@@ -60,6 +60,7 @@ import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
 import ph.para.app.usage.CardWatch
 import ph.para.app.usage.MapLoadWatch
+import ph.para.shared.domain.NearWay
 import ph.para.shared.model.PublishedMap
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
@@ -88,7 +89,6 @@ fun ParaApp(
     val near by nearby.near.collectAsStateWithLifecycle()
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
-    val shownSheet = sheets.glidingTo(sheets.shownFor(opened.destination, near, isSearching))
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
     val over = asked.takeUnless { it == Over.Filter && map == null }
@@ -102,7 +102,7 @@ fun ParaApp(
     BackHandler(enabled = isSearching, onBack = search::close)
 
     CommuterScreen(
-        sheet = shownSheet,
+        sheet = sheets.glidingTo(sheets.shownFor(opened.destination, near, isSearching)),
         credits = { Credits(map, mapCamera) },
         modifier = modifier,
         map = { room ->
@@ -131,7 +131,8 @@ fun ParaApp(
         notes = { Notes(published, state, opened, streets, ask, shell::retryLine) },
         news = { SlidingMessage(rememberFinishedNote()) },
         card = { isDocked ->
-            Cards(opened, trip, near, sheets, isDocked, shell, search, ask.locate) {
+            val onNear = { way: NearWay -> mapCamera.openNear(near, way, map?.hotspots.orEmpty()) }
+            Cards(opened, trip, near, sheets, isDocked, shell, search, ask.locate, onNear) {
                 val behind = rememberBehind(shell, map)
                 behind to rememberTrip(behind.direction, map, fares, where.where())
             }

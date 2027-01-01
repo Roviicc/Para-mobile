@@ -33,6 +33,7 @@ import ph.para.app.shell.Destination
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.OpenTrip
 import ph.para.app.trip.TripBody
+import ph.para.shared.domain.NearWay
 import ph.para.shared.domain.NearWayRow
 import ph.para.shared.model.Direction
 
@@ -48,6 +49,7 @@ internal fun OpenCard(
     shell: ShellViewModel,
     search: SearchViewModel,
     onLocate: () -> Unit,
+    onNear: (NearWay) -> Unit,
 ) {
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val openRoute = { direction: Direction -> shell.open(Destination.Route(direction.id)) }
@@ -58,7 +60,10 @@ internal fun OpenCard(
             } else if (near.cards.isEmpty()) {
                 ExploreCard(sheets.explore, isDocked, search::open, onLocate)
             } else {
-                val onWay = { row: NearWayRow -> openRoute(row.way.direction) }
+                val onWay = { row: NearWayRow ->
+                    onNear(row.way)
+                    openRoute(row.way.direction)
+                }
                 NearList(near, sheets.near, isDocked, lists.near, search::open, onWay)
             }
         }

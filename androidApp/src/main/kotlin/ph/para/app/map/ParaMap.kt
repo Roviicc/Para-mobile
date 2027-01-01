@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +34,8 @@ import ph.para.shared.model.LngLat
  * @param basemap null until it has come. Nothing is drawn without it.
  * @param room how much of it is covered, for where the app moves it to.
  * @param isFollowing keeps the camera on the commuter's dot.
+ * @param goal where the app takes the map by itself. Null while it is left alone.
+ * @param onSetOut the map is on its way to the goal.
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
  * @param onDrawn the streets are on the map, with the app's layers.
  * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
@@ -47,6 +50,8 @@ internal fun ParaMap(
     contents: MapContents,
     room: MapRoom,
     isFollowing: Boolean,
+    goal: CameraGoal?,
+    onSetOut: () -> Unit,
     opensAt: MapCamera?,
     onDrawn: () -> Unit,
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
@@ -86,6 +91,7 @@ internal fun ParaMap(
     }
     LaunchedEffect(style) { if (style != null) onDrawn() }
     MovedTo(mapView, contents, room, isFollowing)
+    TakenTo(mapView, goal, room, onSetOut)
 
     Box(modifier.tapsOnDot(camera, contents.commuter?.where?.at)) {
         AndroidView(
@@ -306,5 +312,25 @@ private fun MovedTo(
                 isStill,
             )
         }
+    }
+}
+
+/** Takes the map to a goal, once. */
+@Composable
+private fun TakenTo(
+    mapView: MapView,
+    goal: CameraGoal?,
+    room: MapRoom,
+    onSetOut: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val isStill = LocalIsStill.current
+    val currentRoom by rememberUpdatedState(room)
+    LaunchedEffect(mapView, goal) {
+        if (goal == null) return@LaunchedEffect
+        // Until the card it came with is measured, which says how much of the map is covered.
+        repeat(2) { withFrameNanos {} }
+        mapView.getMapAsync { it.goTo(goal, currentRoom.toPixels(density), density, isStill) }
+        onSetOut()
     }
 }

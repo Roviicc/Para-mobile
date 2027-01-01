@@ -51,6 +51,34 @@ private fun MapLibreMap.easeTo(
     if (ms == 0) moveCamera(update) else easeCamera(update, ms)
 }
 
+/** How close the map comes at most to take in a walk, as on the website. */
+private const val WALK_ZOOM = 16.0
+
+/** Goes where the app takes the map by itself. Nought is at once. */
+internal fun MapLibreMap.goTo(
+    goal: CameraGoal,
+    roomPx: DoubleArray,
+    density: Density,
+    isStill: Boolean,
+) {
+    when (goal) {
+        is CameraGoal.BackTo -> {
+            easeTo(goal.camera.toCameraPosition(roomPx), if (isStill) 0 else OVERVIEW_MS)
+        }
+
+        is CameraGoal.TakeIn -> {
+            val sight = sightIn(roomPx)
+            val (wide, tall) =
+                with(density) {
+                    val around = FRAME_ROOM.toPx() * 2
+                    (sight.width - around).toDp().value to (sight.height - around).toDp().value
+                }
+            val points = noCloserThan(WALK_ZOOM, goal.points, wide.toDouble(), tall.toDouble())
+            frame(points, roomPx, density, isFlown = false, isStill)
+        }
+    }
+}
+
 /** How much room is left round what is framed, for its labels too. */
 private val FRAME_ROOM = 56.dp
 

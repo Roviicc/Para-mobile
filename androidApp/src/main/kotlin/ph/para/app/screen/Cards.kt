@@ -16,11 +16,13 @@ import ph.para.app.sheet.peeksWith
 import ph.para.app.sheet.rememberBackPeek
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.OpenTrip
+import ph.para.shared.domain.NearWay
 
 /**
  * The open card, which Back closes. While a back swipe goes on it shrinks, over the card as Back
  * would show it. The map stays still, so that the commuter keeps their place on it.
  *
+ * @param onNear one of the routes near is opened, told before it is.
  * @param behind what Back would show, and its trip. Worked out only while it is looked at.
  */
 @Composable
@@ -33,11 +35,12 @@ internal fun Cards(
     shell: ShellViewModel,
     search: SearchViewModel,
     onLocate: () -> Unit,
+    onNear: (NearWay) -> Unit,
     behind: @Composable () -> Pair<Opened, OpenTrip?>,
 ) {
     val lists = rememberCardLists()
     val card = @Composable { shown: Opened, itsTrip: OpenTrip? ->
-        OpenCard(shown, itsTrip, near, sheets, lists, isDocked, shell, search, onLocate)
+        OpenCard(shown, itsTrip, near, sheets, lists, isDocked, shell, search, onLocate, onNear)
     }
     // With what is behind it, as a trip turned round may be the same as the one it was opened from.
     val under by shell.behind.collectAsStateWithLifecycle()

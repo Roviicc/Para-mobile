@@ -17,6 +17,7 @@ The website's animations are the design for the app's: the same times and curves
 - **The hand feels two things**: a light tick as a finger brings a sheet to its lowest or its full height, and Android's "confirm" as a download finishes with the app open, from Android 11. Taps on the map have none. They follow the phone's touch feedback setting, and stay with animations off.
 - **Nothing is pulled to refresh.** Pulling a list down at its top lowers its sheet, and the app asks for a newer map each time it comes to the front.
 - **The question before the offline map is removed** fades in. Cancel comes first and Remove stands at the far end, and neither answers a double tap's second tap.
+- **A route opened from the routes near** takes the map to the walk to it and the first 600 m of its way, as on the website, and back once no card is open. Any other way of opening a route leaves the map where it was. The website also draws the walk, which the app doesn't yet.
 - **The loader** stands in the middle of the part of the map in sight. The website's stands in the middle of the screen, where the app's first cards would cover it.
 
 ## What follows
