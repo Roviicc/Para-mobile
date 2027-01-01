@@ -17,6 +17,7 @@ import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
+import ph.para.app.design.LocalIsStill
 import ph.para.shared.model.LngLat
 
 /**
@@ -49,6 +50,7 @@ internal fun ParaMap(
 ) {
     val description = stringResource(R.string.map_description)
     val mapView = rememberMapView()
+    val camera = remember(mapView) { CameraWatch() }
     val currentOnCameraRest by rememberUpdatedState(onCameraRest)
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
@@ -75,7 +77,9 @@ internal fun ParaMap(
                     currentOnMoveByHand()
                 }
             }
+            camera.watch(map)
             map.addOnMapClickListener { place ->
+                camera.onTouch()
                 val finger = map.projection.toScreenLocation(place)
                 currentOnTap(map.routesUnder(finger, density.density))
                 true
@@ -85,16 +89,13 @@ internal fun ParaMap(
             map.uiSettings.isLogoEnabled = false
         }
     }
-    LaunchedEffect(mapView, opensAt != null) {
-        // A commuter who moved the map, or is being followed, before it was known stays there.
-        if (opensAt == null || hasMoved || isFollowing) return@LaunchedEffect
-        mapView.getMapAsync {
-            it.cameraPosition =
-                opensAt.toCameraPosition(currentRoom.toPixels(density))
-        }
-    }
+    OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
     val style = rememberStyle(mapView, basemap)
-    style?.let { Drawn(it, contents) }
+    style?.let {
+        Drawn(it, contents)
+        PoppingMarks(it, contents.marks)
+        FlowingChevrons(it, contents.lit, camera)
+    }
     LaunchedEffect(style) { if (style != null) onDrawn() }
     MovedTo(mapView, contents, room, isFollowing)
 
@@ -104,6 +105,27 @@ internal fun ParaMap(
         // On the view itself, in place of the words MapLibre gives it.
         update = { it.contentDescription = description },
     )
+}
+
+/**
+ * Opens the map at its place once that is known.
+ *
+ * @param isElsewhere a commuter who moved the map, or is being followed, before then stays there.
+ */
+@Composable
+private fun OpenedAt(
+    mapView: MapView,
+    camera: MapCamera?,
+    isElsewhere: Boolean,
+    room: MapRoom,
+) {
+    val density = LocalDensity.current
+    LaunchedEffect(mapView, camera != null) {
+        if (camera == null || isElsewhere) return@LaunchedEffect
+        mapView.getMapAsync {
+            it.cameraPosition = camera.toCameraPosition(room.toPixels(density))
+        }
+    }
 }
 
 /** The style on the map with the app's layers in it, or null until the map has drawn it. */
@@ -165,15 +187,31 @@ private fun MovedTo(
 ) {
     val density = LocalDensity.current
     val commuterAt = contents.commuter?.at
+    val isStill = LocalIsStill.current
+    // The room it last went to them in. Null while it is elsewhere.
+    var wentIn by remember(mapView) { mutableStateOf<MapRoom?>(null) }
     // Again as more of the map is covered, so that the card never hides the dot.
     LaunchedEffect(mapView, commuterAt, isFollowing, room) {
-        if (isFollowing && commuterAt != null) {
-            mapView.getMapAsync { it.goTo(commuterAt, room.toPixels(density)) }
+        val isThere = isFollowing && commuterAt != null
+        if (isThere) {
+            val ms = if (wentIn == room) FOLLOW_MS else TO_COMMUTER_MS
+            mapView.getMapAsync {
+                it.goTo(commuterAt, room.toPixels(density), if (isStill) 0 else ms)
+            }
         }
+        wentIn = room.takeIf { isThere }
     }
 
     LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {
         if (contents.framed == 0 || contents.frame.size < 2) return@LaunchedEffect
-        mapView.getMapAsync { it.frame(contents.frame, room.toPixels(density), density) }
+        mapView.getMapAsync {
+            it.frame(
+                contents.frame,
+                room.toPixels(density),
+                density,
+                isFlown = contents.isFrameFlownTo,
+                isStill,
+            )
+        }
     }
 }

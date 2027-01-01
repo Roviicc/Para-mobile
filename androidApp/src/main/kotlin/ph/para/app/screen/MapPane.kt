@@ -95,6 +95,7 @@ internal fun MapPane(
                             ?.let(::around)
                             .orEmpty(),
                     framed = framing.asked,
+                    isFrameFlownTo = trip == null,
                     commuter = whereabouts.where(),
                 ),
         room = room,
