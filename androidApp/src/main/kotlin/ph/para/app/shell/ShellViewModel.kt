@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -91,19 +93,28 @@ class ShellViewModel(
             is Destination.Route -> {
                 flow {
                     emit(LineState.Loading)
-                    emit(readLine(open.directionId))
+                    readLine(open.directionId)
                 }
             }
         }
 
-    private suspend fun readLine(directionId: String): LineState =
-        try {
-            LineState.Ready(directionId, source.lineFile(directionId))
-        } catch (_: FileUnavailableException) {
-            LineState.Failed
-        } catch (_: RefusedFileException) {
-            LineState.Failed
-        }
+    /** A line that failed is asked for again by the commuter, but one refused comes by itself. */
+    private suspend fun FlowCollector<LineState>.readLine(directionId: String) {
+        do {
+            val askAgainIn =
+                try {
+                    emit(LineState.Ready(directionId, source.lineFile(directionId)))
+                    null
+                } catch (none: FileUnavailableException) {
+                    emit(LineState.Failed)
+                    none.askAgainIn
+                } catch (_: RefusedFileException) {
+                    emit(LineState.Failed)
+                    null
+                }
+            askAgainIn?.let { delay(it) }
+        } while (askAgainIn != null)
+    }
 
     private fun setOpened(now: List<Destination>) {
         opened.value = now

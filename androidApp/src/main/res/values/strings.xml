@@ -14,6 +14,7 @@
     <string name="map_empty_why">Try again in a little while.</string>
     <string name="map_unavailable">The routes could not load</string>
     <string name="map_unavailable_why">Check your connection and try again.</string>
+    <string name="map_busy_why">Too many phones are asking at once. Para will try again by itself in about a minute.</string>
     <string name="map_too_new">This map needs a newer Para</string>
     <string name="map_too_new_why">Update the app to see it.</string>
     <string name="map_unreadable">The routes could not be read</string>

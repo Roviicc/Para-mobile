@@ -30,6 +30,9 @@ enum class MapFailure {
     /** No answer, and no copy kept. Asking again may help. */
     Unavailable,
 
+    /** The site is asked too often, and no copy is kept. The app asks again by itself. */
+    Busy,
+
     /** The map is for a newer version of the app. Only an update helps. */
     TooNew,
 

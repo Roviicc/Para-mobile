@@ -11,6 +11,8 @@ import ph.para.shared.domain.FareTables
 import ph.para.shared.domain.Fares
 import ph.para.shared.domain.NoFareTables
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 /**
  * The one place that asks for what a ride costs.
@@ -20,14 +22,16 @@ import kotlin.concurrent.Volatile
  * @param shipped the text of the copy inside the app, for a phone that has not reached the network
  *   yet. Any good copy that was fetched wins over it, after an update of the app too.
  * @param dispatcher what files are read on. Never the main thread's.
+ * @param time what a refused file's wait is measured by.
  */
 public class FareSource(
     client: HttpClient,
     store: MapFileStore,
     private val shipped: suspend () -> String,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    time: TimeSource = TimeSource.Monotonic,
 ) {
-    private val files = MapFiles(client, store)
+    private val files = MapFiles(client, store, time)
 
     /** The newest the site gave, for a phone too full to keep it: its copy may be older than this. */
     @Volatile
@@ -54,6 +58,9 @@ public class FareSource(
             files.keep(url, toKeep)
             emit(Fares(answer.value))
         }.flowOn(dispatcher)
+
+    /** How long until the site may be asked again, as it refused the last asking, or null. */
+    public fun refusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.FARES_URL)
 
     /** A build whose own copy is broken still shows the map. A test keeps it from shipping. */
     private suspend fun shippedTables(): FareTables {

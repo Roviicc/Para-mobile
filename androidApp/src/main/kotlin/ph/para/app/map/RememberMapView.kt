@@ -5,7 +5,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapView
 
 /** MapLibre's own view, which lives as the screen does. */
@@ -15,7 +14,7 @@ internal fun rememberMapView(): MapView {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView =
         remember(context) {
-            MapLibre.getInstance(context)
+            startMapLibre(context)
             MapView(context)
         }
 

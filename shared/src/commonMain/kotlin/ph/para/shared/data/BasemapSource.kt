@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import ph.para.shared.model.MapLandmark
+import kotlin.time.TimeSource
 
 /**
  * The one place that asks for what lies under the routes: the basemap's style, and the landmarks
@@ -15,13 +16,15 @@ import ph.para.shared.model.MapLandmark
  * @param client the app's own, with its platform's engine. Open for as long as this is used.
  * @param store where the copies are kept.
  * @param dispatcher what files are read on. Never the main thread's.
+ * @param time what a refused file's wait is measured by.
  */
 public class BasemapSource(
     client: HttpClient,
     store: MapFileStore,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    time: TimeSource = TimeSource.Monotonic,
 ) {
-    private val files = MapFiles(client, store)
+    private val files = MapFiles(client, store, time)
 
     /**
      * A style, as JSON: the server's, or the kept copy when the server gives none in time.

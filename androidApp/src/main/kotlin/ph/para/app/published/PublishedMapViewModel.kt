@@ -43,19 +43,19 @@ class PublishedMapViewModel(
 
     private fun ask() {
         if (state.value is MapState.Failed) mutableState.value = MapState.Loading
-        asking =
-            viewModelScope.launch {
-                try {
-                    source.map().collect { mutableState.value = stateOf(it, state.value) }
-                } catch (_: FileUnavailableException) {
-                    mutableState.value = withoutAnAnswer(state.value)
-                } catch (_: MapTooNewException) {
-                    mutableState.value = MapState.Failed(MapFailure.TooNew)
-                } catch (_: UnreadableFileException) {
-                    mutableState.value = MapState.Failed(MapFailure.Unreadable)
-                }
-            }
+        asking = viewModelScope.launch { untilAnswered(source::mapRefusedFor, ::askOnce) }
     }
+
+    private suspend fun askOnce() =
+        try {
+            source.map().collect { mutableState.value = stateOf(it, state.value) }
+        } catch (none: FileUnavailableException) {
+            mutableState.value = withoutAnAnswer(state.value, isRefused = none.askAgainIn != null)
+        } catch (_: MapTooNewException) {
+            mutableState.value = MapState.Failed(MapFailure.TooNew)
+        } catch (_: UnreadableFileException) {
+            mutableState.value = MapState.Failed(MapFailure.Unreadable)
+        }
 
     private fun stateOf(
         loaded: LoadedMap,
@@ -70,11 +70,22 @@ class PublishedMapViewModel(
     }
 
     /** A phone that could keep no copy at all still has the map it is showing. */
-    private fun withoutAnAnswer(shown: MapState): MapState =
+    private fun withoutAnAnswer(
+        shown: MapState,
+        isRefused: Boolean,
+    ): MapState =
         when (shown) {
-            is MapState.Ready -> readyState(shown.map, Freshness.NotRefreshed)
-            MapState.Empty -> shown
-            MapState.Loading, is MapState.Failed -> MapState.Failed(MapFailure.Unavailable)
+            is MapState.Ready -> {
+                readyState(shown.map, Freshness.NotRefreshed)
+            }
+
+            MapState.Empty -> {
+                shown
+            }
+
+            MapState.Loading, is MapState.Failed -> {
+                MapState.Failed(if (isRefused) MapFailure.Busy else MapFailure.Unavailable)
+            }
         }
 
     private fun readyState(

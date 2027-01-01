@@ -47,7 +47,10 @@ class FaresViewModel(
     /** Asks whether the fares changed, each time the app comes to the front, as the map does. */
     fun refresh() {
         if (asking?.isActive == true) return
-        asking = viewModelScope.launch { source.fares().collect { fares.value = it } }
+        asking =
+            viewModelScope.launch {
+                untilAnswered(source::refusedFor) { source.fares().collect { fares.value = it } }
+            }
     }
 
     private fun days(): Flow<String> =

@@ -41,6 +41,11 @@ internal fun mapMessage(
                     problem(R.string.map_unavailable, R.string.map_unavailable_why, tryAgain)
                 }
 
+                // The app asks again by itself, and sooner would only be refused.
+                MapFailure.Busy -> {
+                    problem(R.string.map_unavailable, R.string.map_busy_why)
+                }
+
                 // Asking again can't make this app newer.
                 MapFailure.TooNew -> {
                     problem(R.string.map_too_new, R.string.map_too_new_why)

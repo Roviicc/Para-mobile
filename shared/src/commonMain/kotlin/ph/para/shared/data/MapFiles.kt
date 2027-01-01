@@ -10,7 +10,9 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** How long the site has to answer before a kept copy is used in its place. */
 internal val ANSWER_WITHIN = 3.seconds
@@ -36,10 +38,15 @@ internal sealed interface Answer<out T> {
         val toKeep: KeptFile?,
     ) : Answer<T>
 
-    /** No network, a server's error, or a page in place of the file. */
+    /**
+     * No network, a server's error, a page in place of the file, or a server asked too often.
+     *
+     * @property askAgainIn how long a server that refused is left alone. Null when none did.
+     */
     class None(
         val reason: String,
         val cause: Throwable? = null,
+        val askAgainIn: Duration? = null,
     ) : Answer<Nothing>
 }
 
@@ -47,7 +54,13 @@ internal sealed interface Answer<out T> {
 internal class MapFiles(
     private val client: HttpClient,
     private val store: MapFileStore,
+    time: TimeSource,
 ) {
+    private val refusals = Refusals(time)
+
+    /** How long a file is not to be asked for, as its server refused it. Null when it may be. */
+    fun refusedFor(url: String): Duration? = refusals.waitFor(url)
+
     /** The copy kept of a file. Null when there is none, or this build can't read it. */
     suspend fun <T> kept(
         url: String,
@@ -64,7 +77,8 @@ internal class MapFiles(
     }
 
     /**
-     * Asks whether the file changed since `kept`.
+     * Asks whether the file changed since `kept`. One its server has refused is not asked for until
+     * its wait is over, whoever wants it.
      *
      * @throws RefusedFileException when it is JSON, but not a file this build takes.
      */
@@ -73,10 +87,23 @@ internal class MapFiles(
         kept: Kept<T>?,
         read: (JsonObject) -> T,
     ): Answer<T> {
-        val response =
+        val refusedFor = refusedFor(url)
+        return if (refusedFor != null) {
+            refused(url, refusedFor)
+        } else {
             attempt { request(url, kept?.etag) }
-                .getOrElse { return Answer.None("$url did not answer", it) }
-        return when {
+                .map { answerFrom(it, url, kept, read) }
+                .getOrElse { Answer.None("$url did not answer", it) }
+        }
+    }
+
+    private fun <T> answerFrom(
+        response: Response,
+        url: String,
+        kept: Kept<T>?,
+        read: (JsonObject) -> T,
+    ): Answer<T> =
+        when {
             response.status == HttpStatusCode.NotModified && kept != null -> {
                 Answer.Fresh(kept.value, toKeep = null)
             }
@@ -85,11 +112,15 @@ internal class MapFiles(
                 fresh(url, response, read)
             }
 
+            response.status == HttpStatusCode.TooManyRequests -> {
+                refusals.add(url, response.retryAfter)
+                refused(url, refusedFor(url))
+            }
+
             else -> {
                 Answer.None("$url answered ${response.status}")
             }
         }
-    }
 
     /**
      * The file as it is now, or the kept copy when there is no answer in time.
@@ -132,9 +163,15 @@ internal class MapFiles(
         attempt { store.write(url, file) }
     }
 
+    private fun refused(
+        url: String,
+        askAgainIn: Duration?,
+    ) = Answer.None("$url is asked for too often", askAgainIn = askAgainIn)
+
     private class Response(
         val status: HttpStatusCode,
         val file: KeptFile,
+        val retryAfter: String?,
     )
 
     private suspend fun request(
@@ -148,7 +185,7 @@ internal class MapFiles(
                 etag?.let { header(HttpHeaders.IfNoneMatch, it) }
             }
         val file = KeptFile(response.bodyAsText(), response.headers[HttpHeaders.ETag])
-        return Response(response.status, file)
+        return Response(response.status, file, response.headers[HttpHeaders.RetryAfter])
     }
 
     private fun <T> fresh(
@@ -182,4 +219,4 @@ internal suspend fun <T> attempt(block: suspend () -> T): Result<T> =
     }
 
 internal fun unavailable(answer: Answer.None) =
-    FileUnavailableException(answer.reason, answer.cause)
+    FileUnavailableException(answer.reason, answer.cause, answer.askAgainIn)
