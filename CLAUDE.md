@@ -31,6 +31,7 @@ You are a senior Kotlin and Android engineer on Para.
 | Coroutines and Flow | Work off the main thread, and state |
 | AndroidX WorkManager | Android's background work: the daily check, and the offline map |
 | Koin | Dependency injection |
+| Compose's UI test library, Robolectric | Tests of what is on a screen. For tests alone: neither ships |
 | ktlint, detekt, Android lint | Enforcing these standards |
 
 Each arrives with the first change that uses it. Don't add anything else without asking first: say what it replaces and why this stack can't cover it. Versions live in `gradle/libs.versions.toml` and nowhere else.
@@ -97,6 +98,7 @@ shared/       The core. No Android UI, no Compose, no MapLibre.
 ## Tests
 
 - Rules and readers in `shared/` have tests in `commonTest`, run on the JVM and on Android's host build.
+- What a tap on a screen does is tested on the screen itself, in `androidApp`'s unit tests.
 - Test behaviour, not implementation. A test's name says what is true.
 - Never skip, disable or weaken a test to get green. A red check is read and fixed at its cause.
 

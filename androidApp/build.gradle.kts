@@ -38,6 +38,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Robolectric draws the app's own screens in a plain test, and so needs its strings and pictures.
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     lint {
         warningsAsErrors = true
         // A new release of a library must not turn an unrelated pull request red.
@@ -67,13 +70,21 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.okhttp)
 
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.robolectric)
 }
 
-// ShippedFaresTest reads both copies of the fares as files.
 tasks.withType<Test>().configureEach {
+    // Robolectric stands in for Android's own part of Java, which Java 21 keeps closed.
+    jvmArgs(
+        "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+        "--add-opens=java.base/java.io=ALL-UNNAMED",
+    )
+    // ShippedFaresTest reads both copies of the fares as files.
     inputs
         .files(
             "src/main/assets/published/fares.v1.json",
