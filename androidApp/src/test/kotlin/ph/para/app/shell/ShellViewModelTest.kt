@@ -1,0 +1,136 @@
+package ph.para.app.shell
+
+import androidx.lifecycle.SavedStateHandle
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import ph.para.app.MemoryStore
+import ph.para.shared.data.PublishedMapSource
+import ph.para.shared.model.Line
+import ph.para.shared.model.LngLat
+import java.io.IOException
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ShellViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private var isOnline = true
+
+    @BeforeTest
+    fun useTheTestsClock() = Dispatchers.setMain(dispatcher)
+
+    @AfterTest
+    fun putMainBack() = Dispatchers.resetMain()
+
+    /** A site where each direction's line starts at its own number of degrees. */
+    private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()): ShellViewModel {
+        val engine =
+            MockEngineConfig().apply {
+                dispatcher = this@ShellViewModelTest.dispatcher
+                addHandler { request ->
+                    if (!isOnline) throw IOException("No network")
+                    val id =
+                        request.url.segments
+                            .last()
+                            .removeSuffix(".json")
+                    respond(
+                        """{"schema":2,"id":"$id",""" +
+                            """"shape":{"type":"LineString","coordinates":[[$id,14],[121,15]]}}""",
+                    )
+                }
+            }
+        val source = PublishedMapSource(HttpClient(MockEngine(engine)), MemoryStore(), dispatcher)
+        return ShellViewModel(savedState, source)
+    }
+
+    private fun lineFrom(lng: Double) =
+        LineState.Ready(Line(listOf(LngLat(lng, 14.0), LngLat(121.0, 15.0))))
+
+    private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
+
+    /** Listens to the line as the screen does. */
+    private fun TestScope.show(viewModel: ShellViewModel) {
+        backgroundScope.launch { viewModel.line.collect {} }
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun theAppOpensAtTheRoutes() =
+        test {
+            assertEquals(Destination.Routes, viewModel().destination.value)
+        }
+
+    @Test
+    fun backGoesTheWayTheCommuterCame() =
+        test {
+            val viewModel = viewModel()
+            viewModel.open(Destination.Route("120"))
+            viewModel.open(Destination.Route("119"))
+            advanceUntilIdle()
+            assertEquals(Destination.Route("119"), viewModel.destination.value)
+            viewModel.back()
+            advanceUntilIdle()
+            assertEquals(Destination.Route("120"), viewModel.destination.value)
+            viewModel.back()
+            viewModel.back()
+            advanceUntilIdle()
+            assertEquals(Destination.Routes, viewModel.destination.value)
+        }
+
+    @Test
+    fun whatWasOpenIsOpenAgainAfterAndroidClosedTheApp() =
+        test {
+            val savedState = SavedStateHandle()
+            viewModel(savedState).open(Destination.Route("120"))
+            assertEquals(Destination.Route("120"), viewModel(savedState).destination.value)
+        }
+
+    @Test
+    fun savedStateOfAnotherVersionOpensAtTheRoutes() =
+        test {
+            val savedState = SavedStateHandle(mapOf("opened" to """[{"type":"gone"}]"""))
+            assertEquals(Destination.Routes, viewModel(savedState).destination.value)
+        }
+
+    @Test
+    fun theLineIsTheOpenRoutes() =
+        test {
+            val viewModel = viewModel()
+            show(viewModel)
+            assertEquals(LineState.Loading, viewModel.line.value)
+            viewModel.open(Destination.Route("120"))
+            advanceUntilIdle()
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+            viewModel.open(Destination.Route("119"))
+            advanceUntilIdle()
+            assertEquals(lineFrom(119.0), viewModel.line.value)
+        }
+
+    @Test
+    fun aLineThatDidNotComeCanBeTriedAgain() =
+        test {
+            val viewModel = viewModel()
+            show(viewModel)
+            isOnline = false
+            viewModel.open(Destination.Route("120"))
+            advanceUntilIdle()
+            assertEquals(LineState.Failed, viewModel.line.value)
+            isOnline = true
+            viewModel.retryLine()
+            advanceUntilIdle()
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+        }
+}

@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import ph.para.app.MemoryStore
 import ph.para.shared.data.Freshness
 import ph.para.shared.data.KeptFile
 import ph.para.shared.data.MapFileStore
@@ -33,23 +34,6 @@ import kotlin.time.Instant
 private const val INDEX = PublishedMapAddresses.INDEX_URL
 
 private val now = Instant.parse("2027-01-04T02:00:00Z")
-
-/** The phone's storage. A full one keeps nothing. */
-private class MemoryStore(
-    private val isFull: Boolean = false,
-) : MapFileStore {
-    val files = mutableMapOf<String, KeptFile>()
-
-    override suspend fun read(url: String): KeptFile? = files[url]
-
-    override suspend fun write(
-        url: String,
-        file: KeptFile,
-    ) {
-        if (isFull) throw IOException("No space left on device")
-        files[url] = file
-    }
-}
 
 private fun index(
     publishedAt: String,

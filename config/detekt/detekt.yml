@@ -1,5 +1,8 @@
 # Added to detekt's own defaults. ktlint owns formatting, detekt owns the rest.
 complexity:
+  LongParameterList:
+    # State comes into a composable as parameters, and events go out as callbacks.
+    ignoreAnnotated: ['Composable']
   TooManyFunctions:
     # detekt's own list of test folders, which doesn't know androidHostTest.
     excludes: ['**/*Test/**', '**/test/**']

@@ -5,6 +5,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.published.PublishedMapViewModel
+import ph.para.app.shell.ShellViewModel
 import ph.para.shared.data.FolderMapFileStore
 import ph.para.shared.data.MapFileStore
 import ph.para.shared.data.PublishedMapSource
@@ -25,4 +26,5 @@ val appModule =
 
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
         viewModel { MapCameraViewModel() }
+        viewModel { ShellViewModel(savedState = get(), source = get()) }
     }
