@@ -1,5 +1,8 @@
 package ph.para.app
 
+import android.content.res.AssetManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -12,17 +15,21 @@ import ph.para.app.map.BasemapDressing
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.near.NearViewModel
+import ph.para.app.published.FaresViewModel
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.search.SearchViewModel
 import ph.para.app.shell.ShellViewModel
 import ph.para.shared.data.BasemapSource
+import ph.para.shared.data.FareSource
 import ph.para.shared.data.FolderMapFileStore
 import ph.para.shared.data.MapFileStore
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.androidHttpClient
-import ph.para.shared.domain.Fares
 import java.io.File
 import kotlin.time.Clock
+
+/** The fares as they were when the app was built, copied from Para (parity-fixtures/README.md). */
+private const val SHIPPED_FARES = "published/fares.v1.json"
 
 /** What the app is made of. One of each, for as long as the app runs, but for the view models. */
 val appModule =
@@ -36,14 +43,26 @@ val appModule =
         single { androidHttpClient() }
         single { PublishedMapSource(client = get(), store = get()) }
         single { BasemapSource(client = get(), store = get()) }
+        single {
+            val assets = androidContext().assets
+            FareSource(
+                client = get(),
+                store = get(),
+                shipped = { withContext(Dispatchers.IO) { assets.textOf(SHIPPED_FARES) } },
+            )
+        }
         single<BasemapDressing> { BasemapAssets(androidContext().assets) }
 
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
+        viewModel { FaresViewModel(source = get()) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
         viewModel { SearchViewModel(savedState = get()) }
-        viewModel { NearViewModel(fares = Fares(), clock = Clock.System) }
+        viewModel { NearViewModel(clock = Clock.System) }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), dressing = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }
     }
+
+private fun AssetManager.textOf(path: String): String =
+    open(path).bufferedReader().use { it.readText() }

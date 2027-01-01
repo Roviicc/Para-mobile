@@ -10,15 +10,17 @@ import ph.para.shared.model.PublishedMap
 /** A published file this build does not take. */
 public sealed class RefusedFileException(
     message: String,
-) : Exception(message)
+    cause: Throwable? = null,
+) : Exception(message, cause)
 
-/** The map was published for a newer version of the app. Only an update of the app reads it. */
+/** The map, or the fares, were published for a newer version of the app. Only an update of the app reads it. */
 public class MapTooNewException : RefusedFileException("The map is for a newer version of the app")
 
 /** A file that is not what its address should hold. */
 public class UnreadableFileException(
     message: String,
-) : RefusedFileException(message)
+    cause: Throwable? = null,
+) : RefusedFileException(message, cause)
 
 /** A row this build can't read, and why. */
 private class SkippedRow(

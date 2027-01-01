@@ -10,6 +10,7 @@ import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
 import ph.para.shared.model.Route
 import ph.para.shared.model.TransportMode
+import ph.para.shared.parity.ParityFares
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -76,7 +77,7 @@ class TripCardTest {
                 links = emptyList(),
                 skipped = 0,
             )
-        return tripCard(Trip(opened, map), map, Fares(), date = "2027-01-01")
+        return tripCard(Trip(opened, map), map, ParityFares.published, date = "2027-01-01")
     }
 
     private fun hotspot(
@@ -101,7 +102,7 @@ class TripCardTest {
         val card = cardOf(jeep)
         assertEquals("Recto" to "Baclaran", card.from to card.to)
         assertEquals("9.3km", card.distance)
-        assertTrue(card.fare is TripFare.Pesos)
+        assertTrue(card.fare is RideFare.Pesos)
         assertTrue(card.estimate != null)
         assertNull(card.bound)
     }
@@ -139,7 +140,7 @@ class TripCardTest {
         val ferry =
             direction("5", "Pinagbuhatan → Escolta", "a", "b").on(TransportMode.Ferry, "PRFS")
         val card = cardOf(ferry)
-        assertEquals(TripFare.Free, card.fare)
+        assertEquals(RideFare.Free, card.fare)
         assertEquals(LineNote.FerryHours, card.note)
     }
 

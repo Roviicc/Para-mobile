@@ -77,6 +77,11 @@ internal abstract class ReadOnlySerializer<T : Any>(
 /** A number, never a quoted one, which kotlinx.serialization would take. */
 internal object StrictNumber : ReadOnlySerializer<Double>("a number", { it.numberOrNull() })
 
+/** A whole number from nought up, never a quoted one. */
+internal object WholeNumber : ReadOnlySerializer<Int>("a whole number", { element ->
+    element.numberOrNull()?.takeIf { it >= 0 && it <= Int.MAX_VALUE && it % 1 == 0.0 }?.toInt()
+})
+
 /** `true` or `false`, never quoted, which kotlinx.serialization would take. */
 internal object StrictBoolean : ReadOnlySerializer<Boolean>("true or false", { element ->
     (element as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBooleanStrictOrNull()

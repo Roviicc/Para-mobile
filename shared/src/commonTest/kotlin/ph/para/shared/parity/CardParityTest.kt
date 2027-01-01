@@ -162,7 +162,7 @@ class CardParityTest {
                     .direction.route.mode
             return card
                 .replace("|${livery.name}", "|${livery.onTheWebsite}")
-                .replace("|${mode.name}", "|${mode.inFile}")
+                .replace("|${mode.name}", "|${mode.code}")
         }
 
     private val Livery.onTheWebsite: String

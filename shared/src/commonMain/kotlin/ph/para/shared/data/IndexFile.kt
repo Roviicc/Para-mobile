@@ -22,40 +22,10 @@ import ph.para.shared.model.TransportMode
  * the glossary's. A field with no default must be there, even when it may be null.
  */
 
-@Serializable
-internal enum class ModeInFile(
-    val mode: TransportMode,
-) {
-    @SerialName("jeepney")
-    Jeepney(TransportMode.Jeepney),
-
-    @SerialName("e_jeepney")
-    EJeepney(TransportMode.EJeepney),
-
-    @SerialName("uv_express")
-    UvExpress(TransportMode.UvExpress),
-
-    @SerialName("bus")
-    Bus(TransportMode.Bus),
-
-    @SerialName("p2p")
-    P2p(TransportMode.P2p),
-
-    @SerialName("tricycle")
-    Tricycle(TransportMode.Tricycle),
-
-    @SerialName("lrt")
-    Lrt(TransportMode.Lrt),
-
-    @SerialName("mrt")
-    Mrt(TransportMode.Mrt),
-
-    @SerialName("ferry")
-    Ferry(TransportMode.Ferry),
-
-    @SerialName("busway")
-    Busway(TransportMode.Busway),
-}
+/** A vehicle this build does not know refuses its row. */
+internal object ModeSerializer : ReadOnlySerializer<TransportMode>("a mode", { element ->
+    TransportMode.entries.find { it.code == element.textOrNull() }
+})
 
 @Serializable
 internal enum class ConfidenceInFile(
@@ -84,7 +54,8 @@ internal data class RouteRow(
     val id: String,
     val signboard: String?,
     @SerialName("long_name") val longName: String?,
-    val mode: ModeInFile,
+    @Serializable(with = ModeSerializer::class)
+    val mode: TransportMode,
     @SerialName("fare_note") val fareNote: String?,
     @SerialName("head_stop_id") val headStopId: String?,
     @SerialName("tail_stop_id") val tailStopId: String?,
@@ -110,7 +81,7 @@ internal data class RouteRow(
             id = id,
             signboard = signboard,
             longName = longName,
-            mode = mode.mode,
+            mode = mode,
             fareNote = fareNote,
             headHotspotId = headStopId,
             tailHotspotId = tailStopId,

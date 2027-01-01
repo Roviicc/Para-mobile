@@ -28,6 +28,7 @@ import ph.para.app.notices.Message
 import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
 import ph.para.app.notices.mapMessage
+import ph.para.app.published.FaresViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.screen.CommuterScreen
@@ -51,6 +52,7 @@ import ph.para.shared.model.PublishedMap
 fun ParaApp(
     modifier: Modifier = Modifier,
     published: PublishedMapViewModel = koinViewModel(),
+    priced: FaresViewModel = koinViewModel(),
     mapCamera: MapCameraViewModel = koinViewModel(),
     shell: ShellViewModel = koinViewModel(),
     location: LocationViewModel = koinViewModel(),
@@ -60,11 +62,12 @@ fun ParaApp(
     search: SearchViewModel = koinViewModel(),
 ) {
     val state by published.state.collectAsStateWithLifecycle()
+    val fares by priced.fares.collectAsStateWithLifecycle()
     val picks by filter.picks.collectAsStateWithLifecycle()
     val map = (state as? MapState.Ready)?.map
     val opened = rememberOpened(shell, map)
     val where by location.state.collectAsStateWithLifecycle()
-    val trip = rememberTrip(opened.direction, map, where.where())
+    val trip = rememberTrip(opened.direction, map, fares, where.where())
     val framing = rememberFraming(opened.destination)
     val near by nearby.near.collectAsStateWithLifecycle()
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
@@ -72,10 +75,7 @@ fun ParaApp(
     var isFiltering by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLocationAsk(location)
 
-    LifecycleStartEffect(published) {
-        published.refresh()
-        onStopOrDispose {}
-    }
+    AskedOnStart(published, priced)
     LaunchedEffect(map, picks) { search.show(map, picks) }
     BackHandler(enabled = isSearching, onBack = search::close)
     // Each after the one it lies over, so that Back closes the newest first.
@@ -89,6 +89,7 @@ fun ParaApp(
         map = { room ->
             MapPane(
                 map = map,
+                fares = fares,
                 opened = opened,
                 picks = picks,
                 room = room,
@@ -119,6 +120,19 @@ fun ParaApp(
                 null
             },
     )
+}
+
+/** Each time the app comes to the front, the site is asked whether its files changed. */
+@Composable
+private fun AskedOnStart(
+    published: PublishedMapViewModel,
+    priced: FaresViewModel,
+) {
+    LifecycleStartEffect(published, priced) {
+        published.refresh()
+        priced.refresh()
+        onStopOrDispose {}
+    }
 }
 
 @Composable

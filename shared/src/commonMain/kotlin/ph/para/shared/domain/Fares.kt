@@ -1,21 +1,14 @@
 package ph.para.shared.domain
 
 import ph.para.shared.model.Direction
-import ph.para.shared.model.RailLine
-import ph.para.shared.model.TransportMode
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 private const val METRES_PER_KM = 1000
-private const val CENTAVOS_PER_PESO = 100
-private const val ROUND_TO_CENTAVOS = 25
-
-/** What is left of a road fare after the 20% off for students, seniors and PWDs. */
-private const val DISCOUNTED_PART = 0.8
+private const val WHOLE_PERCENT = 100
 
 private const val MANILA_HOURS_AHEAD = 8
 private const val DATE_LENGTH = 10
@@ -30,13 +23,40 @@ public data class Fare(
     val discounted: String,
 )
 
-/** What a ride costs, by the tables it is given. */
-public class Fares(
-    private val tables: FareTables = FaresInCode,
+/** What a ride costs. A ride with no fare has none of these. */
+public sealed interface RideFare {
+    /** Nobody pays for it. */
+    public data object Free : RideFare
+
+    public data class Pesos(
+        val fare: Fare,
+    ) : RideFare
+}
+
+/**
+ * A ride to price: on a line priced by its stations by those alone, and on any other by its metres.
+ *
+ * @property mode the published files' word for it.
+ * @property line the route's line, `LRT-1`, or null for a route of no line.
+ * @property from the station it starts at, as the map names it. Null where there is none.
+ * @property date the day of the ride in Manila.
+ */
+public data class PricedRide(
+    val mode: String,
+    val line: String?,
+    val metres: Double,
+    val from: String?,
+    val to: String?,
+    val date: String,
+)
+
+/** What a ride costs, by the tables it is given. Equal to any other with the same tables. */
+public data class Fares(
+    private val tables: FareTables,
 ) {
     /**
-     * A ride's fare on a direction: a train's by the stations it runs between, as the timeline
-     * names them, any other's by its metres. Null when nothing prices it.
+     * A ride's fare on a direction, between two places as the timeline names them. Null when
+     * nothing prices it.
      */
     public fun ofRide(
         direction: Direction,
@@ -44,88 +64,83 @@ public class Fares(
         from: String?,
         to: String?,
         date: String,
-    ): Fare? =
-        railLineOf(direction)?.let { byStation(it, from, to, date) }
-            ?: byDistance(direction.route.mode, metres, date)
+    ): RideFare? {
+        val route = direction.route
+        return of(PricedRide(route.mode.code, route.routeCode, metres, from, to, date))
+    }
 
-    /**
-     * The fare for `metres` by road. Nobody has published whether a part of a kilometre counts, so
-     * it is a range, from not counting it to counting it whole.
-     */
-    public fun byDistance(
-        mode: TransportMode,
-        metres: Double,
-        date: String,
-    ): Fare? {
-        val rule = tables.roadRules(mode).lastOrNull { it.from <= date } ?: return null
-        val km = metres / METRES_PER_KM
-        val low = exactCentavos(floor(km).toInt(), rule)
-        val high = exactCentavos(ceil(km).toInt(), rule)
-        return Fare(
-            regular = pesoRange(rounded(low.toDouble()), rounded(high.toDouble())),
-            // Taken before the rounding, as LTFRB's guides have it.
-            discounted =
-                pesoRange(rounded(low * DISCOUNTED_PART), rounded(high * DISCOUNTED_PART)),
-        )
+    /** What the ride costs, or null when nothing prices it. */
+    public fun of(ride: PricedRide): RideFare? {
+        if (tables.isFree(ride.mode)) return RideFare.Free
+        val stations = ride.line?.let(tables::stationFares)
+        val fare =
+            if (stations != null) {
+                // Never by its metres, even where its stations say nothing.
+                byStation(stations, ride)
+            } else {
+                byDistance(ride)
+            }
+        return fare?.let(RideFare::Pesos)
     }
 
     /**
-     * The fare between two stations of a train line, by any of their names: a range from the beep
-     * card's to the single journey ticket's. Null for a station the line does not have, for the
-     * same one twice, and for a date before the tables or the discount start.
+     * Nobody has published whether a part of a kilometre counts, so the fare is a range, from not
+     * counting it to counting it whole.
      */
-    public fun byStation(
-        line: RailLine,
-        from: String?,
-        to: String?,
-        date: String,
-    ): Fare? {
-        val start = from?.let { stationIndex(line, it) }
-        val end = to?.let { stationIndex(line, it) }
-        if (start == null || end == null || start == end) return null
-        return tables
-            .railTables(line)
-            .lastOrNull { it.from == null || it.from <= date }
-            ?.takeIf { date >= it.discountFrom }
-            ?.fareBetween(start, end, date)
-    }
-}
-
-private fun RailFareTable.fareBetween(
-    start: Int,
-    end: Int,
-    date: String,
-): Fare {
-    val card = cardPesos[start][end]
-    val ticket = ticketPesos[start][end]
-    val discounted = halfFare(card, ticket, halving)
-    val isHalfForAll = halfForAllFrom != null && date >= halfForAllFrom
-    val full = pesoRange(card * CENTAVOS_PER_PESO, ticket * CENTAVOS_PER_PESO)
-    return Fare(regular = if (isHalfForAll) discounted else full, discounted = discounted)
-}
-
-private fun exactCentavos(
-    km: Int,
-    rule: RoadFareRule,
-): Int = rule.minimumCentavos + rule.centavosPerKm * max(0, km - rule.minimumKm)
-
-private fun rounded(centavos: Double): Int =
-    (centavos / ROUND_TO_CENTAVOS).roundToInt() * ROUND_TO_CENTAVOS
-
-private fun halfFare(
-    cardPesos: Int,
-    ticketPesos: Int,
-    halving: Halving,
-): String =
-    when (halving) {
-        Halving.CardExactTicketUp -> {
+    private fun byDistance(ride: PricedRide): Fare? {
+        val rule =
+            tables.distanceRules(ride.mode).lastOrNull { it.from <= ride.date } ?: return null
+        val km = ride.metres / METRES_PER_KM
+        val range = { percent: Int ->
             pesoRange(
-                cardPesos * CENTAVOS_PER_PESO / 2,
-                (ticketPesos + 1) / 2 * CENTAVOS_PER_PESO,
+                rule.centavosFor(floor(km).toLong(), percent),
+                rule.centavosFor(ceil(km).toLong(), percent),
             )
         }
-
-        Halving.WholePesosDown -> {
-            pesoRange(cardPesos / 2 * CENTAVOS_PER_PESO, ticketPesos / 2 * CENTAVOS_PER_PESO)
-        }
+        return Fare(
+            regular = range(WHOLE_PERCENT),
+            discounted = range(WHOLE_PERCENT - rule.discountPercent),
+        )
     }
+}
+
+/** From the beep card's fare to the single journey ticket's. */
+private fun byStation(
+    line: StationFares,
+    ride: PricedRide,
+): Fare? {
+    val table = line.tables.lastOrNull { it.from <= ride.date } ?: return null
+    val start = line.indexOf(ride.from) ?: return null
+    val end = line.indexOf(ride.to) ?: return null
+    val regular = table.regular.between(start, end)
+    val discounted = table.discounted.between(start, end)
+    return if (regular == null || discounted == null) null else Fare(regular, discounted)
+}
+
+/** Where a station sits on the line, by any of its names, or null when it is not on it. */
+private fun StationFares.indexOf(name: String?): Int? {
+    val key = name?.let(::stationKey) ?: return null
+    return stations
+        .indexOfFirst { names -> names.any { stationKey(it) == key } }
+        .takeIf { it >= 0 }
+}
+
+private fun StationPrices.between(
+    start: Int,
+    end: Int,
+): String? {
+    val low = card[start][end] ?: return null
+    val high = ticket[start][end] ?: return null
+    return pesoRange(low, high)
+}
+
+/** `percent` of the fare for so many kilometres. The share is taken first, then rounded once. */
+private fun DistanceFareRule.centavosFor(
+    km: Long,
+    percent: Int,
+): Int {
+    val full = minimumCentavos + centavosPerKm * max(0, km - minimumKm)
+    // In whole numbers, so that a half is a half and goes up.
+    val unit = WHOLE_PERCENT.toLong() * roundToCentavos
+    return ((2 * full * percent + unit) / (2 * unit) * roundToCentavos).toInt()
+}

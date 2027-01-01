@@ -28,6 +28,7 @@ import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
 import ph.para.app.trip.OpenTrip
 import ph.para.app.trip.tripMarks
+import ph.para.shared.domain.Fares
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.busiestHotspot
 import ph.para.shared.domain.compassWay
@@ -47,6 +48,7 @@ import ph.para.shared.model.PublishedMap
 @Composable
 internal fun MapPane(
     map: PublishedMap?,
+    fares: Fares?,
     opened: Opened,
     picks: Set<ModePick>,
     room: MapRoom,
@@ -64,7 +66,7 @@ internal fun MapPane(
     val opensAt by camera.camera.collectAsStateWithLifecycle()
     val whereabouts by location.state.collectAsStateWithLifecycle()
     val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
-    LaunchedEffect(map, picks) { near.show(map, picks) }
+    LaunchedEffect(map, fares, picks) { near.show(map, fares, picks) }
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }

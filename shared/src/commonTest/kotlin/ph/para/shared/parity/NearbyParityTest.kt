@@ -10,10 +10,10 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import ph.para.shared.domain.Fares
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.NearWay
 import ph.para.shared.domain.NearbyFrom
+import ph.para.shared.domain.RideFare
 import ph.para.shared.domain.RoutesNear
 import ph.para.shared.domain.Track
 import ph.para.shared.domain.boardingFrom
@@ -36,7 +36,7 @@ import kotlin.test.Test
 
 /** The routes near a point, and where a trip opened from them is boarded. */
 class NearbyParityTest {
-    private val fares = Fares()
+    private val fares = ParityFares.published
     private val routesNear =
         listOf(ParityMap.kept, ParityMap.madeUp).associateWith { RoutesNear(it.published) }
 
@@ -174,7 +174,8 @@ class NearbyParityTest {
             put("place", way.place?.id)
             put("distanceM", way.distanceM)
             put("rideM", way.rideM)
-            put("fare", fares.ofRide(way.direction, way.rideM, from, to, FARE_DATE)?.regular)
+            val fare = fares.ofRide(way.direction, way.rideM, from, to, FARE_DATE)
+            put("fare", (fare as? RideFare.Pesos)?.fare?.regular)
         }
 
     private fun checkNearby(
