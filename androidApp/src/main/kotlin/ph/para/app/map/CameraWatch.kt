@@ -24,11 +24,12 @@ import kotlin.math.cos
 @Stable
 internal class CameraWatch {
     private var map: MapLibreMap? = null
+    private var isWithSheet = false
 
     /** Goes up as the camera moves, for whoever reads where something is on the screen. */
     private var moves by mutableIntStateOf(0)
 
-    /** The same as [isMoving], for a composable. */
+    /** Whether the commuter or the app moves it, and no sheet. */
     var isMovingNow by mutableStateOf(false)
         private set
 
@@ -48,6 +49,8 @@ internal class CameraWatch {
 
     /** What is in sight. Null until the map is there. */
     val view: StateFlow<ChevronView?> = mutableView.asStateFlow()
+
+    /** Whether anything moves it, a sheet too. */
     val isMoving: StateFlow<Boolean> = mutableIsMoving.asStateFlow()
 
     /** A finger on the map, whether it moves it or not. */
@@ -55,30 +58,35 @@ internal class CameraWatch {
 
     /**
      * @param sightNow in pixels, what is not covered as it is asked.
+     * @param isBySheet whether a sheet took the camera where it is. MapLibre tells of each of its
+     *   moves only later, and they are seen as they are made.
      * @param onLook it was found to be another part of the map, with the camera at rest.
      */
     fun watch(
         map: MapLibreMap,
         sightNow: () -> Rect,
+        isBySheet: () -> Boolean,
         onLook: () -> Unit,
     ) {
         this.map = map
         this.sightNow = sightNow
         this.onLook = onLook
         map.addOnCameraMoveStartedListener { reason ->
-            moving(true)
-            if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
+            val isByHand = reason == OnCameraMoveStartedListener.REASON_API_GESTURE
+            if (isByHand || !isBySheet()) moving(true)
+            if (isByHand) {
                 sight = sightNow()
                 onTouch()
             }
         }
-        map.addOnCameraMoveListener { see(map) }
+        map.addOnCameraMoveListener { if (!isBySheet()) see() }
         map.addOnCameraIdleListener {
             moving(false)
+            if (isBySheet()) return@addOnCameraIdleListener
             sight = sightNow()
-            see(map)
+            see()
         }
-        see(map)
+        see()
     }
 
     fun onTouch() {
@@ -129,11 +137,19 @@ internal class CameraWatch {
     }
 
     private fun moving(isMoving: Boolean) {
-        mutableIsMoving.value = isMoving
         isMovingNow = isMoving
+        mutableIsMoving.value = isMoving || isWithSheet
     }
 
-    private fun see(map: MapLibreMap) {
+    /** @param isMoving from the sheet's first move until the map has caught up with its rest. */
+    fun withSheet(isMoving: Boolean) {
+        isWithSheet = isMoving
+        mutableIsMoving.value = isMoving || isMovingNow
+    }
+
+    /** The camera has moved: what is drawn over the map goes with it in this frame. */
+    fun see() {
+        val map = map ?: return
         moves++
         val bounds = map.projection.visibleRegion.latLngBounds
         mutableView.value =

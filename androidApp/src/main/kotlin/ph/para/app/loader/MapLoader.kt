@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,9 @@ import kotlin.time.Duration.Companion.seconds
 private val JEEPNEY_AFTER = 500.milliseconds
 private val SLOW_AFTER = 8.seconds
 
+/** Under a card that leaves less of the map than this, it stands as if there were so much. */
+private val LEAST_ROOM = 260.dp
+
 private const val FAINTEST = 0.01f
 
 /**
@@ -56,10 +60,22 @@ internal fun MapLoader(
     room: MapRoom,
     modifier: Modifier = Modifier,
 ) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val bottom = minOf(room.bottom, (maxHeight - LEAST_ROOM).coerceAtLeast(0.dp))
+        InTheMiddle(
+            isLoading,
+            Modifier.padding(start = room.left, top = room.top, bottom = bottom),
+        )
+    }
+}
+
+@Composable
+private fun InTheMiddle(
+    isLoading: Boolean,
+    modifier: Modifier,
+) {
     Box(
-        modifier
-            .fillMaxSize()
-            .padding(start = room.left, top = room.top, bottom = room.bottom),
+        modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         // Here before there are words, or TalkBack would not read them as they come. Only as large

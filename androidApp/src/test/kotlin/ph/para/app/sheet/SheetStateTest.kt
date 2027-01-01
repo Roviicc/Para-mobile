@@ -47,6 +47,27 @@ class SheetStateTest {
         }
 
     @Test
+    fun itTellsOfEachMoveAsItIsMadeAndOfItsRest() =
+        test { state ->
+            state.measure(MAP, contentDp = null)
+            assertTrue(state.isAtRest)
+            val told = mutableListOf<Float>()
+            var hasRested = false
+            state.onMove = {
+                told += state.shownDp
+                hasRested = state.isAtRest
+            }
+            state.dragBy(200f)
+            assertEquals(listOf(600f), told)
+            assertTrue(state.isHeld)
+            assertFalse(hasRested)
+            state.letGo(Release(velocity = -1f))
+            assertFalse(state.isHeld)
+            assertTrue(hasRested)
+            assertEquals(state.restingDp, told.last())
+        }
+
+    @Test
     fun letGoItRestsWhereItIsSaidTo() =
         test { state ->
             state.measure(MAP, contentDp = null)

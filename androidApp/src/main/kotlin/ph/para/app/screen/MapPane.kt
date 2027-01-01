@@ -3,11 +3,8 @@ package ph.para.app.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +24,7 @@ import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.MapContents
 import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
+import ph.para.app.map.SheetOnMap
 import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
 import ph.para.app.published.MapState
@@ -40,13 +38,13 @@ import ph.para.shared.domain.passesModePicks
 import ph.para.shared.domain.restingDirections
 import ph.para.shared.model.CommuterWhere
 import ph.para.shared.model.Direction
-import ph.para.shared.model.Hotspot
 import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
 
 /**
  * Joins the map to the state it draws.
  *
+ * @param sheet what covers the map's foot, which takes the map along as it moves.
  * @param opened an open route is drawn alone, and a list's routes are lit over the rest.
  */
 @Composable
@@ -56,6 +54,7 @@ internal fun MapPane(
     opened: Opened,
     picks: Set<ModePick>,
     room: MapRoom,
+    sheet: SheetOnMap?,
     streets: BasemapViewModel,
     camera: MapCameraViewModel,
     location: LocationViewModel,
@@ -88,15 +87,10 @@ internal fun MapPane(
                     landmarks = landmarks,
                     marks = tripMarks(trip),
                     markedTrip = trip?.direction?.id,
-                    frame =
-                        trip?.line ?: opened.place
-                            ?.hotspot
-                            ?.let(::around)
-                            .orEmpty(),
-                    framed = framing.asked,
-                    isFrameFlownTo = trip == null,
-                ).withCommuter(location, near, opened),
+                ).framedBy(framing, trip, opened)
+                .withCommuter(location, near, opened),
         room = room,
+        sheet = sheet,
         isFollowing = isFollowing,
         goal = goal,
         onSetOut = camera::onSetOut,
@@ -106,7 +100,7 @@ internal fun MapPane(
             // Arriving is no news either: the list is still the one of this place.
             val wasAway = camera.isAway
             camera.onCameraRest(at)
-            if (!wasAway) near.onMapRest(middleInSight)
+            if (!wasAway && middleInSight != null) near.onMapRest(middleInSight)
         },
         onMoveByHand = {
             location.letGo()
@@ -139,29 +133,6 @@ private fun Loading(
     val isOnItsWay = state is MapState.Ready && !hasOpened
     MapLoader(isLoading = state == MapState.Loading || isOnItsWay, room)
 }
-
-/** A place found by a search may be anywhere, so the map goes to it. */
-@Composable
-private fun FramePlace(
-    opened: Opened,
-    framing: Framing,
-) {
-    // Kept when the phone is turned and while a route is open over the place, so it goes there once.
-    var wentTo by rememberSaveable { mutableStateOf<String?>(null) }
-    val placeId = opened.place?.hotspot?.id
-    LaunchedEffect(placeId, opened.isAnything) {
-        if (placeId != null && placeId != wentTo) framing.ask()
-        if (placeId != null || !opened.isAnything) wentTo = placeId
-    }
-}
-
-/** About 500 m to each side of a place: near enough to see its boxes and the roads to them. */
-private const val AROUND_DEGREES = 0.0045
-
-private fun around(place: Hotspot): List<LngLat> =
-    listOf(-AROUND_DEGREES, AROUND_DEGREES).map {
-        LngLat(lng = place.point.lng + it, lat = place.point.lat + it)
-    }
 
 internal fun LocationState.where(): CommuterWhere? =
     (this as? LocationState.At)?.let { CommuterWhere(it.point, it.accuracyM.toDouble()) }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,6 +37,7 @@ internal fun Modifier.sheetDrag(state: SheetState): Modifier {
     val density = LocalDensity.current
     val isStill by rememberUpdatedState(LocalIsStill.current)
     val fromList = remember(state, density) { SheetScroll(state, density) { isStill } }
+    DisposableEffect(state) { onDispose { state.isHeld = false } }
     val drag =
         rememberDraggableState { downPx -> state.dragBy(with(density) { -downPx.toDp().value }) }
     return watchedBy(fromList.finger)

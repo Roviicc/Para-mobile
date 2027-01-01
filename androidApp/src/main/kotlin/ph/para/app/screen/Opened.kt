@@ -28,6 +28,7 @@ internal class OpenPlace(
  * @property direction the open route, on its full line once that is read. Null when none is open, or
  *   the map no longer has it.
  * @property listed the directions of the open list, or of the open place's routes, that the map has.
+ * @property level how many things were opened one over another to come to it.
  * @property place the open place's card. Null when none is open, or the map no longer has it.
  */
 internal data class Opened(
@@ -37,6 +38,7 @@ internal data class Opened(
     val direction: Direction?,
     val listed: List<Direction>,
     val place: OpenPlace?,
+    val level: Int = 0,
 ) {
     val isAnything: Boolean
         get() = destination != Destination.Routes
@@ -50,9 +52,10 @@ internal fun rememberOpened(
     shell: ShellViewModel,
     map: PublishedMap?,
 ): Opened {
-    val destination by shell.destination.collectAsStateWithLifecycle()
+    val opened by shell.opened.collectAsStateWithLifecycle()
     val line by shell.line.collectAsStateWithLifecycle()
-    return rememberOpened(destination, line, map)
+    val destination = opened.lastOrNull() ?: Destination.Routes
+    return rememberOpened(destination, line, map).copy(level = opened.size)
 }
 
 @Composable

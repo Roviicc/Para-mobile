@@ -27,6 +27,7 @@ import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
+import ph.para.app.map.SheetOnMap
 import ph.para.app.map.rememberFraming
 import ph.para.app.near.NearViewModel
 import ph.para.app.notices.MapCredits
@@ -55,11 +56,13 @@ import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
 import ph.para.app.screen.where
 import ph.para.app.search.SearchViewModel
+import ph.para.app.sheet.SheetState
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
 import ph.para.app.usage.CardWatch
 import ph.para.app.usage.MapLoadWatch
+import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.NearWay
 import ph.para.shared.model.PublishedMap
 
@@ -87,7 +90,7 @@ fun ParaApp(
     val trip = rememberTrip(opened.direction, map, fares, where.where())
     val framing = rememberFraming(opened.destination)
     val near by nearby.near.collectAsStateWithLifecycle()
-    val isSearching by search.isOpen.collectAsStateWithLifecycle()
+    val isSearching = rememberSearching(search, map, picks)
     val sheets = rememberSheets()
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
@@ -97,21 +100,20 @@ fun ParaApp(
 
     AskedOnStart(published, priced)
     CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
-    LaunchedEffect(map, picks) { search.show(map, picks) }
-    // The last that Back closes: the cards, and then what covers them, come after it.
-    BackHandler(enabled = isSearching, onBack = search::close)
 
+    val sheet = sheets.glidingTo(sheets.shownFor(opened.destination, near, isSearching))
     CommuterScreen(
-        sheet = sheets.glidingTo(sheets.shownFor(opened.destination, near, isSearching)),
+        sheet = sheet,
         credits = { Credits(map, mapCamera) },
         modifier = modifier,
-        map = { room ->
+        map = { room, isDocked ->
             MapPane(
                 state = state,
                 fares = fares,
                 opened = opened,
                 picks = picks,
                 room = room,
+                sheet = sheetOnMap(sheet, opened, isSearching).takeUnless { isDocked },
                 streets = streets,
                 camera = mapCamera,
                 location = location,
@@ -140,6 +142,33 @@ fun ParaApp(
         over = cover?.let { { isWide -> OverCard(it, filter, map, isWide) { asked = null } } },
     )
 }
+
+/** Whether the search is open, which looks through what the filter leaves. */
+@Composable
+private fun rememberSearching(
+    search: SearchViewModel,
+    map: PublishedMap?,
+    picks: Set<ModePick>,
+): Boolean {
+    val isOpen by search.isOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(map, picks) { search.show(map, picks) }
+    // The last that Back closes: the cards, and then what covers them, come after it.
+    BackHandler(enabled = isOpen, onBack = search::close)
+    return isOpen
+}
+
+/** The search is over the first cards, and under all that is opened from it. */
+private fun sheetOnMap(
+    sheet: SheetState,
+    opened: Opened,
+    isSearching: Boolean,
+): SheetOnMap =
+    SheetOnMap(
+        state = sheet,
+        level = opened.level + if (isSearching) 1 else 0,
+        isCard = opened.isAnything,
+        holds = opened.destination,
+    )
 
 /** Each time the app comes to the front, the site is asked whether its files changed. */
 @Composable

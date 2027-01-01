@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import ph.para.shared.model.LngLat
  *
  * @param basemap null until it has come. Nothing is drawn without it.
  * @param room how much of it is covered, for where the app moves it to.
+ * @param sheet what covers its foot, which takes the map along as it moves. Null for none.
  * @param isFollowing keeps the camera on the commuter's dot.
  * @param goal where the app takes the map by itself. Null while it is left alone.
  * @param onSetOut the map is on its way to the goal.
@@ -43,6 +45,7 @@ import ph.para.shared.model.LngLat
  * @param onDrawn the streets are on the map, with the app's layers.
  * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
  *   that of what is not covered now, which the camera may have been set for another card's height.
+ *   Null when a sheet moved the map and what was in the middle still is.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
  * @param onAllDrawn the streets in sight and the routes are both drawn. It may come again.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
@@ -52,12 +55,13 @@ internal fun ParaMap(
     basemap: Basemap?,
     contents: MapContents,
     room: MapRoom,
+    sheet: SheetOnMap?,
     isFollowing: Boolean,
     goal: CameraGoal?,
     onSetOut: (CameraGoal) -> Unit,
     opensAt: MapCamera?,
     onDrawn: () -> Unit,
-    onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
+    onCameraRest: (MapCamera, middleInSight: LngLat?) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
     onAllDrawn: () -> Unit,
@@ -66,24 +70,36 @@ internal fun ParaMap(
     val description = stringResource(R.string.map_description)
     val mapView = rememberMapView()
     val camera = remember(mapView) { CameraWatch() }
-    val dot = rememberGlidingDot(contents.commuter?.where?.at)
+    val commuterAt = contents.commuter?.where?.at
+    val dot = rememberGlidingDot(commuterAt)
+    val follow = rememberSheetFollow(mapView, sheet, commuterAt = { dot.at.takeIf { isFollowing } })
+    val hasGhost = contents.isFromMiddle && !contents.isCardOpen
     var hasMoved by remember(mapView) { mutableStateOf(false) }
+    // Until the map has opened, where it rests by itself is nobody's place.
+    val onRest = { at: MapCamera, middle: LngLat? ->
+        if (middle != null) {
+            follow.inView.isUnread = false
+            if (hasGhost) follow.inView.ghostAt = middle
+        }
+        if (opensAt != null || hasMoved) onCameraRest(at, middle)
+    }
     Heard(
         mapView = mapView,
         camera = camera,
         opensAt = opensAt,
         room = room,
         dot = dot,
-        // Until the map has opened, where it rests by itself is nobody's place.
-        onCameraRest = { at, middle ->
-            if (opensAt != null || hasMoved) onCameraRest(at, middle)
-        },
+        follow = follow,
+        onCameraRest = onRest,
         onMoveByHand = {
             hasMoved = true
+            follow.onHand(hasMoved = true)
             onMoveByHand()
         },
         onTap = onTap,
     )
+    SideEffect { follow.onRest = onRest }
+    WithSheet(camera, follow)
     OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
     val ghost = rememberGhostRound(contents)
     val style = rememberStyle(mapView, basemap)
@@ -94,17 +110,19 @@ internal fun ParaMap(
         FlowingChevrons(it, contents.lit, camera)
     }
     LaunchedEffect(style) { if (style != null) onDrawn() }
-    MovedTo(mapView, contents, room, isFollowing)
-    TakenTo(mapView, goal, room, onSetOut)
+    KeptOn(mapView, commuterAt.takeIf { isFollowing }, room, follow)
+    Framed(mapView, contents, room, follow)
+    StillWhole(mapView, opensAt, contents, room, follow)
+    TakenTo(mapView, goal, room, follow, onSetOut)
 
-    Box(modifier.tapsOnDot(camera, dot)) {
+    Box(modifier.tapsOnDot(camera, dot, onDown = { follow.onHand(hasMoved = false) })) {
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
             // On the view itself, in place of the words MapLibre gives it.
             update = { it.contentDescription = description },
         )
-        OverTheMap(camera, contents, dot, ghost, isFollowing)
+        OverTheMap(camera, contents, dot, ghost, follow, isFollowing)
     }
 }
 
@@ -116,6 +134,7 @@ private fun Heard(
     opensAt: MapCamera?,
     room: MapRoom,
     dot: GlidingDot,
+    follow: SheetFollow,
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
@@ -133,11 +152,15 @@ private fun Heard(
                 val middle = map.middleOf(currentRoom.toPixels(density))
                 currentOnCameraRest(map.camera(), middle)
             }
-            map.addOnCameraIdleListener(onRest)
+            val bySheet = MovedBySheet(map, density, camera) { currentRoom }
+            map.addOnCameraIdleListener { if (!bySheet.isWhereLeft()) onRest() }
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
             }
-            camera.watch(map, { map.sightIn(currentRoom.toPixels(density)) }, onLook = onRest)
+            val sightNow = { map.sightIn(currentRoom.toPixels(density)) }
+            camera.watch(map, sightNow, bySheet::isWhereLeft, onLook = onRest)
+            follow.map = bySheet
+            follow.onSheet()
             map.addOnMapClickListener { place ->
                 camera.onTouch()
                 val finger = map.projection.toScreenLocation(place)
@@ -278,45 +301,91 @@ private fun Drawn(
     LaunchedEffect(style, dot) { snapshotFlow { dot.at }.collect(style::showCommuterAt) }
 }
 
-/** Moves the camera to what the app brings into sight: the commuter, or a whole route. */
+/** Keeps the camera on the commuter's dot, from fix to fix. Null while it is left alone. */
 @Composable
-private fun MovedTo(
+private fun KeptOn(
     mapView: MapView,
-    contents: MapContents,
+    commuterAt: LngLat?,
     room: MapRoom,
-    isFollowing: Boolean,
+    follow: SheetFollow,
 ) {
     val density = LocalDensity.current
-    val commuterAt = contents.commuter?.where?.at
     val isStill = LocalIsStill.current
     // The room it last went to them in. Null while it is elsewhere.
     var wentIn by remember(mapView) { mutableStateOf<MapRoom?>(null) }
     // How close, chosen once as it sets out: a fix on the way would find the map only partly there.
     var zoom by remember(mapView) { mutableStateOf<Double?>(null) }
-    // Again as more of the map is covered, so that the card never hides the dot.
-    LaunchedEffect(mapView, commuterAt, isFollowing, room) {
-        val isThere = isFollowing && commuterAt != null
-        if (isThere) {
-            val ms = if (wentIn == room) FOLLOW_MS else TO_COMMUTER_MS
-            mapView.getMapAsync {
-                val kept = zoom ?: it.zoomToCommuter().also { chosen -> zoom = chosen }
-                it.goTo(commuterAt, kept, room.toPixels(density), if (isStill) 0 else ms)
-            }
+    // Again as another card covers more of the map, so that it never hides the dot, and once a
+    // sheet rests, for what a finger on the map or a fix on the way left to do.
+    LaunchedEffect(mapView, commuterAt, room, follow.isMoving) {
+        val isOnWay = wentIn != null
+        if (commuterAt == null) {
+            wentIn = null
+            zoom = null
+            return@LaunchedEffect
         }
-        wentIn = room.takeIf { isThere }
-        if (!isFollowing) zoom = null
+        if (isOnWay && follow.isMoving && !isStill) {
+            // The sheet has the map on the dot, wherever that glides. One that jumped is caught up with.
+            follow.isLate = true
+            wentIn = room
+            return@LaunchedEffect
+        }
+        val ms = if (wentIn == room) FOLLOW_MS else TO_COMMUTER_MS
+        mapView.getMapAsync {
+            val kept = zoom ?: it.zoomToCommuter().also { chosen -> zoom = chosen }
+            val roomPx = room.toPixels(density)
+            val isThere = !follow.isAppMoving && it.isOn(commuterAt, kept, roomPx)
+            if (isOnWay && isThere) return@getMapAsync
+            // A sheet may take over from it, but not from the flight that was asked for, which a fix
+            // on the way only turns.
+            val onEnd = follow.onAppMove(isFlight = !isOnWay || follow.isInFlight)
+            it.goTo(commuterAt, kept, roomPx, if (isStill) 0 else ms, onEnd)
+        }
+        wentIn = room
     }
+}
 
+/** Brings into sight whole what is asked for: a route, or a place. */
+@Composable
+private fun Framed(
+    mapView: MapView,
+    contents: MapContents,
+    room: MapRoom,
+    follow: SheetFollow,
+) {
+    val density = LocalDensity.current
+    val isStill = LocalIsStill.current
     LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {
         if (contents.framed == 0 || contents.frame.size < 2) return@LaunchedEffect
         mapView.getMapAsync {
-            it.frame(
-                contents.frame,
-                room.toPixels(density),
-                density,
-                isFlown = contents.isFrameFlownTo,
-                isStill,
-            )
+            if (contents.isFrameFlownTo) {
+                it.flyTo(contents.frame, room, density, follow, isStill)
+            } else {
+                it.takeIn(contents.frame, room, density, follow, isStill)
+            }
+        }
+    }
+}
+
+/** A phone that is turned has the trip whole as before, and its sheet is to go on keeping it so. */
+@Composable
+private fun StillWhole(
+    mapView: MapView,
+    opensAt: MapCamera?,
+    contents: MapContents,
+    room: MapRoom,
+    follow: SheetFollow,
+) {
+    val density = LocalDensity.current
+    // An app that Android closed meanwhile opens its map elsewhere.
+    val hasCamera = remember(mapView) { opensAt != null }
+    val isKept =
+        hasCamera && contents.isFrameWhole && contents.framed == 0 && !contents.isFrameFlownTo
+    LaunchedEffect(mapView, isKept, contents.frame) {
+        if (!isKept || contents.frame.size < 2) return@LaunchedEffect
+        mapView.getMapAsync {
+            val above = room.bottom.value.toDouble()
+            follow.inView.trip = framedTrip(contents.frame, it.sizeIn(room, density), above)
         }
     }
 }
@@ -327,6 +396,7 @@ private fun TakenTo(
     mapView: MapView,
     goal: CameraGoal?,
     room: MapRoom,
+    follow: SheetFollow,
     onSetOut: (CameraGoal) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -336,7 +406,7 @@ private fun TakenTo(
         if (goal == null) return@LaunchedEffect
         // Until the card it came with is measured, which says how much of the map is covered.
         repeat(2) { withFrameNanos {} }
-        mapView.getMapAsync { it.goTo(goal, currentRoom.toPixels(density), density, isStill) }
+        mapView.getMapAsync { it.goTo(goal, currentRoom, density, follow, isStill) }
         onSetOut(goal)
     }
 }

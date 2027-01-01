@@ -4,6 +4,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,6 +24,7 @@ internal fun OverTheMap(
     contents: MapContents,
     dot: GlidingDot,
     ghost: GhostRound,
+    follow: SheetFollow,
     isFollowing: Boolean,
 ) {
     val commuter = contents.commuter
@@ -36,12 +39,20 @@ internal fun OverTheMap(
             onPoke = camera::onPoke,
         )
     }
-    LaunchedEffect(ghost.isOut) { if (ghost.isOut) camera.look() }
+    LaunchedEffect(ghost.isOut, follow.isMoving) {
+        // With a point of its own it stays on that, and there is nothing new to read.
+        if (ghost.isOut && !follow.isMoving && follow.inView.ghostAt == null) camera.look()
+    }
     if (ghost.isOut) {
         MiddleGhost(
             flight = ghost.flight,
             isMapMoving = camera.isMovingNow,
             sight = { camera.sight },
+            at = {
+                follow.inView.ghostAt
+                    ?.let(camera::placeOf)
+                    ?.middle ?: camera.sight?.center
+            },
             dotAt = { dot.at?.let(camera::placeOf)?.middle },
             onLanded = ghost::onLanded,
         )
@@ -51,15 +62,20 @@ internal fun OverTheMap(
 /**
  * Has the commuter's dot take the taps on it, each as it comes, while a drag that starts there still
  * moves the map.
+ *
+ * @param onDown a finger came down anywhere on the map.
  */
 @Composable
 internal fun Modifier.tapsOnDot(
     camera: CameraWatch,
     dot: GlidingDot,
+    onDown: () -> Unit,
 ): Modifier {
+    val currentOnDown by rememberUpdatedState(onDown)
     return pointerInput(camera, dot) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+            currentOnDown()
             val isOnDot = camera.isOnDot(down.position, dot.at, DOT_RADIUS.toPx())
             camera.takesDoubleTaps(!isOnDot)
             if (!isOnDot) return@awaitEachGesture

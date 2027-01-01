@@ -63,7 +63,7 @@ internal fun CommuterScreen(
     sheet: SheetState,
     credits: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    map: @Composable (MapRoom) -> Unit,
+    map: @Composable (MapRoom, isDocked: Boolean) -> Unit,
     controls: @Composable () -> Unit,
     back: (@Composable () -> Unit)?,
     overview: (@Composable () -> Unit)?,
@@ -84,8 +84,9 @@ internal fun CommuterScreen(
                 MapRoom(
                     left = if (isDocked) PANEL_WIDTH else 0.dp,
                     top = statusBar,
-                    bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, ridesTo),
+                    bottom = if (isDocked) 0.dp else sheet.restingDp.dp,
                 ),
+                isDocked,
             )
             OnTheMap(sheet, credits, isDocked, ridesTo, controls, overview)
             back?.let {
