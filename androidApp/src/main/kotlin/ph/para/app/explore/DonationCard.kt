@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -49,7 +48,13 @@ internal fun DonationCard(
                 R.drawable.ic_navigation_off,
                 size = 200.dp,
                 color = ParaColors.textOnFill,
-                modifier = Modifier.offset(x = 10.dp, y = (-8).dp).requiredSize(200.dp).alpha(ART_ALPHA),
+                modifier =
+                    Modifier
+                        .offset(
+                            x = 10.dp,
+                            y = (-8).dp,
+                        ).requiredSize(200.dp)
+                        .alpha(ART_ALPHA),
             )
         }
         Column(

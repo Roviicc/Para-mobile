@@ -30,11 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -46,14 +45,6 @@ import ph.para.app.design.surface
 
 /** The website's panel on a wide screen. */
 internal val PANEL_WIDTH = 384.dp
-
-/** What a card is given to lay itself out with. */
-internal class CardRoom(
-    /** What a list ends with, so that its last row can be scrolled clear of everything. */
-    val listEnd: PaddingValues,
-    /** The tallest it may be. */
-    val atMost: Dp,
-)
 
 /**
  * A card over the map: a sheet along the bottom that a finger moves, or on a wide screen a panel
@@ -83,15 +74,16 @@ private fun Panel(
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val tallest = maxHeight
         Column(
             Modifier
                 .width(PANEL_WIDTH)
-                .heightIn(max = maxHeight)
+                .heightIn(max = tallest)
                 .background(ParaColors.bgSurface)
                 .padding(top = insets.calculateTopPadding()),
         ) {
             val bottom = PaddingValues(bottom = insets.calculateBottomPadding())
-            body(CardRoom(listEnd = bottom, atMost = maxHeight))
+            body(CardRoom(listEnd = bottom, atMost = tallest))
         }
     }
 }
@@ -109,7 +101,8 @@ private fun Sheet(
     var contentDp by remember { mutableStateOf<Float?>(null) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Full, it stops under the status bar, whose words stay readable over the map.
-        val room = maxHeight - statusBar
+        val tallest = maxHeight
+        val room = tallest - statusBar
         LaunchedEffect(state, room, contentDp, isFitted) {
             if (!isFitted || contentDp != null) {
                 state.measured(room.value, contentDp.takeIf { isFitted })
@@ -118,7 +111,7 @@ private fun Sheet(
         Column(
             Modifier
                 .offset {
-                    IntOffset(x = 0, y = (maxHeight - state.shownDp.dp).roundToPx())
+                    IntOffset(x = 0, y = (tallest - state.shownDp.dp).roundToPx())
                 }.fillMaxWidth()
                 .then(if (isFitted) Modifier else Modifier.height(room))
                 .sheetDrag(state)

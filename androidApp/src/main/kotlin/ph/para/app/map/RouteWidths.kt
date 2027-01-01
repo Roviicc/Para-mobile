@@ -36,7 +36,7 @@ private fun halfRoadDp(zoom: Double): Double {
 }
 
 /** A lit line's width at each zoom its curve turns at. */
-private val litStops: List<Pair<Double, Double>> =
+internal val litStops: List<Pair<Double, Double>> =
     listOf(
         FAR_ZOOM to (halfRoadDp(FAR_ZOOM) + LIT_EXTRA_DP) * LIT_BOOST,
         BOOST_WHOLE_TO_ZOOM to (halfRoadDp(BOOST_WHOLE_TO_ZOOM) + LIT_EXTRA_DP) * LIT_BOOST,

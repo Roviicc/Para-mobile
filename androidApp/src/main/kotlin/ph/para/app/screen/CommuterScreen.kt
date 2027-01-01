@@ -1,0 +1,114 @@
+package ph.para.app.screen
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import ph.para.app.design.ParaColors
+import ph.para.app.map.MapRoom
+import ph.para.app.notices.MapCredits
+import ph.para.app.sheet.PANEL_WIDTH
+import ph.para.app.sheet.SheetState
+
+/** Wide enough that the panel takes no more than half of it. */
+private val DOCKED_FROM = PANEL_WIDTH * 2
+
+/** The buttons ride on the sheet up to this share of the map, and go under it from there. */
+private const val RIDES_TO_SHARE = 0.55f
+
+/** How a screen this wide lays out what is over its map. */
+internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM
+
+/**
+ * The map with everything over it: a card along the bottom with the map's buttons standing on it,
+ * or on a wide screen the card at the side and the buttons in the far corner.
+ *
+ * @param sheet the card that is open, which the buttons stand on.
+ * @param map draws the map under it all, told how much of it is covered.
+ * @param notes what stands at the top: messages, and how old the map is.
+ * @param over what covers everything else, such as the filter.
+ */
+@Composable
+internal fun CommuterScreen(
+    sheet: SheetState,
+    modifier: Modifier = Modifier,
+    map: @Composable (MapRoom) -> Unit,
+    controls: @Composable () -> Unit,
+    notes: @Composable () -> Unit,
+    card: @Composable (isDocked: Boolean) -> Unit,
+    over: @Composable (isDocked: Boolean) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxSize().background(ParaColors.surfaceSecondary)) {
+        val isDocked = isDockedAt(maxWidth)
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val ridesTo = maxHeight * RIDES_TO_SHARE
+        map(
+            MapRoom(
+                left = if (isDocked) PANEL_WIDTH else 0.dp,
+                top = statusBar,
+                bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, ridesTo),
+            ),
+        )
+        OnTheMap(sheet, isDocked, ridesTo, controls)
+        card(isDocked)
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
+                .safeDrawingPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            notes()
+        }
+        over(isDocked)
+    }
+}
+
+/** The buttons and the credits, which stand on the sheet and move with it. */
+@Composable
+private fun BoxScope.OnTheMap(
+    sheet: SheetState,
+    isDocked: Boolean,
+    ridesTo: Dp,
+    controls: @Composable () -> Unit,
+) {
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val ground = if (isDocked) insets.calculateBottomPadding() else 0.dp
+    Box(
+        Modifier
+            .matchParentSize()
+            .offset {
+                val up = if (isDocked) 0.dp else minOf(sheet.shownDp.dp, ridesTo)
+                IntOffset(x = 0, y = -up.roundToPx())
+            },
+    ) {
+        MapCredits(
+            Modifier
+                .align(if (isDocked) Alignment.BottomEnd else Alignment.BottomStart)
+                // Clear of the panel, and of the buttons.
+                .padding(start = if (isDocked) PANEL_WIDTH + 16.dp else 16.dp, end = 76.dp)
+                .padding(bottom = ground + if (isDocked) 16.dp else 8.dp),
+        )
+        Box(Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = ground)) {
+            controls()
+        }
+    }
+}

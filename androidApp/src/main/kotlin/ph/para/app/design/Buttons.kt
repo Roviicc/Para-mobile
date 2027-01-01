@@ -26,37 +26,6 @@ import androidx.compose.ui.unit.dp
 /** What a button can't do yet is drawn paler, as on the website. */
 private const val DISABLED_ALPHA = 0.6f
 
-/** The website's voices for a button. */
-internal enum class ButtonVoice(
-    val rest: Color,
-    val pressed: Color,
-    val words: Color,
-    val restShadows: List<ShadowLayer>,
-    val pressedShadows: List<ShadowLayer>,
-) {
-    Primary(
-        rest = ParaColors.brandSurface,
-        pressed = ParaColors.brandSurfaceSecondary,
-        words = ParaColors.contentInverse,
-        restShadows = ParaShadows.primaryButtonRest,
-        pressedShadows = ParaShadows.primaryButtonPressed,
-    ),
-    Secondary(
-        rest = ParaColors.surfaceTertiary,
-        pressed = ParaColors.surfaceQuaternary,
-        words = ParaColors.contentPrimary,
-        restShadows = ParaShadows.specialButtonRest,
-        pressedShadows = ParaShadows.specialButtonPressed,
-    ),
-    Plain(
-        rest = Color.Transparent,
-        pressed = Color.Transparent,
-        words = ParaColors.contentPrimary,
-        restShadows = emptyList(),
-        pressedShadows = emptyList(),
-    ),
-}
-
 /** A button's words in a pill. */
 @Composable
 internal fun PillButton(

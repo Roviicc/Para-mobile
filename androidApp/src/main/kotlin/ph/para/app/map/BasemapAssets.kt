@@ -11,17 +11,25 @@ import kotlinx.serialization.json.jsonArray
 private const val LAYERS = "map/layers.json"
 private const val PICTURES = "map/pictures"
 
+/** What the website lays over the served style. */
+interface BasemapDressing {
+    fun layers(): JsonArray
+
+    /** The places' markers, by the names the layers ask for them by. */
+    fun pictures(): Map<String, Bitmap>
+}
+
 /** How the website draws its basemap, copied into the app by `design-tokens/map/export.mjs`. */
 class BasemapAssets(
     private val assets: AssetManager,
-) {
-    fun layers(): JsonArray =
+) : BasemapDressing {
+    override fun layers(): JsonArray =
         Json
             .parseToJsonElement(
                 assets.open(LAYERS).bufferedReader().use { it.readText() },
             ).jsonArray
 
-    fun pictures(): Map<String, Bitmap> =
+    override fun pictures(): Map<String, Bitmap> =
         assets.list(PICTURES).orEmpty().associate { file ->
             file.removeSuffix(".png") to picture("$PICTURES/$file")
         }

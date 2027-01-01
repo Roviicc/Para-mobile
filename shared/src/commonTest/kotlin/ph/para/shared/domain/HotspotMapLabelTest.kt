@@ -2,13 +2,11 @@ package ph.para.shared.domain
 
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.HotspotKind
-import ph.para.shared.model.HotspotLink
 import ph.para.shared.model.LngLat
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
-class MapLabelsTest {
+class HotspotMapLabelTest {
     private fun box(
         id: String,
         name: String,
@@ -57,9 +55,18 @@ class MapLabelsTest {
     }
 
     @Test
-    fun withNoRoutesNoHotspotIsTheBusiest() {
-        val links = listOf(HotspotLink("gone", "a", sequence = 0.0))
-        assertNull(busiestHotspot(listOf(box("a", "A", 121.0)), links, directions = emptyList()))
+    fun aBoxWithNoInsideIsNotNamed() {
+        val flat = listOf(LngLat(121.0, LAT), LngLat(121.1, LAT), LngLat(121.0, LAT))
+        assertEquals(
+            emptyList(),
+            hotspotMapLabels(listOf(box("a", "A", 121.0).copy(area = listOf(flat)))),
+        )
+    }
+
+    @Test
+    fun aStationIsNamedWithoutItsLine() {
+        val station = box("a", "MRT-3 Boni Station", 121.0).copy(line = "MRT-3")
+        assertEquals("Boni Station", hotspotMapLabels(listOf(station)).single().name)
     }
 
     private companion object {

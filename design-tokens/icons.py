@@ -26,7 +26,6 @@ ICONS = {
     "ic_train": (f"{UI}/vehicle-icons.svg", "train"),
     "ic_uv_express": (f"{UI}/vehicle-icons.svg", "uv-express"),
     "ic_two": ("src/features/routes/cards/mode-filter-icon.tsx", "PointToPointIcon"),
-    "ic_search": ("src/features/routes/search/magnifier-icon.tsx", "MagnifierIcon"),
     "ic_alert": ("src/design-system/primitives/field-icons.tsx", "AlertCircleIcon"),
     "ic_route": (EXPLORE, "RouteIcon"),
     "ic_location": (EXPLORE, "LocationIcon"),

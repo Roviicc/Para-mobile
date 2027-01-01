@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import ph.para.app.R
  * It shows no credits of its own, as Para's style file carries none. Whoever places it shows them.
  *
  * @param basemap null until it has come. Nothing is drawn without it.
+ * @param room how much of it is covered, for where the app moves it to.
  * @param isFollowing keeps the camera on the commuter's dot.
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
  * @param onCameraRest the camera came to rest, moved by the commuter or not.
@@ -32,6 +34,7 @@ import ph.para.app.R
 internal fun ParaMap(
     basemap: Basemap?,
     contents: MapContents,
+    room: MapRoom,
     isFollowing: Boolean,
     opensAt: MapCamera?,
     onCameraRest: (MapCamera) -> Unit,
@@ -42,13 +45,26 @@ internal fun ParaMap(
     val mapView = rememberMapView()
     val currentOnCameraRest by rememberUpdatedState(onCameraRest)
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
-    val commuterAt = contents.commuterAt
+    val currentIsOpen by rememberUpdatedState(opensAt != null)
+    var hasMoved by remember(mapView) { mutableStateOf(false) }
+    val commuterAt = contents.commuter?.at
+    val density = LocalDensity.current
+    val currentRoom by rememberUpdatedState(room)
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
-            map.cameraPosition = (opensAt ?: MapCamera.MetroManila).toCameraPosition()
+            map.cameraPosition =
+                (opensAt ?: MapCamera.MetroManila)
+                    .toCameraPosition(currentRoom.toPixels(density))
+            map.addOnCameraIdleListener {
+                // Until the map has opened, where it rests by itself is nobody's place.
+                if (currentIsOpen || hasMoved) currentOnCameraRest(map.camera())
+            }
             map.addOnCameraMoveStartedListener { reason ->
-                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
+                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                    hasMoved = true
+                    currentOnMoveByHand()
+                }
             }
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false
@@ -56,16 +72,18 @@ internal fun ParaMap(
         }
     }
     LaunchedEffect(mapView, opensAt != null) {
-        if (opensAt == null) return@LaunchedEffect
-        mapView.getMapAsync { map ->
-            map.cameraPosition = opensAt.toCameraPosition()
-            // From here on, as where the map rests before it is open is nobody's place.
-            map.addOnCameraIdleListener { currentOnCameraRest(map.camera()) }
+        // A commuter who moved the map, or is being followed, before it was known stays there.
+        if (opensAt == null || hasMoved || isFollowing) return@LaunchedEffect
+        mapView.getMapAsync {
+            it.cameraPosition =
+                opensAt.toCameraPosition(currentRoom.toPixels(density))
         }
     }
     rememberStyle(mapView, basemap)?.let { Drawn(it, contents) }
     LaunchedEffect(mapView, commuterAt, isFollowing) {
-        if (isFollowing && commuterAt != null) mapView.getMapAsync { it.goTo(commuterAt) }
+        if (isFollowing && commuterAt != null) {
+            mapView.getMapAsync { it.goTo(commuterAt, currentRoom.toPixels(density)) }
+        }
     }
 
     AndroidView(
@@ -120,5 +138,5 @@ private fun Drawn(
     }
     LaunchedEffect(style, contents.landmarks) { style.showLandmarks(contents.landmarks) }
     LaunchedEffect(style, contents.lit) { style.showLit(contents.lit) }
-    LaunchedEffect(style, contents.commuterAt) { style.showCommuter(contents.commuterAt) }
+    LaunchedEffect(style, contents.commuter) { style.showCommuter(contents.commuter) }
 }
