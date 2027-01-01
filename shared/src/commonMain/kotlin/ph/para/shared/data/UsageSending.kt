@@ -10,6 +10,7 @@ import ph.para.shared.model.ManilaDay
 import ph.para.shared.model.UsageLog
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /** How often a day's sending came to nothing. */
@@ -36,8 +37,15 @@ public class UsageSending(
      */
     public fun first(): NextSending = NextSending(sendsAt(manilaDay(clock.now())))
 
-    /** @return null when there is nothing to send until the app is opened again. */
-    public suspend fun run(failed: FailedTries?): NextSending? {
+    /**
+     * A phone that can't keep its notes now, such as a full one, may tomorrow.
+     *
+     * @return null when there is nothing to send until the app is opened again.
+     */
+    public suspend fun run(failed: FailedTries?): NextSending? =
+        attempt { sendOne(failed) }.getOrElse { first() }
+
+    private suspend fun sendOne(failed: FailedTries?): NextSending? {
         val log = counter.closeDay()
         val note = log.unsent.firstOrNull() ?: return nextDayOf(log)
         val answer = sender.send(note)
@@ -50,8 +58,11 @@ public class UsageSending(
         }
     }
 
-    private fun nextDayOf(log: UsageLog): NextSending? =
-        log.counting?.let { NextSending(sendsAt(it.day)) }
+    /** A day further ahead came of a wrong clock. The next open puts another in its place. */
+    private fun nextDayOf(log: UsageLog): NextSending? {
+        val tomorrow = manilaDay(clock.now() + 1.days)
+        return log.counting?.takeIf { it.day <= tomorrow }?.let { NextSending(sendsAt(it.day)) }
+    }
 
     private fun afterFailure(
         failed: FailedTries?,

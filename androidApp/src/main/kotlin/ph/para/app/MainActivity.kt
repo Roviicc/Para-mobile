@@ -46,7 +46,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) front.onStop()
+        if (isChangingConfigurations) return
+        front.onStop()
+        // A day may have begun since the app came to the front.
+        notes.plan()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

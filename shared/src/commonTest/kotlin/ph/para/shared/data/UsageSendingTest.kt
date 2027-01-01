@@ -228,6 +228,33 @@ class UsageSendingTest {
         }
 
     @Test
+    fun aDayFromAClockFarAheadPlansNothingAndTheNextOpenDoes() =
+        test {
+            val phone = Phone(this)
+            now += 1000.days
+            phone.open()
+            now = NOON
+            assertNull(phone.sending.run(failed = null))
+            phone.open()
+            assertTrue(phone.sending.first().at < NOON + 2.days)
+            now += 1.days
+            phone.sending.run(failed = null)
+            assertEquals(listOf("2027-02-01"), sentDays())
+        }
+
+    @Test
+    fun aFullPhoneTriesAgainTheNextDay() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            store.isFull = true
+            val next = assertNotNull(phone.sending.run(failed = null))
+            assertTrue(next.at in now + 13.hours..now + 25.hours)
+            assertEquals(emptyList(), asked)
+        }
+
+    @Test
     fun aWaitNoOneCouldMeanIsNoLongerThanANoteIsKept() =
         test {
             val phone = Phone(this)

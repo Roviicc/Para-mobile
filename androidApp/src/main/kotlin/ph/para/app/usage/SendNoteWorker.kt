@@ -10,6 +10,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import ph.para.shared.data.FailedTries
@@ -32,7 +36,7 @@ class SendNoteWorker(
     private val notes: SendsNotes by inject()
 
     override suspend fun doWork(): Result {
-        notes.send(failedTriesIn(inputData))
+        notes.send(failedTriesIn(inputData), isStopped = { isStopped })
         return Result.success()
     }
 }
@@ -46,6 +50,8 @@ class SendsNotes(
     private val context: Context,
     private val sending: UsageSending?,
 ) {
+    private val oneAtATime = Mutex()
+
     /**
      * The app was opened, so there will be a day to send. Work that is planned already stays as it
      * is. Work that the phone lost is planned anew.
@@ -54,9 +60,30 @@ class SendsNotes(
         sending?.let { enqueue(it.first(), ExistingWorkPolicy.KEEP) }
     }
 
-    /** Called by the work itself, so the next is put after it. In its place, it would be stopped. */
-    suspend fun send(failed: FailedTries?) {
-        sending?.run(failed)?.let { enqueue(it, ExistingWorkPolicy.APPEND_OR_REPLACE) }
+    /**
+     * Called by the work itself, so the next is put after it: in its place, it would be stopped.
+     *
+     * Android stops the work when the signal goes, and runs it again the moment it is back. A note
+     * on its way then is seen through all the same, and the next is put in place of that second run,
+     * or a poor signal would send it over and over.
+     */
+    suspend fun send(
+        failed: FailedTries?,
+        isStopped: () -> Boolean,
+    ) = oneAtATime.withLock {
+        withContext(NonCancellable) {
+            sending?.run(failed)?.let {
+                val isToRunAgain = isStopped()
+                enqueue(
+                    it,
+                    if (isToRunAgain) {
+                        ExistingWorkPolicy.REPLACE
+                    } else {
+                        ExistingWorkPolicy.APPEND_OR_REPLACE
+                    },
+                )
+            }
+        }
     }
 
     private fun enqueue(

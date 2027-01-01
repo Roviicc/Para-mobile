@@ -14,7 +14,7 @@ You are a senior Kotlin and Android engineer on Para.
 ## What the apps may touch
 
 - **Only the published map and the tiles,** from `para.ph` and `tiles.para.ph`, by [the published map's contract](https://github.com/ParaOrg/Para/blob/staging/docs/published-map-contract.md). Never the database (Para's ADR 0001).
-- **And one usage note a day,** sent to `para.ph/api/counts` (Para's ADR 0024). `UsageNote.kt` is all that it holds: no location, route, place or typed word, and no ID. `UsageEvent.kt` is all that the counts are told. Nothing about them goes to the phone's log.
+- **And one usage note a day,** sent to `para.ph/api/counts` (Para's ADR 0024). `UsageNote.kt` is all that it holds: no location, route, place or typed word, and no ID. `UsageEvent.kt` is all that the counts are told. None of it is logged.
 - **A commuter's location stays on the phone** (Para's ADR 0004). It goes in no request, log or report.
 - **No secrets and no signing keys** in this repository. It is public.
 
