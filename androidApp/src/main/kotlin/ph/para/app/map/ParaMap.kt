@@ -32,7 +32,7 @@ import ph.para.shared.model.LngLat
  * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
  *   that of what is not covered now, which the camera may have been set for another card's height.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
- * @param onDrawn the streets in sight and the routes are both drawn. It may come again.
+ * @param onAllDrawn the streets in sight and the routes are both drawn. It may come again.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
  */
 @Composable
@@ -45,7 +45,7 @@ internal fun ParaMap(
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
-    onDrawn: () -> Unit,
+    onAllDrawn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.map_description)
@@ -95,7 +95,7 @@ internal fun ParaMap(
         }
     }
     rememberStyle(mapView, basemap)?.let {
-        TellsOnceDrawn(mapView, it, contents, onDrawn)
+        TellsOnceDrawn(mapView, it, contents, onAllDrawn)
         Drawn(it, contents)
     }
     MovedTo(mapView, contents, room, isFollowing)
@@ -145,9 +145,9 @@ private fun TellsOnceDrawn(
     mapView: MapView,
     style: Style,
     contents: MapContents,
-    onDrawn: () -> Unit,
+    onAllDrawn: () -> Unit,
 ) {
-    val currentOnDrawn by rememberUpdatedState(onDrawn)
+    val currentOnAllDrawn by rememberUpdatedState(onAllDrawn)
     // An open trip is alone on the map.
     val source =
         when {
@@ -169,7 +169,7 @@ private fun TellsOnceDrawn(
             }
         val onFrame =
             MapView.OnDidFinishRenderingFrameListener { isWhole, _, _ ->
-                if (isWhole && hasRoutes && !missing.isAny) currentOnDrawn()
+                if (isWhole && hasRoutes && !missing.isAny) currentOnAllDrawn()
             }
         mapView.addOnSourceChangedListener(onSource)
         mapView.addOnDidFinishRenderingFrameListener(onFrame)

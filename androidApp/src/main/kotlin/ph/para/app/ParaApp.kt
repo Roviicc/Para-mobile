@@ -108,7 +108,7 @@ fun ParaApp(
                 trip = trip,
                 framing = framing,
                 onTap = shell::openTapped,
-                onDrawn = mapLoad::onDrawn,
+                onAllDrawn = mapLoad::onDrawn,
             )
         },
         controls = {
