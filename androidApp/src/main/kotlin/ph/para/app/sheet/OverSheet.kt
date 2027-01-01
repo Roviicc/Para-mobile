@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,9 +49,11 @@ import ph.para.app.design.textStyle
 
 private val CARD_WIDTH = 480.dp
 
+private val BottomCenter = TransformOrigin(0.5f, 1f)
+
 /**
  * The website's sheet over everything else, such as its filter: along the bottom on a phone, and a
- * card in the middle of a wide screen.
+ * card in the middle of a wide screen. Back closes it, and it shrinks as the back swipe goes on.
  *
  * @param rise how it comes and goes, and how a finger pulls it off. Null for at once, as the website's
  *   filter does.
@@ -68,6 +71,7 @@ internal fun OverSheet(
 ) {
     // At the bottom, its foot reaches under the gesture bar and keeps its buttons clear of it.
     val density = LocalDensity.current
+    val peek = rememberBackPeek(isEnabled = rise?.isLeaving != true, onBack = onClose)
     val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Top
     val insets = WindowInsets.safeDrawing.run { if (isWide) this else only(sides) }
     val round = ParaRadii.xl4
@@ -92,8 +96,13 @@ internal fun OverSheet(
         Column(
             Modifier
                 // From under the screen, and in the middle of a wide one too.
-                .graphicsLayer { translationY = (1 - (rise?.share() ?: 1f)) * size.height }
-                .onSizeChanged { rise?.measure(with(density) { it.height.toDp().value }) }
+                .graphicsLayer {
+                    translationY = (1 - (rise?.share() ?: 1f)) * size.height
+                    // Loose from the sides, and at the bottom still on the screen's edge.
+                    transformOrigin = if (isWide) TransformOrigin.Center else BottomCenter
+                    scaleX = 1 - PEEK_SHRINKS_BY * peek.share()
+                    scaleY = scaleX
+                }.onSizeChanged { rise?.measure(with(density) { it.height.toDp().value }) }
                 .then(if (isWide) Modifier.fillMaxHeight().wrapContentHeight() else Modifier)
                 .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)

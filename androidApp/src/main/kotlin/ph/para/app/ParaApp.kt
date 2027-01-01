@@ -99,9 +99,9 @@ fun ParaApp(
     CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
     LaunchedEffect(map, picks) { search.show(map, picks) }
     BackHandler(enabled = isSearching, onBack = search::close)
-    // Each after the one it lies over, so that Back closes the newest first.
+    // After the one it lies over, so that Back closes the newest first. What covers it all comes
+    // later still, and closes itself.
     BackHandler(enabled = opened.isAnything, onBack = shell::back)
-    BackHandler(enabled = over != null) { asked = null }
 
     CommuterScreen(
         sheet = shownSheet,
