@@ -26,8 +26,7 @@ private const val URL = PublishedMapAddresses.FARES_URL
  *   yet. Any good copy that was fetched wins over it, after an update of the app too.
  * @param dispatcher what files are read on. Never the main thread's.
  * @param time what a refused file's wait is measured by.
- * @param onRefused a server answered that it is asked too much. Not told for what is asked in the
- *   background.
+ * @param onRefused a server answered that it is asked too much. Not told by [refreshCopy].
  */
 public class FareSource(
     client: HttpClient,

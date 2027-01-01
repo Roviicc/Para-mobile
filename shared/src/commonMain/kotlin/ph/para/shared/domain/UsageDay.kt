@@ -6,7 +6,6 @@ import ph.para.shared.model.ManilaDay
 import ph.para.shared.model.MapTiming
 import ph.para.shared.model.ThisOpen
 import ph.para.shared.model.UsageLog
-import ph.para.shared.model.UsageNote
 
 /*
  * The day that is being counted: when one begins, and when it is over and becomes a note.
@@ -46,9 +45,12 @@ public fun UsageLog.used(
         opened(today, version, isNewOpen = true, isFreshStart = false)
     }
 
+/** Whether the day being counted has ended. */
+public fun UsageLog.isDayOver(today: ManilaDay): Boolean = counting != null && counting.day < today
+
 /** Makes the day being counted into a note, if it is over, and lets go of what is too old to send. */
 public fun UsageLog.withDayOver(today: ManilaDay): UsageLog {
-    val over = counting?.takeIf { it.day < today }
+    val over = counting.takeIf { isDayOver(today) }
     val notes = if (over == null) unsent else unsent + over.withSearchEnded().toNote()
     return copy(
         counting = counting.takeIf { over == null },
@@ -113,21 +115,3 @@ private fun DayCounts.withOneMoreOpen(): DayCounts {
 
 private fun MapTiming.afterAFreshStart(): MapTiming =
     if (this == MapTiming.NotStarted) MapTiming.Running else MapTiming.Over
-
-private fun DayCounts.toNote(): UsageNote =
-    UsageNote(
-        day = day,
-        version = version,
-        opens = opens,
-        opensOffline = opensOffline,
-        trips = trips,
-        tripsShort = tripsShort,
-        searches = searches,
-        searchesNone = searchesNone,
-        nearEmpty = nearEmpty,
-        refused = refused,
-        isStale = isStale,
-        isWeekFirst = isWeekFirst,
-        mapLoad = mapLoad,
-        firstDay = firstDay,
-    )

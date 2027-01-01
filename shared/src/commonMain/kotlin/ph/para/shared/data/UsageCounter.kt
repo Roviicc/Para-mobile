@@ -10,6 +10,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import ph.para.shared.domain.after
 import ph.para.shared.domain.confirmedMap
+import ph.para.shared.domain.isDayOver
 import ph.para.shared.domain.manilaDay
 import ph.para.shared.model.UsageEvent
 import ph.para.shared.model.UsageLog
@@ -45,9 +46,11 @@ public class UsageCounter(
         scope.launch(inOrder) {
             attempt {
                 change {
-                    val next = it.after(event, today, version)
-                    // Before the day ends, as the daily check may confirm the map after that.
-                    if (event == UsageEvent.Left) next.confirmedMap(mapConfirmedAt()) else next
+                    // As the app is left too: after the day's end, the daily check may confirm the
+                    // map anew, and how the day ended could no longer be told.
+                    val isNoted = event == UsageEvent.Left || it.isDayOver(today)
+                    val log = if (isNoted) it.confirmedMap(mapConfirmedAt()) else it
+                    log.after(event, today, version)
                 }
             }
         }

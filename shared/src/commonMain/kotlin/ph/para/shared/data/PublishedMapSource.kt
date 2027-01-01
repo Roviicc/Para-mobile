@@ -62,9 +62,9 @@ public class FileUnavailableException(
  * @param store where the copies are kept. A new map is shown once it is written, so write promptly.
  * @param dispatcher what files are read on. Never the main thread's.
  * @param time what a refused file's wait is measured by.
- * @param onRefused a server answered that it is asked too much. Not told for what is asked in the
- *   background.
- * @param onUnanswered [map] asked the site, and nothing answered at all: not even with an error.
+ * @param onRefused a server answered that it is asked too much. Not told by [refreshCopy].
+ * @param onUnanswered [map] asked the site, and nothing answered: not even with an error. A
+ *   signal too poor for a whole answer is none.
  */
 public class PublishedMapSource(
     client: HttpClient,

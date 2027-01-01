@@ -44,7 +44,7 @@ internal sealed interface Answer<out T> {
      * No network, a server's error, a page in place of the file, or a server asked too often.
      *
      * @property askAgainIn how long a server that refused is left alone. Null when none did.
-     * @property status what the server answered. Null when nothing did.
+     * @property status what the server answered. Null when nothing did, or not to the end.
      */
     class None(
         val reason: String,
@@ -63,7 +63,7 @@ internal sealed interface Answer<out T> {
 /**
  * Asks for one published file at a time, and keeps the last good copy of each.
  *
- * @param onRefused a server answered that it is asked too much, with someone waiting for the file.
+ * @param onRefused a server answered that it is asked too much. Not told where nobody awaits the file.
  */
 internal class MapFiles(
     private val client: HttpClient,

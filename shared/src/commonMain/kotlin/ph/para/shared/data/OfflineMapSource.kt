@@ -58,7 +58,7 @@ public data class DownloadProgress(
  * @param files where the description's copy is kept.
  * @param store where the maps are kept.
  * @param fontStacks the letters the app's own map layers are set in, as a style names them.
- * @param onRefused a server answered that it is asked too much.
+ * @param onRefused a server answered that it is asked too much, in the background too.
  */
 @Suppress("LongParameterList") // Each is a part that the app supplies, and three have defaults.
 public class OfflineMapSource(

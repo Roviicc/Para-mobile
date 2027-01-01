@@ -131,6 +131,17 @@ class UsageCounterTest {
         }
 
     @Test
+    fun aMapConfirmedAfterTheAppWasLeftDoesNotEndTheDayStale() =
+        runTest {
+            confirmedAt = now - 20.days
+            count(opened, UsageEvent.Left)
+            confirmedAt = now
+            now += 1.days
+            count(opened)
+            assertEquals(false, kept.unsent.single().isStale)
+        }
+
+    @Test
     fun aFullPhoneDropsAnEventAndCountsTheNext() =
         runTest {
             val counter = counter()
