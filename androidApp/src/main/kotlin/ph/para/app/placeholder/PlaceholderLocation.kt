@@ -1,11 +1,11 @@
 package ph.para.app.placeholder
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import ph.para.app.R
+import ph.para.app.design.ParaText
 import ph.para.app.location.LocationState
 
 @Composable
@@ -16,7 +16,7 @@ internal fun PlaceholderLocation(
 ) {
     Column(modifier) {
         PlaceholderButton(stringResource(R.string.where_am_i), onLocate)
-        Announced { locationWords(state)?.let { BasicText(it) } }
+        Announced { locationWords(state)?.let { ParaText(it) } }
     }
 }
 

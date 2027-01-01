@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,6 +15,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
+import ph.para.app.design.ParaText
 import ph.para.app.published.MapFailure
 import ph.para.app.published.MapState
 import ph.para.shared.data.Freshness
@@ -49,10 +49,10 @@ internal fun PlaceholderScreen(
                 .padding(horizontal = 16.dp),
         ) {
             location()
-            (state as? MapState.Ready)?.map?.attribution?.let { BasicText(it) }
-            BasicText(stringResource(R.string.basemap_credits))
+            (state as? MapState.Ready)?.map?.attribution?.let { ParaText(it) }
+            ParaText(stringResource(R.string.basemap_credits))
             Announced {
-                if (isBasemapMissing) BasicText(stringResource(R.string.basemap_missing))
+                if (isBasemapMissing) ParaText(stringResource(R.string.basemap_missing))
                 MapStateWords(state, onTryAgain)
             }
         }
@@ -69,24 +69,24 @@ private fun MapStateWords(
 ) {
     when (state) {
         MapState.Loading -> {
-            BasicText(stringResource(R.string.map_loading))
+            ParaText(stringResource(R.string.map_loading))
         }
 
         MapState.Empty -> {
-            BasicText(stringResource(R.string.map_empty))
+            ParaText(stringResource(R.string.map_empty))
             PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
         }
 
         is MapState.Ready -> {
-            state.daysOld?.let { BasicText(mapAge(it)) }
-            freshnessWords(state.freshness)?.let { BasicText(it) }
+            state.daysOld?.let { ParaText(mapAge(it)) }
+            freshnessWords(state.freshness)?.let { ParaText(it) }
             if (state.freshness == Freshness.NotRefreshed) {
                 PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
             }
         }
 
         is MapState.Failed -> {
-            BasicText(failureWords(state.why))
+            ParaText(failureWords(state.why))
             // Asking again can't make this app newer.
             if (state.why != MapFailure.TooNew) {
                 PlaceholderButton(stringResource(R.string.try_again), onTryAgain)

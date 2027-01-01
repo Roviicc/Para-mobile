@@ -1,0 +1,51 @@
+# Fails when the design copied from Para is out of date with it.
+#
+# Apart from CI on purpose: a change of the website's design must not turn an unrelated pull request
+# red. It runs when the copy itself changes, and each morning.
+name: Design tokens
+
+on:
+  pull_request:
+    paths:
+      - design-tokens/**
+      - androidApp/src/main/kotlin/ph/para/app/design/**
+      - androidApp/src/main/res/font/**
+      - androidApp/src/main/assets/licences/**
+      - .github/workflows/design-tokens.yml
+  schedule:
+    - cron: "17 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  up-to-date:
+    name: Design tokens are up to date
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: The website's stylesheets, as they are on its main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ParaOrg/Para
+          ref: main
+          path: para
+          persist-credentials: false
+          sparse-checkout: |
+            /package.json
+            /package-lock.json
+            /src/design-system
+          sparse-checkout-cone-mode: false
+      # Only Tailwind, at the version the website builds with. Its own colours are part of the design.
+      - name: Tailwind's theme
+        run: |
+          version=$(jq -r '.packages["node_modules/tailwindcss"].version' para/package-lock.json)
+          mkdir -p para/node_modules/tailwindcss
+          npm pack --silent "tailwindcss@$version" --pack-destination "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/tailwindcss-$version.tgz" -C para/node_modules/tailwindcss --strip-components=1
+      - name: Compare
+        run: python3 design-tokens/generate.py --check para
