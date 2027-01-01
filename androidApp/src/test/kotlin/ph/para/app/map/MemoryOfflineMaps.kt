@@ -13,11 +13,17 @@ import ph.para.shared.data.OfflineMapSource
 import ph.para.shared.data.OfflineMapStore
 import kotlin.time.Instant
 
+private const val STYLE =
+    """{"layers":[],"sources":{},"sprite":"https://tiles.para.ph/s/ofm","glyphs":""}"""
+
 /** A phone that holds an offline map or none, and a server that offers none. */
 class MemoryOfflineMaps(
     dispatcher: CoroutineDispatcher,
 ) {
     private var kept: KeptOfflineMap? = null
+
+    /** As if every byte of a map that is asked for had come before. */
+    var hasAllTiles = false
 
     private val store =
         object : OfflineMapStore {
@@ -26,7 +32,7 @@ class MemoryOfflineMaps(
             override suspend fun length(
                 map: OfflineMap,
                 path: String,
-            ) = 0L
+            ) = if (hasAllTiles) map.bytes else 0L
 
             override suspend fun write(
                 map: OfflineMap,
@@ -48,7 +54,7 @@ class MemoryOfflineMaps(
 
             override suspend fun freeBytes() = Long.MAX_VALUE
 
-            override suspend fun finish(map: OfflineMap) = Unit
+            override suspend fun finish(map: OfflineMap) = keep(map.file.removeSuffix(".pmtiles"))
 
             override suspend fun removeReplaced() = Unit
 
@@ -68,7 +74,12 @@ class MemoryOfflineMaps(
                 MockEngineConfig().apply {
                     this.dispatcher = dispatcher
                     addHandler {
-                        offer?.let { respond(it) } ?: respond("", HttpStatusCode.NotFound)
+                        val isForTheStyle = "styles" in it.url.toString()
+                        when {
+                            isForTheStyle -> respond(STYLE)
+                            "/s/" in it.url.toString() -> respond("marker")
+                            else -> offer?.let(::respond) ?: respond("", HttpStatusCode.NotFound)
+                        }
                     }
                 },
             ),
