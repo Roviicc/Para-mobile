@@ -124,7 +124,7 @@ public class OfflineMapSource(
         }
 
     /**
-     * Downloads the map the server has now, from where the last download of it stopped. Nothing is
+     * Downloads the map the server has now, or finishes the one that was begun before. Nothing is
      * asked for but its description when that map is already here. The one in use stays until the
      * next is whole and checked.
      *
@@ -134,9 +134,12 @@ public class OfflineMapSource(
         withContext(dispatcher) {
             changing.withLock {
                 try {
-                    downloadOffered(onProgress)
+                    finishStarted(onProgress) ?: downloadOffered(onProgress)
                 } catch (stopped: StoppedException) {
                     DownloadResult.Stopped(stopped.askAgainIn)
+                } catch (_: GoneException) {
+                    // What the server offers and what it holds don't agree yet.
+                    DownloadResult.Stopped()
                 } catch (_: StorageException) {
                     // A full phone is not left fuller, with a part that nobody can see.
                     attempt { store.removeUnfinished(except = null) }
@@ -144,6 +147,23 @@ public class OfflineMapSource(
                 }
             }
         }
+
+    /**
+     * Goes on with the build that was begun, also when the server offers a newer one by now: most of
+     * it may be here. The newer one then comes with the next download, the monthly one at the
+     * latest. Null when none was, or when the server no longer has it.
+     */
+    private suspend fun finishStarted(
+        onProgress: suspend (DownloadProgress) -> Unit,
+    ): DownloadResult? {
+        val started = store.started()?.takeIf { store.length(it, OfflineMapFiles.TILES) > 0 }
+        return try {
+            started?.let { download(it, onProgress) }
+        } catch (_: GoneException) {
+            store.removeUnfinished(except = null)
+            null
+        }
+    }
 
     private suspend fun downloadOffered(
         onProgress: suspend (DownloadProgress) -> Unit,
