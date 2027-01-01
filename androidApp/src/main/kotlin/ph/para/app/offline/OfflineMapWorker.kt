@@ -34,7 +34,7 @@ class OfflineMapWorker(
         source.load()
         val isRefresh = inputData.getBoolean(IS_REFRESH, false)
         // Removed since. There is nothing to bring up to date.
-        if (isRefresh && source.kept.value == null) return Result.success()
+        if (isRefresh && !isWorthRefreshing(source)) return Result.success()
         val result = download()
         if (result == DownloadResult.Done && !isRefresh) scheduleMonthlyRefresh(context)
         return outcomeOf(result)
@@ -48,6 +48,10 @@ class OfflineMapWorker(
             }
         }
 }
+
+/** One that an updated app can't draw is brought up to date too, and can be drawn again. */
+internal fun isWorthRefreshing(source: OfflineMapSource): Boolean =
+    source.kept.value != null || source.lacksLetters
 
 /** Downloads again for as long as the server says to ask later, once each wait is over. */
 internal suspend fun patiently(download: suspend () -> DownloadResult): DownloadResult {
