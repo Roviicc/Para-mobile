@@ -42,9 +42,10 @@ internal fun SearchCard(
     val results by search.results.collectAsStateWithLifecycle()
     // From the top for other words, and where it was left on the way back from a result.
     var shownFor by rememberSaveable { mutableStateOf(typed) }
-    LaunchedEffect(typed) {
-        if (typed != shownFor) listState.scrollToItem(0)
-        shownFor = typed
+    LaunchedEffect(results) {
+        if (results.typed != typed) return@LaunchedEffect
+        if (results.typed != shownFor) listState.scrollToItem(0)
+        shownFor = results.typed
     }
     CardSheet(stringResource(R.string.search), isDocked, sheet) { room ->
         SearchField(typed, search::type, search::close, FieldRoom)
@@ -89,7 +90,7 @@ internal fun PlaceCard(
             card = place.card,
             selectedBoxId = place.hotspot.id,
             listEnd = room.listEnd,
-            onBox = { shell.turnTo(Destination.Place(it)) },
+            onBox = { shell.turnTo(Destination.Place(it, place.isFlipped)) },
             onSwitch = {
                 // The other way may leave from the box across the road.
                 place.card.switchTo?.let {

@@ -14,9 +14,11 @@ import ph.para.shared.model.Direction
 import ph.para.shared.model.Hotspot
 import ph.para.shared.model.PublishedMap
 
+/** @property isFlipped whether the other way round was asked for, which another box keeps. */
 internal class OpenPlace(
     val hotspot: Hotspot,
     val card: HintuanCard,
+    val isFlipped: Boolean,
 )
 
 /**
@@ -55,7 +57,8 @@ internal fun rememberOpened(
             val open = destination as? Destination.Place
             map?.hotspots?.find { it.id == open?.hotspotId }?.let { hotspot ->
                 val isFlipped = open?.isFlipped == true
-                OpenPlace(hotspot, hintuanCard(hotspot, map, isWholePlace = false, isFlipped))
+                val card = hintuanCard(hotspot, map, isWholePlace = false, isFlipped)
+                OpenPlace(hotspot, card, isFlipped)
             }
         }
     return remember(destination, line, map, place) {

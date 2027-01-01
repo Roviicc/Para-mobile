@@ -60,7 +60,9 @@ internal fun SearchResults(
     val places = stringResource(R.string.search_places)
     val count = results.routes.size + results.places.size
     val isNone = isCurrent && count == 0 && results.typed.isNotBlank()
-    Found(count, isCurrent)
+    val none = stringResource(R.string.search_none, results.typed)
+    val found = pluralStringResource(R.plurals.search_found, count, count)
+    Announced(if (isNone) none else found.takeIf { isCurrent && count > 0 })
     LazyColumn(modifier.fillMaxWidth(), listState, contentPadding = listEnd) {
         group(routes, results.routes, { "route-${it.routeId}" }) { route ->
             val kind = route.vehicle?.let { badgeName(it) } ?: stringResource(R.string.search_route)
@@ -86,10 +88,8 @@ internal fun SearchResults(
         if (isNone) {
             item {
                 ParaText(
-                    stringResource(R.string.search_none, results.typed),
-                    Modifier
-                        .padding(16.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    none,
+                    Modifier.padding(16.dp),
                     textStyle(ParaTextSizes.baseLower),
                 )
             }
@@ -97,17 +97,13 @@ internal fun SearchResults(
     }
 }
 
-/** How many were found, for TalkBack alone: it is there from the start, so each change is read. */
+/** What came of the search, for TalkBack alone: it is there from the start, so each change is read. */
 @Composable
-private fun Found(
-    count: Int,
-    isCurrent: Boolean,
-) {
-    val words = pluralStringResource(R.plurals.search_found, count, count)
+private fun Announced(words: String?) {
     Box(
         Modifier.size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
-            if (count > 0 && isCurrent) contentDescription = words
+            words?.let { contentDescription = it }
         },
     )
 }
