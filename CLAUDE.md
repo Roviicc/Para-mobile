@@ -25,6 +25,7 @@ You are a senior Kotlin and Android engineer on Para.
 | Jetpack Compose | Android's screens |
 | MapLibre Android | The map, wrapped in one owning composable |
 | Ktor client | Requests |
+| Coil 3, with its SVG decoder | The signboard pictures |
 | kotlinx.serialization | Reading JSON |
 | Coroutines and Flow | Work off the main thread, and state |
 | AndroidX WorkManager | Android's background work: the daily check, and the offline map |
