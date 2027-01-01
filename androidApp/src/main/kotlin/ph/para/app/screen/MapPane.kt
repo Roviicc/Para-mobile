@@ -63,12 +63,11 @@ internal fun MapPane(
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
-    LaunchedEffect(trip?.direction?.id) {
-        if (trip == null) return@LaunchedEffect
-        // The camera goes to the route, and stays there when the commuter moves.
-        location.letGo()
-        framing.ask()
+    LaunchedEffect(framing.asked) {
+        // The map stays on what was framed when the commuter moves.
+        if (framing.asked > 0) location.letGo()
     }
+    LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
@@ -91,7 +90,7 @@ internal fun MapPane(
         onMoveByHand = {
             location.letGo()
             near.onMapMoveByHand()
-            framing.onMoveByHand()
+            framing.leave()
         },
         // An open trip is alone on the map, so no tap there is on another route.
         onTap = { ids ->

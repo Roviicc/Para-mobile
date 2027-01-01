@@ -169,7 +169,7 @@ private fun MovedTo(
     }
 
     LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {
-        if (contents.frame.isEmpty()) return@LaunchedEffect
+        if (contents.framed == 0 || contents.frame.size < 2) return@LaunchedEffect
         mapView.getMapAsync { it.frame(contents.frame, room.toPixels(density), density) }
     }
 }

@@ -149,4 +149,22 @@ class TripCardTest {
         assertEquals("UP - Ikot", card.loopName)
         assertFalse(card.hasOtherWay)
     }
+
+    @Test
+    fun itsEndsAreMarkedOnItsLineAndALoopHasNoEnd() {
+        val map =
+            PublishedMap(
+                publishedAt = "",
+                license = null,
+                attribution = null,
+                directions = listOf(jeep),
+                hotspots = emptyList(),
+                links = emptyList(),
+                skipped = 0,
+            )
+        val trip = Trip(jeep, map)
+        assertEquals(line.points.first() to line.points.last(), trip.startAt to trip.endAt)
+        assertNull(Trip(direction("7", "Ikot", from = null, to = null), map).endAt)
+        assertNull(Trip(jeep.copy(line = null), map).startAt)
+    }
 }

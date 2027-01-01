@@ -26,7 +26,9 @@ import ph.para.shared.model.Direction
 @Composable
 internal fun TripBody(
     trip: TripCard,
+    isDiscounted: Boolean,
     listEnd: PaddingValues,
+    onDiscounted: (Boolean) -> Unit,
     onSwitch: () -> Unit,
     onOther: (Direction) -> Unit,
     modifier: Modifier = Modifier,
@@ -41,7 +43,12 @@ internal fun TripBody(
     ) {
         TripEnds(trip, onSwitch, Modifier.padding(horizontal = 12.dp))
         MoreRoutes(trip.from, trip.others, onOther)
-        TripTiles(trip, Modifier.padding(horizontal = 16.dp, vertical = 20.dp))
+        TripTiles(
+            trip,
+            isDiscounted,
+            onDiscounted,
+            Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+        )
         Column(
             Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

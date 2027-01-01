@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -48,6 +44,8 @@ private val Name =
 @Composable
 internal fun TripTiles(
     trip: TripCard,
+    isDiscounted: Boolean,
+    onDiscounted: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -58,7 +56,7 @@ internal fun TripTiles(
         val estimate = trip.estimate
         if (fare != null || estimate != null) {
             TileRow {
-                fare?.let { FareTile(it) }
+                fare?.let { FareTile(it, isDiscounted, onDiscounted) }
                 estimate?.let { TimeTile(it, hasNext = fare != null) }
             }
         }
@@ -86,13 +84,17 @@ private fun TileRow(tiles: @Composable RowScope.() -> Unit) {
     )
 }
 
-/** @param hasEdge a line on its left, between it and the tile before. */
+/**
+ * @param hasEdge a line on its left, between it and the tile before.
+ * @param spoken what TalkBack reads for the figure.
+ */
 @Composable
 private fun RowScope.Tile(
     figure: String,
     name: String,
     modifier: Modifier = Modifier,
     hasEdge: Boolean = false,
+    spoken: String = figure,
     nameEnd: @Composable () -> Unit = {},
 ) {
     Column(
@@ -108,7 +110,7 @@ private fun RowScope.Tile(
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ParaText(figure, style = Figure)
+        ParaText(figure, Modifier.semantics { contentDescription = spoken }, Figure)
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -121,11 +123,14 @@ private fun RowScope.Tile(
 
 /** The fare. A tap turns it between the regular one and that of students, seniors and PWDs. */
 @Composable
-private fun RowScope.FareTile(fare: TripFare) {
-    var isDiscounted by rememberSaveable { mutableStateOf(false) }
+private fun RowScope.FareTile(
+    fare: TripFare,
+    isDiscounted: Boolean,
+    onDiscounted: (Boolean) -> Unit,
+) {
     when (fare) {
         TripFare.Free -> {
-            Tile(stringResource(R.string.fare_free), stringResource(R.string.fare_regular))
+            Tile(stringResource(R.string.fare_free), stringResource(R.string.fare))
         }
 
         is TripFare.Pesos -> {
@@ -139,7 +144,7 @@ private fun RowScope.FareTile(fare: TripFare) {
                 name = stringResource(kind),
                 modifier =
                     Modifier.clickable(onClickLabel = turn, role = Role.Button) {
-                        isDiscounted = !isDiscounted
+                        onDiscounted(!isDiscounted)
                     },
             ) {
                 Icon(R.drawable.ic_reload, 16.dp, ParaColors.textTertiary)
@@ -158,8 +163,8 @@ private fun RowScope.TimeTile(
     Tile(
         stringResource(R.string.trip_time, low, high),
         stringResource(R.string.trip_time_name),
-        // "25 - 55mins" is read out badly.
-        Modifier.semantics { contentDescription = spoken },
         hasEdge = hasNext,
+        // "25 - 55mins" is read out badly.
+        spoken = spoken,
     )
 }

@@ -27,7 +27,7 @@ public fun distanceInWords(distanceM: Double): String {
 
 /** A ride's length in kilometres to one place, as a trip's card writes it: "9.3km". */
 internal fun kilometres(metres: Double): String {
-    val tenths = if (metres > 0) tenthsOf(metres / METRES_PER_KM) else 0
+    val tenths = if (metres >= 1) tenthsOf(metres / METRES_PER_KM) else 0
     return "${tenths / TENTHS}.${tenths % TENTHS}km"
 }
 

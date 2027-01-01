@@ -43,14 +43,28 @@ public class Trip(
         (direction.metres ?: lineM) - span.fromM - (lineM - span.toM)
 
     /** Each row between the ends, where a ride to it ends, or at its box when the line misses it. */
-    public val rowStops: List<RowStop> by lazy {
-        timeline.between.mapNotNull { row ->
-            val at =
-                ridden.metresTo(row.id)?.let { track.pointAt(it).point }
-                    ?: ridden.hotspot(row.id)?.point
-            at?.let { RowStop(id = row.id, label = row.label, at = it) }
-        }
+    public val rowStops: List<RowStop> by lazy { timeline.between.mapNotNull(::stopAt) }
+
+    /** The same of the rows before the Start and past the End. */
+    public val stopsBeyond: List<RowStop> by lazy {
+        (timeline.before + timeline.after).mapNotNull(::stopAt)
     }
+
+    /** Where it starts on its line, which the line may run past. Null with no line. */
+    public val startAt: LngLat? by lazy { originM(direction.route.isLoop)?.let(::pointAt) }
+
+    /** Where it ends on its line. Null with no line, and on a loop, which ends where it starts. */
+    public val endAt: LngLat? by lazy {
+        if (direction.route.isLoop) null else pointAt(span.toM)
+    }
+
+    private fun stopAt(row: TimelineRow): RowStop? {
+        val at = ridden.metresTo(row.id)?.let(::pointAt) ?: ridden.hotspot(row.id)?.point
+        return at?.let { RowStop(id = row.id, label = row.label, at = it) }
+    }
+
+    private fun pointAt(metres: Double): LngLat? =
+        if (track.points.size < 2) null else track.pointAt(metres).point
 
     /**
      * The ride from a row, or with a null `startId` from the trip's own Start, to `end`. An end
