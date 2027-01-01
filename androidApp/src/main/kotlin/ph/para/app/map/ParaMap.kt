@@ -95,6 +95,11 @@ internal fun ParaMap(
         }
     }
 
+    LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {
+        if (contents.frame.isEmpty()) return@LaunchedEffect
+        mapView.getMapAsync { it.frame(contents.frame, currentRoom.toPixels(density), density) }
+    }
+
     AndroidView(
         factory = { mapView },
         modifier = modifier,
@@ -121,6 +126,7 @@ private fun rememberStyle(
                 loaded.addHotspotLayers()
                 loaded.addRouteLayers()
                 loaded.addHotspotNames()
+                loaded.addTripMarkLayers()
                 loaded.addCommuterLayer()
                 style = loaded
             }
@@ -147,5 +153,6 @@ private fun Drawn(
     }
     LaunchedEffect(style, contents.landmarks) { style.showLandmarks(contents.landmarks) }
     LaunchedEffect(style, contents.lit) { style.showLit(contents.lit) }
+    LaunchedEffect(style, contents.marks) { style.showTripMarks(contents.marks) }
     LaunchedEffect(style, contents.commuter) { style.showCommuter(contents.commuter) }
 }

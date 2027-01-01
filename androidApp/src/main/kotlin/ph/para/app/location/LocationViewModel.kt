@@ -50,7 +50,8 @@ class LocationViewModel(
         if (!locate()) asked.value = Asked.Refused
     }
 
-    fun onMapMoveByHand() {
+    /** The map goes elsewhere: moved by hand, or to a route they opened. */
+    fun letGo() {
         mutableIsFollowing.value = false
     }
 

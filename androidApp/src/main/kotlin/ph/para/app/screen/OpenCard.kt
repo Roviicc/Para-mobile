@@ -14,14 +14,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
+import ph.para.app.design.ParaText
+import ph.para.app.design.ParaTextSizes
+import ph.para.app.design.textStyle
 import ph.para.app.explore.DonationCard
 import ph.para.app.explore.WaysToExplore
 import ph.para.app.near.NearRoutes
-import ph.para.app.placeholder.PlaceholderRoute
 import ph.para.app.sheet.CardSheet
 import ph.para.app.sheet.SheetState
 import ph.para.app.shell.Destination
 import ph.para.app.shell.ShellViewModel
+import ph.para.app.trip.OpenTrip
+import ph.para.app.trip.TripBody
 import ph.para.shared.domain.NearWayRow
 import ph.para.shared.model.Direction
 
@@ -29,6 +33,7 @@ import ph.para.shared.model.Direction
 @Composable
 internal fun OpenCard(
     opened: Opened,
+    trip: OpenTrip?,
     near: NearRoutes,
     sheets: Sheets,
     isDocked: Boolean,
@@ -52,14 +57,41 @@ internal fun OpenCard(
         }
 
         is Destination.Route -> {
-            CardSheet(stringResource(R.string.app_name), isDocked, sheets.route) { room ->
-                if (!opened.isMapHere) return@CardSheet
-                PlaceholderRoute(
-                    direction = opened.direction,
-                    line = opened.line,
-                    onBack = shell::back,
-                    onTryAgain = shell::retryLine,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(room.listEnd),
+            TripSheet(opened, trip, sheets.route, isDocked, shell)
+        }
+    }
+}
+
+@Composable
+private fun TripSheet(
+    opened: Opened,
+    trip: OpenTrip?,
+    sheet: SheetState,
+    isDocked: Boolean,
+    shell: ShellViewModel,
+) {
+    val title =
+        trip?.card?.let { stringResource(R.string.trip_title, it.from, it.to) }
+            ?: stringResource(R.string.trip_loading)
+    CardSheet(title, isDocked, sheet) { room ->
+        when {
+            trip != null -> {
+                TripBody(
+                    trip = trip.card,
+                    listEnd = room.listEnd,
+                    onSwitch = {
+                        trip.card.otherWay?.let { shell.turnTo(Destination.Route(it.id)) }
+                    },
+                    onOther = { shell.open(Destination.Route(it.id)) },
+                )
+            }
+
+            opened.isMapHere -> {
+                val isGone = opened.direction == null
+                ParaText(
+                    stringResource(if (isGone) R.string.trip_gone else R.string.trip_loading),
+                    Modifier.padding(16.dp),
+                    textStyle(ParaTextSizes.base),
                 )
             }
         }

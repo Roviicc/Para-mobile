@@ -58,6 +58,9 @@ class ShellViewModel(
         if (opened.value.lastOrNull() != destination) setOpened(opened.value + destination)
     }
 
+    /** Turns an open route to another in its place, so that Back goes where it would have gone. */
+    fun turnTo(route: Destination.Route) = setOpened(opened.value.dropLast(1) + route)
+
     /** The routes under a finger on the map: the one there is, or a list of them to pick from. */
     fun openTapped(directions: List<Direction>) {
         if (directions.isEmpty()) {

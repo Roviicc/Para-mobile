@@ -47,6 +47,8 @@ internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM
  *
  * @param sheet the card that is open, which the buttons stand on.
  * @param map draws the map under it all, told how much of it is covered.
+ * @param back the button at the top that closes what is open.
+ * @param overview the button that shows the whole route again, over the card.
  * @param notes what stands at the top: messages, and how old the map is.
  * @param credit the published map's own, or null while there is none.
  * @param over what covers everything else, such as the filter. Null while nothing does.
@@ -58,6 +60,8 @@ internal fun CommuterScreen(
     modifier: Modifier = Modifier,
     map: @Composable (MapRoom) -> Unit,
     controls: @Composable () -> Unit,
+    back: (@Composable () -> Unit)?,
+    overview: (@Composable () -> Unit)?,
     notes: @Composable () -> Unit,
     card: @Composable (isDocked: Boolean) -> Unit,
     over: (@Composable (isDocked: Boolean) -> Unit)?,
@@ -85,8 +89,16 @@ internal fun CommuterScreen(
                     bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, ridesTo),
                 ),
             )
-            OnTheMap(sheet, credit, isDocked, ridesTo, controls)
+            OnTheMap(sheet, credit, isDocked, ridesTo, controls, overview)
             card(isDocked)
+            back?.let {
+                Box(
+                    Modifier
+                        .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
+                        .safeDrawingPadding()
+                        .padding(16.dp),
+                ) { it() }
+            }
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -113,6 +125,7 @@ private fun BoxScope.OnTheMap(
     isDocked: Boolean,
     ridesTo: Dp,
     controls: @Composable () -> Unit,
+    overview: (@Composable () -> Unit)?,
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val side = insets.calculateEndPadding(LocalLayoutDirection.current)
@@ -125,14 +138,18 @@ private fun BoxScope.OnTheMap(
                 IntOffset(x = 0, y = -up.roundToPx())
             },
     ) {
-        MapCredits(
-            credit,
+        Column(
             Modifier
                 .align(if (isDocked) Alignment.BottomEnd else Alignment.BottomStart)
                 // Clear of the panel, and of the buttons.
                 .padding(start = if (isDocked) PANEL_WIDTH + 16.dp else 16.dp, end = 76.dp + side)
                 .padding(bottom = ground + if (isDocked) 16.dp else 8.dp),
-        )
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = if (isDocked) Alignment.End else Alignment.Start,
+        ) {
+            overview?.invoke()
+            MapCredits(credit)
+        }
         Box(
             Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(end = side, bottom = ground),
         ) {

@@ -10,7 +10,7 @@ import ph.para.shared.model.TransportMode
 /** The word a commuter reads for a loop, where another route says where it goes. */
 public const val LOOP_WORD: String = "Ikot"
 
-private const val FERRY_LINE = "PRFS"
+internal const val FERRY_LINE = "PRFS"
 private const val CAROUSEL_LINE = "EDSA-C"
 
 /** Between a direction's two places, and between a route's. Written by the app, never typed. */

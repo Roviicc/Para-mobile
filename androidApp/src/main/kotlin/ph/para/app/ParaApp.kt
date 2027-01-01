@@ -4,21 +4,27 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import ph.para.app.controls.MapControls
+import ph.para.app.design.PillButton
+import ph.para.app.design.RoundIconButton
 import ph.para.app.filter.FilterSheet
 import ph.para.app.filter.FilterViewModel
 import ph.para.app.filter.routesLeft
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
+import ph.para.app.map.Framing
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.near.NearViewModel
+import ph.para.app.notices.Message
 import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
 import ph.para.app.notices.mapMessage
@@ -28,11 +34,15 @@ import ph.para.app.screen.CommuterScreen
 import ph.para.app.screen.LocationAsk
 import ph.para.app.screen.MapPane
 import ph.para.app.screen.OpenCard
+import ph.para.app.screen.Opened
 import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
+import ph.para.app.screen.where
+import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
+import ph.para.app.trip.rememberTrip
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
 @Composable
@@ -50,6 +60,9 @@ fun ParaApp(
     val picks by filter.picks.collectAsStateWithLifecycle()
     val map = (state as? MapState.Ready)?.map
     val opened = rememberOpened(shell, map)
+    val where by location.state.collectAsStateWithLifecycle()
+    val trip = rememberTrip(opened.direction, map, where.where())
+    val framing = remember { Framing() }
     val near by nearby.near.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
     var isFiltering by rememberSaveable { mutableStateOf(false) }
@@ -77,6 +90,8 @@ fun ParaApp(
                 camera = mapCamera,
                 location = location,
                 near = nearby,
+                trip = trip,
+                framing = framing,
                 onTap = shell::openTapped,
             )
         },
@@ -85,12 +100,15 @@ fun ParaApp(
             val canFilter = map != null && !opened.isAnything
             Controls(location, ask, onFilter = { isFiltering = true }.takeIf { canFilter })
         },
+        back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
+        overview = if (trip != null && framing.isMovedOff) ({ Overview(framing::ask) }) else null,
         notes = {
             Notes(state, streets, published::tryAgain)
+            LineNote(opened, onTryAgain = shell::retryLine)
             ask.note?.let { MessageCard(it) }
         },
         card = { isDocked ->
-            OpenCard(opened, near, sheets, isDocked, shell, onLocate = ask.locate)
+            OpenCard(opened, trip, near, sheets, isDocked, shell, onLocate = ask.locate)
         },
         over =
             if (isFiltering && map != null) {
@@ -118,6 +136,27 @@ private fun Controls(
     val whereabouts by location.state.collectAsStateWithLifecycle()
     val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
     MapControls(whereabouts, isFollowing, onLocate = ask.locate, onFilter = onFilter)
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) =
+    RoundIconButton(stringResource(R.string.back), R.drawable.ic_arrow_left, onBack)
+
+@Composable
+private fun Overview(onOverview: () -> Unit) =
+    PillButton(stringResource(R.string.overview), onOverview, icon = R.drawable.ic_overview)
+
+/** The open route's whole line didn't come. Its overview stays, so this is said once, and low. */
+@Composable
+private fun LineNote(
+    opened: Opened,
+    onTryAgain: () -> Unit,
+) {
+    if (opened.direction == null || opened.line != LineState.Failed) return
+    val tryAgain = Message.Action(stringResource(R.string.try_again), onTryAgain)
+    val title = stringResource(R.string.line_failed)
+    val why = stringResource(R.string.line_failed_why)
+    MessageCard(Message(title, why, isProblem = true, R.drawable.ic_alert, tryAgain))
 }
 
 /** What the app has to say, at the top of the map. */
