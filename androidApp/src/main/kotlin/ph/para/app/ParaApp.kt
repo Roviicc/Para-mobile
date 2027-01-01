@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import ph.para.app.controls.MapControls
 import ph.para.app.design.PillButton
 import ph.para.app.design.RoundIconButton
@@ -49,6 +50,8 @@ import ph.para.app.sheet.rememberRise
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
+import ph.para.app.usage.CardWatch
+import ph.para.app.usage.MapLoadWatch
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
 @Composable
@@ -63,6 +66,7 @@ fun ParaApp(
     filter: FilterViewModel = koinViewModel(),
     nearby: NearViewModel = koinViewModel(),
     search: SearchViewModel = koinViewModel(),
+    mapLoad: MapLoadWatch = koinInject(),
 ) {
     val state by published.state.collectAsStateWithLifecycle()
     val fares by priced.today.collectAsStateWithLifecycle()
@@ -84,6 +88,7 @@ fun ParaApp(
     val ask = rememberLocationAsk(location)
 
     AskedOnStart(published, priced)
+    CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
     LaunchedEffect(map, picks) { search.show(map, picks) }
     BackHandler(enabled = isSearching, onBack = search::close)
     // Each after the one it lies over, so that Back closes the newest first.
@@ -108,6 +113,7 @@ fun ParaApp(
                 trip = trip,
                 framing = framing,
                 onTap = shell::openTapped,
+                onAllDrawn = mapLoad::onDrawn,
             )
         },
         controls = {

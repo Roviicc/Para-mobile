@@ -48,8 +48,10 @@ class PatientNetworkClientTest {
                     return block(left.removeFirst())
                 }
             }
-        return PatientNetworkClient(site, testTimeSource, Dice(isHigh))
+        return PatientNetworkClient(site, { refusals++ }, testTimeSource, Dice(isHigh))
     }
+
+    private var refusals = 0
 
     private fun tooMany(retryAfter: String? = null): NetworkResponse {
         val headers = NetworkHeaders.Builder()
@@ -74,6 +76,7 @@ class PatientNetworkClientTest {
         runTest {
             assertEquals(200, client(tooMany("5"), picture).code())
             assertEquals(listOf(0L, 5_000L), asked)
+            assertEquals(1, refusals)
         }
 
     @Test

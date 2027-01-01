@@ -5,12 +5,16 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.testTimeSource
 import ph.para.app.direction
 import ph.para.app.published.TodaysFares
+import ph.para.app.usage.NoneNearWatch
+import ph.para.app.usage.openedFront
 import ph.para.shared.domain.Fares
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.NoFareTables
@@ -20,10 +24,12 @@ import ph.para.shared.model.HotspotLink
 import ph.para.shared.model.Line
 import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
+import ph.para.shared.model.UsageEvent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearViewModelTest {
@@ -55,9 +61,13 @@ class NearViewModelTest {
             createdAt = "",
         )
 
+    private val events = mutableListOf<UsageEvent>()
+
     private fun test(block: suspend TestScope.(NearViewModel) -> Unit) =
         runTest(dispatcher) {
-            val viewModel = NearViewModel(dispatcher)
+            val front = openedFront(backgroundScope, events)
+            val noneNear = NoneNearWatch(events::add, backgroundScope, front, testTimeSource)
+            val viewModel = NearViewModel(noneNear, dispatcher)
             viewModel.show(map, fares, emptySet())
             backgroundScope.launch { viewModel.near.collect {} }
             block(viewModel)
@@ -100,6 +110,32 @@ class NearViewModelTest {
             viewModel.onMapRest(stop)
             assertEquals(listOf("route"), routesOf(viewModel))
             assertEquals(true, viewModel.near.value.isFromMiddle)
+        }
+
+    @Test
+    fun noneNearTheCommuterIsToldOnceAnOpen() =
+        test { viewModel ->
+            viewModel.onCommuter(farAway, isFollowing = true)
+            routesOf(viewModel)
+            advanceTimeBy(5.seconds)
+            viewModel.onCommuter(LngLat(121.3, 14.9), isFollowing = true)
+            routesOf(viewModel)
+            advanceTimeBy(5.seconds)
+            assertEquals(1, events.count { it == UsageEvent.NoneNear })
+        }
+
+    @Test
+    fun aListRoundTheMiddleOrFilteredIsNotTold() =
+        test { viewModel ->
+            viewModel.onMapMoveByHand()
+            viewModel.onMapRest(farAway)
+            routesOf(viewModel)
+            advanceTimeBy(5.seconds)
+            viewModel.show(map, fares, setOf(ModePick.Ferry))
+            viewModel.onCommuter(stop, isFollowing = true)
+            assertEquals(emptyList(), routesOf(viewModel))
+            advanceTimeBy(5.seconds)
+            assertEquals(0, events.count { it == UsageEvent.NoneNear })
         }
 
     @Test

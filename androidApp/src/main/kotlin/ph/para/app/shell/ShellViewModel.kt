@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import ph.para.app.usage.TripWatch
 import ph.para.shared.data.FileUnavailableException
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.RefusedFileException
@@ -34,6 +35,7 @@ private const val OPENED = "opened"
 class ShellViewModel(
     private val savedState: SavedStateHandle,
     private val source: PublishedMapSource,
+    private val trips: TripWatch,
 ) : ViewModel() {
     /** Opened one over another, the newest last. The routes are under them all. */
     private val opened = MutableStateFlow(openedBefore())
@@ -61,7 +63,9 @@ class ShellViewModel(
 
     /** Opens it over the rest. Tapped twice, it is opened once. */
     fun open(destination: Destination) {
-        if (opened.value.lastOrNull() != destination) setOpened(opened.value + destination)
+        if (opened.value.lastOrNull() == destination) return
+        setOpened(opened.value + destination)
+        tellOfTrip(destination)
     }
 
     /** Turns what is open to another of its kind in its place, so that Back goes where it would have gone. */
@@ -71,6 +75,7 @@ class ShellViewModel(
     fun openTapped(directions: List<Direction>) {
         if (directions.isEmpty()) {
             setOpened(emptyList())
+            trips.onClose()
             return
         }
         val ids = directions.map { it.id }
@@ -79,10 +84,18 @@ class ShellViewModel(
             if (isOneRoute) Destination.Route(ids.first()) else Destination.RoutesHere(ids)
         // Another tap on the map starts over, in place of what the last one opened.
         setOpened(listOf(tapped))
+        tellOfTrip(tapped)
     }
 
+    /** A trip opened over another closes that one. */
+    private fun tellOfTrip(opened: Destination) =
+        if (opened is Destination.Route) trips.onOpen() else trips.onClose()
+
     /** Closes the newest. With nothing opened there is nothing to close, and the app is left. */
-    fun back() = setOpened(opened.value.dropLast(1))
+    fun back() {
+        setOpened(opened.value.dropLast(1))
+        trips.onClose()
+    }
 
     fun retryLine() {
         tries.value += 1

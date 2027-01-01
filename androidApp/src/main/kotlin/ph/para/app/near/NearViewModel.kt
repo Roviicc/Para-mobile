@@ -14,9 +14,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import ph.para.app.published.TodaysFares
+import ph.para.app.usage.NoneNearWatch
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.NearRouteCard
 import ph.para.shared.domain.NearbyFrom
@@ -61,11 +63,16 @@ private class Question(
     val fares: TodaysFares,
     val picks: Set<ModePick>,
     val point: NearbyPoint,
-)
+) {
+    /** Every route round the commuter, and not those the filter leaves or round the map's middle. */
+    val isAllRoundCommuter: Boolean
+        get() = point.from == NearbyFrom.Commuter && picks.isEmpty()
+}
 
 /** Holds the routes near the commuter, or near the middle of the map once they have moved it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearViewModel(
+    private val noneNear: NoneNearWatch,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val map = MutableStateFlow<PublishedMap?>(null)
@@ -83,8 +90,14 @@ class NearViewModel(
                 old.from == new.from && !hasMovedEnough(old.at, new.at)
             },
             ::Question,
-        ).mapLatest(::nearRoutes)
+        ).mapLatest { asked -> asked to nearRoutes(asked) }
             .flowOn(dispatcher)
+            .onEach { (asked, near) ->
+                when {
+                    asked.point.at == null -> noneNear.onPlaceLost()
+                    asked.isAllRoundCommuter -> noneNear.onList(near.cards.isEmpty())
+                }
+            }.map { (_, near) -> near }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), NearRoutes())
 
     /** @param fares null until they are read. The routes wait for them. */
