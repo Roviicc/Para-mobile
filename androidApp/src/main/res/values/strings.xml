@@ -26,4 +26,9 @@
     <string name="line_none">This route has no line yet.</string>
     <string name="try_line_again">Try the line again</string>
     <string name="line_failed">The whole line could not load.</string>
+    <string name="where_am_i">Where am I</string>
+    <string name="location_looking">Looking for where you are…</string>
+    <string name="location_at">The dot on the map is where you are. It stays on this phone.</string>
+    <string name="location_refused">Location is off for Para. The map works without it. To see where you are, allow it in the phone’s settings.</string>
+    <string name="location_turned_off">Location is off on this phone. Turn it on to see where you are.</string>
 </resources>

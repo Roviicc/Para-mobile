@@ -1,0 +1,84 @@
+package ph.para.app.location
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+
+/** What has come of asking where the commuter is. */
+private enum class Asked { NotYet, Allowed, Refused }
+
+/**
+ * Holds where the commuter is, once they ask. Kept in memory only, and read only while a screen
+ * listens: leaving the app stops it at once.
+ */
+class LocationViewModel(
+    private val source: LocationSource,
+) : ViewModel() {
+    private val asked = MutableStateFlow(Asked.NotYet)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state: StateFlow<LocationState> =
+        asked
+            .flatMapLatest(::stateWhen)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LocationState.NotAsked)
+
+    private val mutableIsFollowing = MutableStateFlow(false)
+
+    /** Whether the map stays on the commuter. */
+    val isFollowing: StateFlow<Boolean> = mutableIsFollowing.asStateFlow()
+
+    /** The commuter asked where they are. False when they must be asked for permission first. */
+    fun locate(): Boolean {
+        if (!source.isAllowed()) return false
+        asked.value = Asked.Allowed
+        mutableIsFollowing.value = true
+        return true
+    }
+
+    /** They answered the permission's question. Nothing but the dot needs a yes. */
+    fun onPermissionAnswer() {
+        if (!locate()) asked.value = Asked.Refused
+    }
+
+    fun onMapMoveByHand() {
+        mutableIsFollowing.value = false
+    }
+
+    /** Worked out again each time the app comes back to the screen. */
+    private fun stateWhen(asked: Asked): Flow<LocationState> =
+        when (asked) {
+            Asked.NotYet -> {
+                flowOf(LocationState.NotAsked)
+            }
+
+            Asked.Refused -> {
+                // They may have allowed it in the phone's settings since, and come back.
+                flowOf(if (source.isAllowed()) LocationState.NotAsked else LocationState.Refused)
+            }
+
+            Asked.Allowed -> {
+                if (source.isAllowed()) {
+                    source.updates().map(::stateOf).onStart { emit(LocationState.Looking) }
+                } else {
+                    flowOf(LocationState.Refused)
+                }
+            }
+        }
+
+    private fun stateOf(update: LocationUpdate): LocationState =
+        when (update) {
+            is LocationUpdate.At -> LocationState.At(update.point, update.accuracyM)
+            LocationUpdate.TurnedOff -> LocationState.TurnedOff
+            LocationUpdate.TurnedOn -> LocationState.Looking
+        }
+}
