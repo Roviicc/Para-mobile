@@ -65,8 +65,17 @@ internal fun SettingsSheet(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The size stays in sight for as long as a tap could still spend it.
+            val size = (state?.offer as? Offer.Map)?.bytes?.takeIf { state.kept == null }
+            val name = stringResource(R.string.offline_map)
             ParaText(
-                stringResource(R.string.offline_map),
+                size?.let {
+                    stringResource(
+                        R.string.offline_map_size,
+                        name,
+                        megabytes(it),
+                    )
+                } ?: name,
                 Modifier.semantics { heading() },
                 textStyle(ParaTextSizes.base, FontWeight.Medium),
             )
@@ -133,6 +142,7 @@ private fun standing(
         is DownloadState.Waiting -> {
             stringResource(
                 when {
+                    download.hasStopped && download.isOnWifiOnly -> R.string.offline_stopped_wifi
                     download.hasStopped -> R.string.offline_stopped
                     download.isOnWifiOnly -> R.string.offline_waiting_wifi
                     else -> R.string.offline_waiting
@@ -149,7 +159,7 @@ private fun standing(
                 Offer.Asking -> stringResource(R.string.offline_asking)
                 Offer.None -> stringResource(R.string.offline_none)
                 Offer.Unknown -> stringResource(R.string.offline_unknown)
-                is Offer.Map -> stringResource(R.string.offline_why, megabytes(offer.bytes))
+                is Offer.Map -> stringResource(R.string.offline_why)
             }
         }
     }
@@ -178,7 +188,9 @@ private fun Downloading(
         }
 
         is DownloadState.Failed, DownloadState.None -> {
-            if (state.offer is Offer.Map) {
+            // What the server no longer has would only fail again.
+            val isGone = download == DownloadState.Failed(DownloadFailure.NotOffered)
+            if (state.offer is Offer.Map && !isGone) {
                 PillButton(
                     stringResource(R.string.offline_download),
                     actions.onDownload,
