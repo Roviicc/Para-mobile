@@ -53,7 +53,11 @@ class ShellViewModel(
     val line: StateFlow<LineState> =
         combine(destination, tries) { open, _ -> open }
             .flatMapLatest(::lineOf)
-            .stateIn(viewModelScope, SharingStarted.Lazily, LineState.Loading)
+            // Only while someone looks, so that a refused line is not asked for while the app is away.
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LineState.Loading)
+
+    /** The last line that came, which is not asked for again when the app comes back. */
+    private var lastLine: LineState.Ready? = null
 
     /** Opens it over the rest. Tapped twice, it is opened once. */
     fun open(destination: Destination) {
@@ -92,8 +96,9 @@ class ShellViewModel(
 
             is Destination.Route -> {
                 flow {
-                    emit(LineState.Loading)
-                    readLine(open.directionId)
+                    val last = lastLine?.takeIf { it.directionId == open.directionId }
+                    emit(last ?: LineState.Loading)
+                    if (last == null) readLine(open.directionId)
                 }
             }
         }
@@ -106,7 +111,9 @@ class ShellViewModel(
         while (true) {
             val askAgainIn =
                 try {
-                    emit(LineState.Ready(directionId, source.lineFile(directionId)))
+                    val line = LineState.Ready(directionId, source.lineFile(directionId))
+                    lastLine = line
+                    emit(line)
                     return
                 } catch (none: FileUnavailableException) {
                     none.askAgainIn

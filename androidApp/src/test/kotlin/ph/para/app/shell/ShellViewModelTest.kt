@@ -246,4 +246,36 @@ class ShellViewModelTest {
             advanceTimeBy(300.seconds)
             assertEquals(1, asked)
         }
+
+    @Test
+    fun aRefusedLineIsNotAskedForWhileTheAppIsAway() =
+        test {
+            isRefusing = true
+            val viewModel = viewModel()
+            val screen = backgroundScope.launch { viewModel.line.collect {} }
+            viewModel.open(Destination.Route("120"))
+            advanceTimeBy(50.seconds)
+            screen.cancel()
+            isRefusing = false
+            advanceTimeBy(300.seconds)
+            assertEquals(1, asked)
+            show(viewModel)
+            advanceTimeBy(5.seconds)
+            assertEquals(2, asked)
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+        }
+
+    @Test
+    fun aLineThatCameIsNotAskedForAgainWhenTheAppComesBack() =
+        test {
+            val viewModel = viewModel()
+            viewModel.open(Destination.Route("120"))
+            val screen = backgroundScope.launch { viewModel.line.collect {} }
+            advanceUntilIdle()
+            screen.cancel()
+            advanceUntilIdle()
+            show(viewModel)
+            assertEquals(lineFrom(120.0), viewModel.line.value)
+            assertEquals(1, asked)
+        }
 }
