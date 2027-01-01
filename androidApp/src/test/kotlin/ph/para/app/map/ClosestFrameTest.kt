@@ -1,6 +1,7 @@
 package ph.para.app.map
 
 import ph.para.shared.model.LngLat
+import kotlin.math.cos
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -25,5 +26,8 @@ class ClosestFrameTest {
         assertEquals(360.0 / 131_072, to.lng - from.lng, absoluteTolerance = 1e-9)
         assertEquals(121.05005, (from.lng + to.lng) / 2, absoluteTolerance = 1e-9)
         assertEquals(14.65, (from.lat + to.lat) / 2, absoluteTolerance = 1e-5)
+        // As many dp are fewer degrees of latitude, by its cosine, and north comes first.
+        val tall = 360.0 * 300 / 256 / 131_072 * cos(Math.toRadians(14.65))
+        assertEquals(tall, from.lat - to.lat, absoluteTolerance = 1e-7)
     }
 }

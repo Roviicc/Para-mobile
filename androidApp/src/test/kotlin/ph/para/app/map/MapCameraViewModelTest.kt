@@ -76,13 +76,25 @@ class MapCameraViewModelTest {
             assertNull(viewModel.goal.value)
         }
 
+    private fun TestScope.openFromTheMiddle(viewModel: MapCameraViewModel) {
+        viewModel.openNear(near(isFromMiddle = true), way, listOf(board))
+        runCurrent()
+        viewModel.onSetOut()
+    }
+
+    private fun MapCameraViewModel.backTo() = assertIs<CameraGoal.BackTo>(goal.value).camera
+
     @Test
     fun aListRoundTheCommuterIsGoneBackToOnThem() =
         test { viewModel ->
             viewModel.openNear(near(isFromMiddle = false), way, listOf(board))
+            // Closed before the map set out for the walk, which it then no longer does.
             runCurrent()
-            assertTrue(viewModel.closeCards())
-            assertFalse(viewModel.closeCards())
+            viewModel.closeCards()
+            assertEquals(CameraGoal.Commuter, viewModel.goal.value)
+            assertFalse(viewModel.isAway)
+            viewModel.closeCards()
+            assertNull(viewModel.goal.value)
         }
 
     /** What is opened after the first, from any card, changes nothing of the way back. */
@@ -90,40 +102,72 @@ class MapCameraViewModelTest {
     fun aListRoundTheMiddleIsGoneBackToWhereTheMapWas() =
         test { viewModel ->
             viewModel.onCameraRest(quiapo)
-            viewModel.openNear(near(isFromMiddle = true), way, listOf(board))
-            runCurrent()
-            viewModel.onSetOut()
+            openFromTheMiddle(viewModel)
             viewModel.onCameraRest(cubao)
-            viewModel.openNear(near(isFromMiddle = true), way, listOf(board))
-            runCurrent()
+            openFromTheMiddle(viewModel)
+            viewModel.closeCards()
+            assertEquals(quiapo, viewModel.backTo())
+        }
+
+    @Test
+    fun oneOpenedOnTheWayBackGoesBackToTheSamePlace() =
+        test { viewModel ->
+            viewModel.onCameraRest(quiapo)
+            openFromTheMiddle(viewModel)
+            viewModel.onCameraRest(cubao)
+            viewModel.closeCards()
             viewModel.onSetOut()
-            assertFalse(viewModel.closeCards())
-            assertEquals(quiapo, assertIs<CameraGoal.BackTo>(viewModel.goal.value).camera)
+            openFromTheMiddle(viewModel)
+            viewModel.closeCards()
+            assertEquals(quiapo, viewModel.backTo())
         }
 
     @Test
     fun whereTheMapRestsOnTheWayIsNoPlaceToListFrom() =
         test { viewModel ->
             viewModel.onCameraRest(quiapo)
-            viewModel.openNear(near(isFromMiddle = true), way, listOf(board))
-            runCurrent()
-            viewModel.onSetOut()
+            openFromTheMiddle(viewModel)
             viewModel.onCameraRest(cubao)
             assertTrue(viewModel.isAway)
             viewModel.closeCards()
+            viewModel.onSetOut()
+            // A move cut short rests too, and is not there yet.
             viewModel.onCameraRest(cubao)
             assertTrue(viewModel.isAway)
-            viewModel.onSetOut()
             viewModel.onCameraRest(quiapo)
             assertFalse(viewModel.isAway)
         }
 
     @Test
-    fun aRouteClosedBeforeItsWalkIsKnownMovesNothing() =
+    fun aMapTakenElsewhereOnItsWayBackIsTheCommutersAgain() =
+        test { viewModel ->
+            viewModel.onCameraRest(quiapo)
+            openFromTheMiddle(viewModel)
+            // With the card still open, it goes back all the same.
+            viewModel.onTakenElsewhere()
+            assertTrue(viewModel.isAway)
+            viewModel.closeCards()
+            viewModel.onTakenElsewhere()
+            assertFalse(viewModel.isAway)
+        }
+
+    @Test
+    fun aPhoneTurnedOnTheWayBackGoesOnWithIt() =
+        test { viewModel ->
+            viewModel.onCameraRest(quiapo)
+            openFromTheMiddle(viewModel)
+            viewModel.closeCards()
+            viewModel.onSetOut()
+            viewModel.closeCards()
+            assertEquals(quiapo, viewModel.backTo())
+        }
+
+    @Test
+    fun aRouteClosedBeforeItsWalkIsKnownDoesNotGoThere() =
         test { viewModel ->
             viewModel.openNear(near(isFromMiddle = false), way, listOf(board))
             viewModel.closeCards()
             runCurrent()
-            assertNull(viewModel.goal.value)
+            assertEquals(CameraGoal.Commuter, viewModel.goal.value)
         }
 }

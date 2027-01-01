@@ -6,20 +6,44 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.CameraGoal
+import ph.para.app.map.Framing
 import ph.para.app.map.MapCameraViewModel
 
 /** Where the app takes the map: to the walk to a route near, and back once no card is open. */
 @Composable
 internal fun goalOf(
     opened: Opened,
+    framing: Framing,
     camera: MapCameraViewModel,
     location: LocationViewModel,
 ): CameraGoal? {
     val goal by camera.goal.collectAsStateWithLifecycle()
-    // The map is no longer kept on the commuter, so that it can go to the walk.
-    LaunchedEffect(goal) { if (goal is CameraGoal.TakeIn) location.letGo() }
-    LaunchedEffect(opened.isAnything) {
-        if (!opened.isAnything && camera.closeCards()) location.locate()
+    val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    LaunchedEffect(opened.isAnything) { if (!opened.isAnything) camera.closeCards() }
+    LaunchedEffect(isFollowing) { if (isFollowing) camera.onTakenElsewhere() }
+    LaunchedEffect(framing.asked) {
+        // The map stays on what was framed when the commuter moves.
+        if (framing.asked > 0) {
+            location.letGo()
+            camera.onTakenElsewhere()
+        }
+    }
+    LaunchedEffect(goal) {
+        when (goal) {
+            null -> {
+                return@LaunchedEffect
+            }
+
+            CameraGoal.Commuter -> {
+                camera.onSetOut()
+                location.locate()
+            }
+
+            // Kept on the commuter, the map would be pulled back to them.
+            is CameraGoal.TakeIn, is CameraGoal.BackTo -> {
+                location.letGo()
+            }
+        }
     }
     return goal
 }

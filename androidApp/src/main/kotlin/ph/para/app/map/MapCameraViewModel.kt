@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +36,7 @@ class MapCameraViewModel(
 
     fun onCameraRest(camera: MapCamera) {
         mutableCamera.value = camera
-        if (owed == null && mutableGoal.value == null) isAway = false
+        visit.onRest(camera)
     }
 
     private val mutableGoal = MutableStateFlow<CameraGoal?>(null)
@@ -48,15 +49,15 @@ class MapCameraViewModel(
         mutableGoal.value = null
     }
 
-    /** What is owed for the first route opened from the routes near, until no card is open. */
-    private var owed: WayBack? = null
+    private val visit = NearVisit()
+    private var working: Job? = null
 
     /**
      * The app has taken the map off where the routes near are listed from, and not brought it back
-     * yet. Where it rests meanwhile is no place to list them from.
+     * yet.
      */
-    var isAway = false
-        private set
+    val isAway: Boolean
+        get() = visit.isOn
 
     /**
      * A route near was opened. The map takes in the walk to it and the first of its way, as the
@@ -68,28 +69,23 @@ class MapCameraViewModel(
         hotspots: List<Hotspot>,
     ) {
         val start = near.at ?: return
-        if (owed == null) {
-            owed = if (near.isFromMiddle) camera.value?.let(WayBack::Camera) else WayBack.Commuter
-        }
-        isAway = true
-        viewModelScope.launch {
-            val points = withContext(dispatcher) { walkAndAhead(start, way, hotspots) }
-            // Closed again before that was worked out.
-            if (owed != null) mutableGoal.value = CameraGoal.TakeIn(points)
-        }
+        visit.open(camera.value.takeIf { near.isFromMiddle })
+        working?.cancel()
+        working =
+            viewModelScope.launch {
+                val points = withContext(dispatcher) { walkAndAhead(start, way, hotspots) }
+                mutableGoal.value = CameraGoal.TakeIn(points)
+            }
     }
 
-    /**
-     * No card is open any more. The map goes back, so that the routes near read as they did.
-     *
-     * @return whether it is to go back to the commuter and follow them.
-     */
-    internal fun closeCards(): Boolean {
-        val back = owed
-        owed = null
-        if (back is WayBack.Camera) mutableGoal.value = CameraGoal.BackTo(back.camera)
-        return back == WayBack.Commuter
+    /** No card is open any more. The map goes back, so that the routes near read as they did. */
+    internal fun closeCards() {
+        working?.cancel()
+        mutableGoal.value = visit.close()
     }
+
+    /** The commuter moved the map, or asked for something else on it. */
+    internal fun onTakenElsewhere() = visit.onTakenElsewhere()
 
     private val mutableHasOpened = MutableStateFlow(false)
 
@@ -102,13 +98,4 @@ class MapCameraViewModel(
     fun onOpened() {
         mutableHasOpened.value = true
     }
-}
-
-/** Where the map was as a route near was opened: on the commuter, or where they had moved it. */
-private sealed interface WayBack {
-    data object Commuter : WayBack
-
-    class Camera(
-        val camera: MapCamera,
-    ) : WayBack
 }

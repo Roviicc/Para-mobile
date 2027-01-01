@@ -54,7 +54,7 @@ private fun MapLibreMap.easeTo(
 /** How close the map comes at most to take in a walk, as on the website. */
 private const val WALK_ZOOM = 16.0
 
-/** Goes where the app takes the map by itself. Nought is at once. */
+/** Goes where the app takes the map by itself, as long as it takes to an overview. */
 internal fun MapLibreMap.goTo(
     goal: CameraGoal,
     roomPx: DoubleArray,
@@ -62,8 +62,15 @@ internal fun MapLibreMap.goTo(
     isStill: Boolean,
 ) {
     when (goal) {
+        // By whoever keeps the map on them.
+        CameraGoal.Commuter -> {
+            return
+        }
+
         is CameraGoal.BackTo -> {
-            easeTo(goal.camera.toCameraPosition(roomPx), if (isStill) 0 else OVERVIEW_MS)
+            // In the room it had then, or the same place would lie elsewhere on the screen.
+            val there = goal.camera.toCameraPosition(goal.camera.roomPx?.toDoubleArray() ?: roomPx)
+            easeTo(there, if (isStill) 0 else OVERVIEW_MS)
         }
 
         is CameraGoal.TakeIn -> {
@@ -73,7 +80,13 @@ internal fun MapLibreMap.goTo(
                     val around = FRAME_ROOM.toPx() * 2
                     (sight.width - around).toDp().value to (sight.height - around).toDp().value
                 }
-            val points = noCloserThan(WALK_ZOOM, goal.points, wide.toDouble(), tall.toDouble())
+            val points =
+                noCloserThan(
+                    WALK_ZOOM,
+                    goal.points,
+                    wide.toDouble().coerceAtLeast(1.0),
+                    tall.toDouble().coerceAtLeast(1.0),
+                )
             frame(points, roomPx, density, isFlown = false, isStill)
         }
     }
@@ -129,6 +142,7 @@ internal fun MapLibreMap.camera(): MapCamera {
         zoom = position.zoom,
         bearing = position.bearing,
         tilt = position.tilt,
+        roomPx = position.padding?.toList(),
     )
 }
 

@@ -47,8 +47,8 @@ data class NearRoutes(
     val turn: Int = 0,
     val at: LngLat? = null,
 ) {
-    /** Without the point, so that no log or crash report carries it. */
-    override fun toString(): String = "NearRoutes(cards=$cards)"
+    /** Without the point or the routes, which tell where it is, so that no log carries them. */
+    override fun toString(): String = "NearRoutes(${cards.size} cards)"
 }
 
 /** What the point is worked out from. Kept in memory only, and in no text a log could carry. */

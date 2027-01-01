@@ -77,11 +77,7 @@ internal fun MapPane(
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
     FramePlace(opened, framing)
-    val goal = goalOf(opened, camera, location)
-    LaunchedEffect(framing.asked) {
-        // The map stays on what was framed when the commuter moves.
-        if (framing.asked > 0) location.letGo()
-    }
+    val goal = goalOf(opened, framing, camera, location)
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
     ParaMap(
@@ -112,6 +108,7 @@ internal fun MapPane(
         },
         onMoveByHand = {
             location.letGo()
+            camera.onTakenElsewhere()
             near.onMapMoveByHand()
             framing.leave()
         },

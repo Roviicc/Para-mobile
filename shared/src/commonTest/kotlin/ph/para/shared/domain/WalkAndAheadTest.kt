@@ -5,7 +5,6 @@ import ph.para.shared.model.LngLat
 import ph.para.shared.parity.ParityMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class WalkAndAheadTest {
     private val map = ParityMap.madeUp.published
@@ -22,9 +21,8 @@ class WalkAndAheadTest {
         assertEquals(start, framed.first())
         val boarding = boardingFrom(start, jeep, map.hotspots, listOf(board.id))
         assertEquals(boarding?.at, framed[1])
-        val aheadM = Track(framed.drop(1)).lengthM
-        assertTrue(aheadM in 1.0..600.5, "$aheadM m ahead")
-        assertTrue(Track(boarding?.ahead.orEmpty()).lengthM >= aheadM)
+        val aheadM = Track(boarding?.ahead.orEmpty()).lengthM
+        assertEquals(minOf(600.0, aheadM), Track(framed.drop(1)).lengthM, absoluteTolerance = 1.0)
     }
 
     /** A direction with no line has only its place to walk to. */
