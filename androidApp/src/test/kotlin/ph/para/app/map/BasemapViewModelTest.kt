@@ -22,7 +22,9 @@ import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,6 +40,9 @@ class BasemapViewModelTest {
 
         override fun pictures() = emptyMap<String, Nothing>()
     }
+
+    /** The offline map the phone holds. */
+    private val offline = MemoryOfflineMaps(dispatcher)
 
     private fun viewModel(): BasemapViewModel {
         val engine =
@@ -60,7 +65,7 @@ class BasemapViewModelTest {
                 dispatcher,
                 dispatcher.scheduler.timeSource,
             )
-        return BasemapViewModel(source, NoPictures, dispatcher)
+        return BasemapViewModel(source, offline.source, NoPictures, dispatcher)
     }
 
     private fun TestScope.show(state: StateFlow<*>) = backgroundScope.launch { state.collect {} }
@@ -115,5 +120,36 @@ class BasemapViewModelTest {
             assertIs<BasemapState.Ready>(viewModel.state.value)
             assertEquals(listOf("Mega"), viewModel.landmarks.value.map { it.name })
             assertEquals(4, asked.size)
+        }
+
+    @Test
+    fun theOfflineMapIsDrawnWithNoNetworkAndNothingIsAskedFor() =
+        runTest(dispatcher) {
+            isOnline = false
+            offline.keep("first")
+            val viewModel = viewModel()
+            show(viewModel.state)
+            advanceTimeBy(1.seconds)
+            val ready = assertIs<BasemapState.Ready>(viewModel.state.value)
+            assertContains(ready.basemap.style, "pmtiles://file:///offline/first/tiles.pmtiles")
+            assertContains(
+                ready.basemap.style,
+                "file:///offline/first/letters/{fontstack}/{range}.pbf",
+            )
+            assertEquals(emptyList(), asked)
+        }
+
+    @Test
+    fun aMapThatIsRemovedGivesWayToTheServers() =
+        runTest(dispatcher) {
+            offline.keep("first")
+            val viewModel = viewModel()
+            show(viewModel.state)
+            advanceTimeBy(1.seconds)
+            offline.source.remove()
+            advanceTimeBy(1.seconds)
+            val ready = assertIs<BasemapState.Ready>(viewModel.state.value)
+            assertFalse("pmtiles" in ready.basemap.style)
+            assertEquals(listOf("positron"), asked)
         }
 }

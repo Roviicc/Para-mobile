@@ -15,6 +15,7 @@ import ph.para.app.map.BasemapAssets
 import ph.para.app.map.BasemapDressing
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
+import ph.para.app.map.fontStacksOf
 import ph.para.app.near.NearViewModel
 import ph.para.app.published.FaresViewModel
 import ph.para.app.published.PublishedMapViewModel
@@ -23,7 +24,10 @@ import ph.para.app.shell.ShellViewModel
 import ph.para.shared.data.BasemapSource
 import ph.para.shared.data.FareSource
 import ph.para.shared.data.FolderMapFileStore
+import ph.para.shared.data.FolderOfflineMapStore
 import ph.para.shared.data.MapFileStore
+import ph.para.shared.data.OfflineMapSource
+import ph.para.shared.data.OfflineMapStore
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.androidHttpClient
 import java.io.File
@@ -52,6 +56,18 @@ val appModule =
                 shipped = { withContext(Dispatchers.IO) { assets.textOf(SHIPPED_FARES) } },
             )
         }
+        single<OfflineMapStore> {
+            FolderOfflineMapStore(File(androidContext().noBackupFilesDir, "offline-map"))
+        }
+        single {
+            val dressing = get<BasemapDressing>()
+            OfflineMapSource(
+                client = get(),
+                files = get(),
+                store = get(),
+                fontStacks = { withContext(Dispatchers.IO) { fontStacksOf(dressing.layers()) } },
+            )
+        }
         single { DailyCheck(map = get(), fares = get()) }
         single<BasemapDressing> { BasemapAssets(androidContext().assets) }
 
@@ -62,7 +78,7 @@ val appModule =
         viewModel { SearchViewModel(savedState = get()) }
         viewModel { NearViewModel() }
         viewModel { FilterViewModel(savedState = get()) }
-        viewModel { BasemapViewModel(source = get(), dressing = get()) }
+        viewModel { BasemapViewModel(source = get(), offline = get(), dressing = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }
     }
 
