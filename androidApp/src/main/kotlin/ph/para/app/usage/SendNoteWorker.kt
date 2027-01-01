@@ -12,17 +12,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
 import androidx.work.workDataOf
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import ph.para.shared.data.FailedTries
 import ph.para.shared.data.NextSending
-import ph.para.shared.data.UsageSending
 import ph.para.shared.model.ManilaDay
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
@@ -45,64 +38,43 @@ class SendNoteWorker(
     }
 }
 
-/**
- * Has the notes sent in the background. Android keeps the work when the phone is started again.
- *
- * @param sending null for a build that sends nothing.
- * @param scope for as long as the app runs.
- */
-class SendsNotes(
-    private val context: Context,
-    private val sending: UsageSending?,
-    private val scope: CoroutineScope,
-) {
-    private val oneAtATime = Mutex()
+/** The one job that sends the notes. Android keeps it when the phone is started again. */
+interface NoteWork {
+    /** Leaves a job that is planned already as it is. */
+    fun planIfNone(next: NextSending)
 
     /**
-     * The app was opened, so there will be a day to send. Work that is planned already stays as it
-     * is. Work that the phone lost is planned anew. With the counts turned off, none is left.
+     * Called by the job itself, for the one after it.
      *
-     * After a note that is on its way, as the next is planned once that has its answer.
+     * @param isToRunAgain Android stopped the job and would run it again. The next takes its place.
      */
-    fun plan() {
-        scope.launch {
-            oneAtATime.withLock {
-                val first = sending?.first()
-                if (first == null) {
-                    WorkManager.getInstance(context).cancelUniqueWork(NAME)
-                } else {
-                    enqueue(first, ExistingWorkPolicy.KEEP)
-                }
-            }
-        }
+    suspend fun planNext(
+        next: NextSending,
+        isToRunAgain: Boolean,
+    )
+
+    fun cancel()
+}
+
+/** The job as Android's WorkManager holds it. */
+class WorkManagerNoteWork(
+    private val context: Context,
+) : NoteWork {
+    override fun planIfNone(next: NextSending) {
+        enqueue(next, ExistingWorkPolicy.KEEP)
     }
 
-    /**
-     * Called by the work itself, so the next is put after it: in its place, it would be stopped.
-     *
-     * Android stops the work when the signal goes, and runs it again the moment it is back. A note
-     * on its way then is seen through all the same, and the next is put in place of that second run,
-     * or a poor signal would send it over and over. That run may have begun by then, and waits here.
-     */
-    suspend fun send(
-        failed: FailedTries?,
-        isStopped: () -> Boolean,
-    ) = oneAtATime.withLock {
-        // Replaced while it waited, or not begun: Android runs it again itself.
-        if (isStopped()) return@withLock
-        withContext(NonCancellable) {
-            sending?.run(failed)?.let {
-                val isToRunAgain = isStopped()
-                enqueue(
-                    it,
-                    if (isToRunAgain) {
-                        ExistingWorkPolicy.REPLACE
-                    } else {
-                        ExistingWorkPolicy.APPEND_OR_REPLACE
-                    },
-                ).await()
-            }
-        }
+    override suspend fun planNext(
+        next: NextSending,
+        isToRunAgain: Boolean,
+    ) {
+        val policy =
+            if (isToRunAgain) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
+        enqueue(next, policy).await()
+    }
+
+    override fun cancel() {
+        WorkManager.getInstance(context).cancelUniqueWork(NAME)
     }
 
     private fun enqueue(

@@ -265,4 +265,32 @@ class UsageCounterTest {
             count(opened)
             assertEquals("""{"counting":"of another version","isOff":true}""", store.text)
         }
+
+    @Test
+    fun turnedOffBeforeWhatIsKeptCouldBeReadItHolds() =
+        runTest {
+            count(opened)
+            val counter = counter()
+            store.isUnreadable = true
+            counter.turn(isOn = false)
+            store.isUnreadable = false
+            counter.count(UsageEvent.TripLookedUp)
+            testScheduler.advanceUntilIdle()
+            assertEquals(false, counter.isOn.value)
+            assertTrue(kept.isOff)
+            assertNull(kept.counting)
+        }
+
+    @Test
+    fun turnedOnInALaterWeekThatWeekHasItsFirst() =
+        runTest {
+            val counter = counter()
+            counter.count(opened)
+            counter.turn(isOn = false)
+            now += 7.days
+            counter.turn(isOn = true)
+            counter.count(UsageEvent.Used)
+            testScheduler.advanceUntilIdle()
+            assertTrue(counts.isWeekFirst)
+        }
 }

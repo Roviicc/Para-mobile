@@ -9,6 +9,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -25,6 +27,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -326,5 +329,28 @@ class UsageSendingTest {
             now += 1.days
             phone.sending.run(failed = null)
             assertEquals(listOf("2027-02-02"), sentDays())
+        }
+
+    @Test
+    fun turnedOffAsANoteIsTakenOutItIsNotSent() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            store.onWrite = {
+                store.onWrite = {}
+                launch { phone.counter.turn(isOn = false) }
+                delay(1.milliseconds)
+            }
+            assertNull(phone.sending.run(failed = null))
+            assertEquals(emptyList(), asked)
+        }
+
+    @Test
+    fun countsThatCantBeReadNowAreNotTakenForTurnedOff() =
+        test {
+            store.isUnreadable = true
+            assertNotNull(Phone(this).sending.first())
+            assertNotNull(Phone(this).sending.run(failed = null))
         }
 }
