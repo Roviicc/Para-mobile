@@ -25,6 +25,8 @@ android {
 
     buildFeatures {
         compose = true
+        // The app's version, for the usage counts.
+        buildConfig = true
     }
 
     compileOptions {

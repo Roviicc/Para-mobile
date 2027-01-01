@@ -55,11 +55,15 @@ internal fun SearchCard(
             listState = listState,
             listEnd = room.listEnd,
             onRoute = { route ->
+                search.pick()
                 // The way round the map shows it at rest.
                 val way = restingDirections(route.directions, compassWay(near = null))
                 shell.open(Destination.Route((way.firstOrNull() ?: route.directions.first()).id))
             },
-            onPlace = { shell.open(Destination.Place(it.box.id)) },
+            onPlace = {
+                search.pick()
+                shell.open(Destination.Place(it.box.id))
+            },
         )
     }
 }

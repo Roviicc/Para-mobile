@@ -16,6 +16,7 @@ import ph.para.app.map.BasemapDressing
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.fontStacksOf
+import ph.para.app.map.mapClient
 import ph.para.app.near.NearViewModel
 import ph.para.app.offline.OfflineMapDownloads
 import ph.para.app.offline.OfflineMapViewModel
@@ -24,6 +25,7 @@ import ph.para.app.published.FaresViewModel
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.search.SearchViewModel
 import ph.para.app.shell.ShellViewModel
+import ph.para.app.usage.countingRefusals
 import ph.para.shared.data.BasemapSource
 import ph.para.shared.data.FareSource
 import ph.para.shared.data.FolderMapFileStore
@@ -32,7 +34,9 @@ import ph.para.shared.data.MapFileStore
 import ph.para.shared.data.OfflineMapSource
 import ph.para.shared.data.OfflineMapStore
 import ph.para.shared.data.PublishedMapSource
+import ph.para.shared.data.UsageCounter
 import ph.para.shared.data.androidHttpClient
+import ph.para.shared.model.UsageEvent
 import java.io.File
 import kotlin.time.Clock
 
@@ -49,14 +53,22 @@ val appModule =
         }
         single<LocationSource> { PhoneLocationSource(androidContext()) }
         single { androidHttpClient() }
-        single { PublishedMapSource(client = get(), store = get()) }
-        single { BasemapSource(client = get(), store = get()) }
+        single {
+            PublishedMapSource(
+                client = get(),
+                store = get(),
+                onRefused = countingRefusals(),
+                onUnanswered = { get<UsageCounter>().count(UsageEvent.Unanswered) },
+            )
+        }
+        single { BasemapSource(client = get(), store = get(), onRefused = countingRefusals()) }
         single {
             val assets = androidContext().assets
             FareSource(
                 client = get(),
                 store = get(),
                 shipped = { withContext(Dispatchers.IO) { assets.textOf(SHIPPED_FARES) } },
+                onRefused = countingRefusals(),
             )
         }
         single<OfflineMapStore> {
@@ -69,8 +81,10 @@ val appModule =
                 files = get(),
                 store = get(),
                 fontStacks = { withContext(Dispatchers.IO) { fontStacksOf(dressing.layers()) } },
+                onRefused = countingRefusals(),
             )
         }
+        single { mapClient(onRefused = countingRefusals()) }
         single<OfflineMapDownloads> { WorkManagerDownloads(androidContext()) }
         single { DailyCheck(map = get(), fares = get()) }
         single<BasemapDressing> { BasemapAssets(androidContext().assets) }
@@ -79,12 +93,12 @@ val appModule =
         viewModel { FaresViewModel(source = get(), clock = Clock.System) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
-        viewModel { SearchViewModel(savedState = get()) }
-        viewModel { NearViewModel() }
+        viewModel { SearchViewModel(savedState = get(), watch = get()) }
+        viewModel { NearViewModel(noneNear = get()) }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), offline = get(), dressing = get()) }
         viewModel { OfflineMapViewModel(source = get(), downloads = get()) }
-        viewModel { ShellViewModel(savedState = get(), source = get()) }
+        viewModel { ShellViewModel(savedState = get(), source = get(), trips = get()) }
     }
 
 private fun AssetManager.textOf(path: String): String =

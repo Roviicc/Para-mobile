@@ -4,16 +4,55 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import org.koin.android.ext.android.inject
 import ph.para.app.daily.scheduleDailyCheck
+import ph.para.app.usage.AppFront
+import ph.para.app.usage.sinceBoot
+import ph.para.shared.data.UsageCounter
+import ph.para.shared.model.UsageEvent
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val LEFT_AT = "left-at"
 
 class MainActivity : ComponentActivity() {
+    private val front: AppFront by inject()
+    private val counter: UsageCounter by inject()
+
+    /** When the app was left, where Android has ended it since and now puts it back. */
+    private var leftBefore: Duration? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        leftBefore =
+            savedInstanceState?.takeIf { it.containsKey(LEFT_AT) }?.getLong(LEFT_AT)?.milliseconds
         // Here and not as the app starts, which is also how Android runs the check itself.
         scheduleDailyCheck(this)
         setContent {
             ParaApp()
         }
+    }
+
+    override fun onStart() {
+        // First, as what starts with the app is a part of the open.
+        front.onStart(leftBefore)
+        super.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) front.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Android's own to hold until it puts the app back. The usage counts keep no time.
+        outState.putLong(LEFT_AT, sinceBoot().inWholeMilliseconds)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        counter.count(UsageEvent.Used)
     }
 }
