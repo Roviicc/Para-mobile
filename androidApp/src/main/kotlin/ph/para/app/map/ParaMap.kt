@@ -17,6 +17,7 @@ import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
+import ph.para.shared.model.LngLat
 
 /**
  * The map: Para's basemap with the routes on it. The only part of the app that touches MapLibre.
@@ -27,7 +28,8 @@ import ph.para.app.R
  * @param room how much of it is covered, for where the app moves it to.
  * @param isFollowing keeps the camera on the commuter's dot.
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
- * @param onCameraRest the camera came to rest, moved by the commuter or not.
+ * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
+ *   that of what is not covered now, which the camera may have been set for another card's height.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
  */
@@ -38,7 +40,7 @@ internal fun ParaMap(
     room: MapRoom,
     isFollowing: Boolean,
     opensAt: MapCamera?,
-    onCameraRest: (MapCamera) -> Unit,
+    onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
     modifier: Modifier = Modifier,
@@ -50,7 +52,6 @@ internal fun ParaMap(
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
     val currentIsOpen by rememberUpdatedState(opensAt != null)
     var hasMoved by remember(mapView) { mutableStateOf(false) }
-    val commuterAt = contents.commuter?.at
     val density = LocalDensity.current
     val currentRoom by rememberUpdatedState(room)
 
@@ -61,7 +62,10 @@ internal fun ParaMap(
                     .toCameraPosition(currentRoom.toPixels(density))
             map.addOnCameraIdleListener {
                 // Until the map has opened, where it rests by itself is nobody's place.
-                if (currentIsOpen || hasMoved) currentOnCameraRest(map.camera())
+                if (currentIsOpen || hasMoved) {
+                    val middle = map.middleOf(currentRoom.toPixels(density))
+                    currentOnCameraRest(map.camera(), middle)
+                }
             }
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
@@ -88,17 +92,7 @@ internal fun ParaMap(
         }
     }
     rememberStyle(mapView, basemap)?.let { Drawn(it, contents) }
-    // Again as more of the map is covered, so that the card never hides the dot.
-    LaunchedEffect(mapView, commuterAt, isFollowing, room) {
-        if (isFollowing && commuterAt != null) {
-            mapView.getMapAsync { it.goTo(commuterAt, currentRoom.toPixels(density)) }
-        }
-    }
-
-    LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {
-        if (contents.frame.isEmpty()) return@LaunchedEffect
-        mapView.getMapAsync { it.frame(contents.frame, currentRoom.toPixels(density), density) }
-    }
+    MovedTo(mapView, contents, room, isFollowing)
 
     AndroidView(
         factory = { mapView },
@@ -155,4 +149,27 @@ private fun Drawn(
     LaunchedEffect(style, contents.lit) { style.showLit(contents.lit) }
     LaunchedEffect(style, contents.marks) { style.showTripMarks(contents.marks) }
     LaunchedEffect(style, contents.commuter) { style.showCommuter(contents.commuter) }
+}
+
+/** Moves the camera to what the app brings into sight: the commuter, or a whole route. */
+@Composable
+private fun MovedTo(
+    mapView: MapView,
+    contents: MapContents,
+    room: MapRoom,
+    isFollowing: Boolean,
+) {
+    val density = LocalDensity.current
+    val commuterAt = contents.commuter?.at
+    // Again as more of the map is covered, so that the card never hides the dot.
+    LaunchedEffect(mapView, commuterAt, isFollowing, room) {
+        if (isFollowing && commuterAt != null) {
+            mapView.getMapAsync { it.goTo(commuterAt, room.toPixels(density)) }
+        }
+    }
+
+    LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {
+        if (contents.frame.isEmpty()) return@LaunchedEffect
+        mapView.getMapAsync { it.frame(contents.frame, room.toPixels(density), density) }
+    }
 }

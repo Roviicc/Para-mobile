@@ -105,6 +105,8 @@ internal fun CommuterScreen(
                     .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
                     .safeDrawingPadding()
                     .padding(16.dp)
+                    // Clear of the button that goes back.
+                    .padding(start = if (back == null) 0.dp else 60.dp)
                     // Here before there are words, or TalkBack would not read them as they come.
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(8.dp),

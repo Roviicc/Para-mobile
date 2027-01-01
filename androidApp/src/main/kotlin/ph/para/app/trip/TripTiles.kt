@@ -153,9 +153,10 @@ private fun RowScope.TimeTile(
     estimate: TravelEstimate,
     hasNext: Boolean,
 ) {
-    val spoken = stringResource(R.string.trip_time_spoken, estimate.low, estimate.high)
+    val (low, high) = estimate.low.toString() to estimate.high.toString()
+    val spoken = stringResource(R.string.trip_time_spoken, low, high)
     Tile(
-        stringResource(R.string.trip_time, estimate.low, estimate.high),
+        stringResource(R.string.trip_time, low, high),
         stringResource(R.string.trip_time_name),
         // "25 - 55mins" is read out badly.
         Modifier.semantics { contentDescription = spoken },

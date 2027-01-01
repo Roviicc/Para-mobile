@@ -38,10 +38,12 @@ import kotlin.time.Clock
  * The routes that can be caught near a point.
  *
  * @property isFromMiddle near the middle of the map in sight, and not the commuter.
+ * @property turn goes up each time they are worked out anew, for a list to start from its top.
  */
 data class NearRoutes(
     val cards: List<NearRouteCard> = emptyList(),
     val isFromMiddle: Boolean = false,
+    val turn: Int = 0,
 )
 
 /** What the point is worked out from. Kept in memory only, and in no text a log could carry. */
@@ -64,6 +66,7 @@ class NearViewModel(
 ) : ViewModel() {
     private val map = MutableStateFlow<PublishedMap?>(null)
     private val picks = MutableStateFlow(emptySet<ModePick>())
+    private var turn = 0
     private val whereabouts = MutableStateFlow(Whereabouts())
 
     val near: StateFlow<NearRoutes> =
@@ -91,26 +94,37 @@ class NearViewModel(
         at: LngLat?,
         isFollowing: Boolean,
     ) = whereabouts.update { last ->
+        // Asked where they are and not found yet, they are nowhere the map could be on.
+        val isOnCommuter = isFollowing && at != null
         Whereabouts(
             commuterAt = at,
-            isOnCommuter = isFollowing,
-            hasMovedMap = hasMovedMapNow(last.isOnCommuter, isFollowing, last.hasMovedMap),
-            middleAt = last.middleAt,
+            isOnCommuter = isOnCommuter,
+            hasMovedMap = hasMovedMapNow(last.isOnCommuter, isOnCommuter, last.hasMovedMap),
+            middleAt = last.middleAt.takeUnless { isOnCommuter },
         )
     }
 
+    /** The last middle holds until the map rests, so the list stays under a moving finger. */
     fun onMapMoveByHand() =
-        whereabouts.update {
+        whereabouts.update { last ->
             Whereabouts(
-                it.commuterAt,
+                commuterAt = last.commuterAt,
                 isOnCommuter = false,
-                true,
-                middleAt = null,
+                hasMovedMap = true,
+                middleAt = last.middleAt,
             )
         }
 
+    /** Where the map rests counts only once the commuter has moved it there. */
     fun onMapRest(middle: LngLat) =
-        whereabouts.update { Whereabouts(it.commuterAt, it.isOnCommuter, it.hasMovedMap, middle) }
+        whereabouts.update { last ->
+            Whereabouts(
+                commuterAt = last.commuterAt,
+                isOnCommuter = last.isOnCommuter,
+                hasMovedMap = last.hasMovedMap,
+                middleAt = if (last.hasMovedMap) middle else last.middleAt,
+            )
+        }
 
     private fun nearRoutes(
         routes: RoutesNear,
@@ -127,6 +141,7 @@ class NearViewModel(
                     .at(at, isKept = { passesModePicks(it, picks) }, way)
                     .map { nearRouteCard(it, fares, date) },
             isFromMiddle = isFromMiddle,
+            turn = ++turn,
         )
     }
 }

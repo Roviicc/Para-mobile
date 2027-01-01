@@ -69,7 +69,7 @@ internal fun PlaceRoutesCard(
                 ParaText(
                     card.from,
                     Modifier.weight(1f).semantics { heading() },
-                    textStyle(ParaTextSizes.xl2, FontWeight.Bold, look.ink),
+                    textStyle(ParaTextSizes.xl2, FontWeight.Bold, look.list.ink),
                 )
                 card.rows
                     .first()
@@ -98,9 +98,12 @@ private fun CardMode(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val isLine = card.railway != null && !isCarousel
+        val isNamed = card.railway != null
         // A road vehicle's picture stands alone, so it has a name for TalkBack.
-        Icon(iconOf(vehicle), if (isLine) 24.dp else 28.dp, look.ink, name = badgeName(vehicle))
-        if (isLine) Badge(badgeName(vehicle), look)
+        val name = badgeName(vehicle).takeUnless { isNamed }
+        Icon(iconOf(vehicle), if (isLine) 24.dp else 28.dp, look.list.ink, name = name)
+        // The website has the Carousel's own mark over its bus. Its name tells it from a bus here.
+        if (isNamed) Badge(badgeName(vehicle), look)
         card.bound?.let { Badge(boundName(it), look) }
     }
 }
@@ -140,18 +143,18 @@ private fun DestinationRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(R.drawable.ic_circle_arrow_right, 16.dp, look.ink)
+            Icon(R.drawable.ic_circle_arrow_right, 16.dp, look.list.ink)
             ParaText(
                 row.to,
                 Modifier.weight(1f),
-                textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold, look.ink),
+                textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold, look.list.ink),
             )
             endStationCode(row.direction)?.let { Badge(it, look) }
         }
         row.via?.let {
             ParaText(
                 stringResource(R.string.route_via, it),
-                style = textStyle(ParaTextSizes.sm, color = look.ink),
+                style = textStyle(ParaTextSizes.sm, color = look.list.ink),
             )
         }
     }

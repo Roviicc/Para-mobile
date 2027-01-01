@@ -76,6 +76,7 @@
     <string name="route_via">Via %1$s</string>
     <string name="fare_free">Free</string>
     <string name="list_title">Routes here</string>
+    <string name="list_gone">These routes are no longer on the map.</string>
 
     <!-- Where the commuter is -->
     <string name="locate_turn_on">Turn on my location</string>
@@ -110,9 +111,9 @@
     <string name="trip_bound">Direction</string>
     <string name="trip_mode">Transport mode</string>
     <string name="trip_distance">Distance</string>
-    <string name="trip_time">%1$d - %2$dmins</string>
+    <string name="trip_time">%1$s - %2$smins</string>
     <string name="trip_time_name">Estimated Time Arrival</string>
-    <string name="trip_time_spoken">About %1$d to %2$d minutes, an estimate</string>
+    <string name="trip_time_spoken">About %1$s to %2$s minutes, an estimate</string>
     <string name="trip_stops">Route Stops</string>
     <string name="trip_stations">Trains Stations</string>
     <string name="trip_ferry_hours">Mon–Sat, daytime · Suspended in bad weather: check MMDA</string>

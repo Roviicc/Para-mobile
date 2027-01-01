@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +35,7 @@ import ph.para.shared.domain.NearRouteCard
 import ph.para.shared.domain.NearWayRow
 
 private const val LINE_ALPHA = 0.3f
+private const val LARGE_LETTERS = 1.3f
 
 /** Between two facts of one line, as on the website. */
 internal const val BESIDE = " · "
@@ -54,13 +56,13 @@ internal fun NearCard(
             .padding(top = 12.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        NearHead(card, isFromMiddle, look.ink)
+        NearHead(card, isFromMiddle, look.near.ink)
         val place = listOfNotNull(card.place, card.stationCode).joinToString(" ")
         if (place.isNotEmpty()) {
             ParaText(
                 place,
                 Modifier.padding(horizontal = 16.dp),
-                textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold, look.ink),
+                textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold, look.near.ink),
             )
         }
         Column(Modifier.padding(top = 4.dp)) {
@@ -113,7 +115,7 @@ private fun WayRow(
             .padding(horizontal = 16.dp)
             .drawBehind {
                 drawLine(
-                    look.ink.copy(alpha = LINE_ALPHA),
+                    look.near.ink.copy(alpha = LINE_ALPHA),
                     Offset.Zero,
                     Offset(size.width, 0f),
                     1.dp.toPx(),
@@ -122,24 +124,33 @@ private fun WayRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (row.isLoop) R.drawable.ic_ikot else R.drawable.ic_arrow_right, 20.dp, look.ink)
+        Icon(
+            if (row.isLoop) R.drawable.ic_ikot else R.drawable.ic_arrow_right,
+            20.dp,
+            look.near.ink,
+        )
+        val facts = distanceAndFare(row)
+        // Beside large letters there is no room left for the place's name.
+        val isFactsUnder = LocalDensity.current.fontScale > LARGE_LETTERS
         Column(Modifier.weight(1f)) {
             ParaText(
                 if (row.isLoop) stringResource(R.string.near_goes_around, row.to) else row.to,
-                style = textStyle(ParaTextSizes.xl, FontWeight.Bold, look.ink),
+                style = textStyle(ParaTextSizes.xl, FontWeight.Bold, look.near.ink),
             )
             noteOf(row)?.let {
-                ParaText(it, style = textStyle(ParaTextSizes.sm, FontWeight.Medium, look.ink))
+                ParaText(it, style = textStyle(ParaTextSizes.sm, FontWeight.Medium, look.near.ink))
             }
+            if (isFactsUnder) facts?.let { Facts(it, look.near.ink) }
         }
-        distanceAndFare(row)?.let {
-            ParaText(
-                it,
-                style = textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold, look.ink),
-            )
-        }
+        if (!isFactsUnder) facts?.let { Facts(it, look.near.ink) }
     }
 }
+
+@Composable
+private fun Facts(
+    words: String,
+    ink: Color,
+) = ParaText(words, style = textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold, ink))
 
 @Composable
 private fun noteOf(row: NearWayRow): String? =

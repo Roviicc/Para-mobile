@@ -104,7 +104,53 @@ class NearViewModelTest {
     fun theFilterNarrowsThem() =
         test { viewModel ->
             viewModel.onCommuter(stop, isFollowing = true)
+            assertEquals(listOf("route"), routesOf(viewModel))
             viewModel.show(map, setOf(ModePick.Ferry))
             assertEquals(emptyList(), routesOf(viewModel))
+        }
+
+    @Test
+    fun theListStaysWhileTheMapIsMovedAgain() =
+        test { viewModel ->
+            viewModel.onMapMoveByHand()
+            viewModel.onMapRest(stop)
+            assertEquals(listOf("route"), routesOf(viewModel))
+            viewModel.onMapMoveByHand()
+            assertEquals(listOf("route"), routesOf(viewModel))
+            viewModel.onMapRest(farAway)
+            assertEquals(emptyList(), routesOf(viewModel))
+        }
+
+    @Test
+    fun askingWhereTheyAreKeepsTheListUntilThePhoneKnows() =
+        test { viewModel ->
+            viewModel.onMapMoveByHand()
+            viewModel.onMapRest(stop)
+            viewModel.onCommuter(at = null, isFollowing = true)
+            assertEquals(listOf("route"), routesOf(viewModel))
+            viewModel.onCommuter(farAway, isFollowing = true)
+            assertEquals(emptyList(), routesOf(viewModel))
+        }
+
+    @Test
+    fun aSmallMoveWorksNothingOutAgain() =
+        test { viewModel ->
+            viewModel.onCommuter(stop, isFollowing = true)
+            routesOf(viewModel)
+            val turn = viewModel.near.value.turn
+            viewModel.onCommuter(stop.copy(lat = stop.lat + 0.0001), isFollowing = true)
+            routesOf(viewModel)
+            assertEquals(turn, viewModel.near.value.turn)
+            viewModel.onCommuter(stop.copy(lat = stop.lat + 0.001), isFollowing = true)
+            routesOf(viewModel)
+            assertEquals(turn + 1, viewModel.near.value.turn)
+        }
+
+    @Test
+    fun noTextOfTheListSaysHowFarOffARouteIs() =
+        test { viewModel ->
+            viewModel.onCommuter(stop, isFollowing = true)
+            routesOf(viewModel)
+            assertEquals(false, "10 m" in viewModel.near.value.toString())
         }
 }

@@ -84,9 +84,9 @@ internal fun MapPane(
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
-        onCameraRest = {
-            camera.onCameraRest(it)
-            near.onMapRest(it.middle)
+        onCameraRest = { at, middleInSight ->
+            camera.onCameraRest(at)
+            near.onMapRest(middleInSight)
         },
         onMoveByHand = {
             location.letGo()

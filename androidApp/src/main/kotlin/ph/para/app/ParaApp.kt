@@ -43,6 +43,7 @@ import ph.para.app.screen.where
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
+import ph.para.shared.model.PublishedMap
 
 /** Joins the state holders to what is drawn. Everything under it only draws. */
 @Composable
@@ -102,29 +103,28 @@ fun ParaApp(
         },
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
         overview = if (trip != null && framing.isMovedOff) ({ Overview(framing::ask) }) else null,
-        notes = {
-            Notes(state, streets, published::tryAgain)
-            LineNote(opened, onTryAgain = shell::retryLine)
-            ask.note?.let { MessageCard(it) }
-        },
+        notes = { Notes(state, opened, streets, ask, published::tryAgain, shell::retryLine) },
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, onLocate = ask.locate)
         },
         over =
             if (isFiltering && map != null) {
-                { isWide ->
-                    FilterSheet(
-                        picks = picks,
-                        routeCount = routesLeft(map.directions, picks),
-                        isWide = isWide,
-                        onPicks = filter::pick,
-                        onClose = { isFiltering = false },
-                    )
-                }
+                { isWide -> Filter(filter, map, isWide, onClose = { isFiltering = false }) }
             } else {
                 null
             },
     )
+}
+
+@Composable
+private fun Filter(
+    filter: FilterViewModel,
+    map: PublishedMap,
+    isWide: Boolean,
+    onClose: () -> Unit,
+) {
+    val picks by filter.picks.collectAsStateWithLifecycle()
+    FilterSheet(picks, routesLeft(map.directions, picks), isWide, filter::pick, onClose)
 }
 
 @Composable
@@ -163,10 +163,16 @@ private fun LineNote(
 @Composable
 private fun Notes(
     state: MapState,
+    opened: Opened,
     streets: BasemapViewModel,
-    onTryAgain: () -> Unit,
+    ask: LocationAsk,
+    onTryMapAgain: () -> Unit,
+    onTryLineAgain: () -> Unit,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
-    mapMessage(state, basemap == BasemapState.Missing, onTryAgain)?.let { MessageCard(it) }
+    val isBasemapMissing = basemap == BasemapState.Missing
+    mapMessage(state, isBasemapMissing, onTryMapAgain)?.let { MessageCard(it) }
+    ask.note?.let { MessageCard(it) }
+    LineNote(opened, onTryLineAgain)
     NotRefreshedPill(state)
 }
