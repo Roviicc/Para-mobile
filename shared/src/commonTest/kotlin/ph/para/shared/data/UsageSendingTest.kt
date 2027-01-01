@@ -9,6 +9,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -25,6 +27,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -38,6 +41,9 @@ class UsageSendingTest {
             override fun now() = now
         }
 
+    /** What happens while the server is being asked. */
+    private var whileAsked: suspend () -> Unit = {}
+
     /** What the server answers. Null for no signal. */
     private var status: HttpStatusCode? = HttpStatusCode.NoContent
     private var retryAfter: String? = null
@@ -49,6 +55,7 @@ class UsageSendingTest {
             MockEngine { request ->
                 asked += request
                 bodies += request.body.toByteArray().decodeToString()
+                whileAsked()
                 val headers =
                     retryAfter?.let { headersOf(HttpHeaders.RetryAfter, it) }
                         ?: headersOf(HttpHeaders.Location, "https://elsewhere.example/")
@@ -60,7 +67,7 @@ class UsageSendingTest {
     private inner class Phone(
         private val test: TestScope,
     ) {
-        private val counter =
+        val counter =
             UsageCounter(
                 store,
                 version = "0.1.0",
@@ -96,7 +103,7 @@ class UsageSendingTest {
     fun aPhoneOpenedOnceAndRestartedSendsItsDay() =
         test {
             Phone(this).open()
-            val planned = Phone(this).sending.first().at
+            val planned = assertNotNull(Phone(this).sending.first()).at
             assertTrue(planned in NOON + 13.hours..NOON + 25.hours)
             now = planned
             assertNull(Phone(this).sending.run(failed = null))
@@ -236,7 +243,7 @@ class UsageSendingTest {
             now = NOON
             assertNull(phone.sending.run(failed = null))
             phone.open()
-            assertTrue(phone.sending.first().at < NOON + 2.days)
+            assertTrue(assertNotNull(phone.sending.first()).at < NOON + 2.days)
             now += 1.days
             phone.sending.run(failed = null)
             assertEquals(listOf("2027-02-01"), sentDays())
@@ -280,5 +287,83 @@ class UsageSendingTest {
             retryAfter = Long.MAX_VALUE.toString()
             val next = assertNotNull(phone.sending.run(failed = null))
             assertTrue(next.at - now <= 31.days)
+        }
+
+    @Test
+    fun turnedOffNothingIsSentOrPlanned() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            phone.open()
+            phone.counter.turn(isOn = false)
+            assertNull(phone.sending.first())
+            assertNull(phone.sending.run(failed = null))
+            assertNull(Phone(this).sending.run(failed = null))
+            assertEquals(emptyList(), asked)
+        }
+
+    @Test
+    fun turnedOffWhileANoteIsOnItsWayPlansNoOther() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            whileAsked = { phone.counter.turn(isOn = false) }
+            status = HttpStatusCode.ServiceUnavailable
+            assertNull(phone.sending.run(failed = null))
+            assertEquals(1, asked.size)
+            assertEquals(emptyList(), kept.unsent)
+        }
+
+    @Test
+    fun turnedOnAgainTheDaysSinceAreSent() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            phone.counter.turn(isOn = false)
+            now += 1.days
+            phone.counter.turn(isOn = true)
+            assertNotNull(phone.sending.first())
+            phone.open()
+            now += 1.days
+            phone.sending.run(failed = null)
+            assertEquals(listOf("2027-02-02"), sentDays())
+        }
+
+    @Test
+    fun turnedOffAsANoteIsTakenOutItIsNotSent() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            store.onWrite = {
+                store.onWrite = {}
+                launch { phone.counter.turn(isOn = false) }
+                delay(1.milliseconds)
+            }
+            assertNull(phone.sending.run(failed = null))
+            assertEquals(emptyList(), asked)
+        }
+
+    @Test
+    fun countsThatCantBeReadNowAreNotTakenForTurnedOff() =
+        test {
+            store.isUnreadable = true
+            assertNotNull(Phone(this).sending.first())
+            assertNotNull(Phone(this).sending.run(failed = null))
+        }
+
+    @Test
+    fun turnedOffOnAFullPhoneNothingIsSentOrPlanned() =
+        test {
+            val phone = Phone(this)
+            phone.open()
+            now += 1.days
+            store.isFull = true
+            phone.counter.turn(isOn = false)
+            assertNull(phone.sending.first())
+            assertNull(phone.sending.run(failed = null))
+            assertEquals(emptyList(), asked)
         }
 }

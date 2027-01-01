@@ -8,6 +8,7 @@ import ph.para.shared.domain.waitAfterUnsettled
 import ph.para.shared.domain.waitBetweenNotes
 import ph.para.shared.model.ManilaDay
 import ph.para.shared.model.UsageLog
+import ph.para.shared.model.UsageNote
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -34,20 +35,38 @@ public class UsageSending(
     /**
      * When to send for the first time after the app is opened with nothing planned. Notes that wait
      * don't go at once, as that would tell when the phone was used.
+     *
+     * @return null when the counts are turned off.
      */
-    public fun first(): NextSending = NextSending(sendsAt(manilaDay(clock.now())))
+    public suspend fun first(): NextSending? =
+        NextSending(sendsAt(manilaDay(clock.now()))).takeUnless { counter.isTurnedOff() }
 
     /**
      * A phone that can't keep its notes now, such as a full one, may tomorrow.
      *
-     * @return null when there is nothing to send until the app is opened again.
+     * @return null when there is nothing to send until the app is opened again, or the counts were
+     *   turned off, which they may be while a note is on its way.
      */
     public suspend fun run(failed: FailedTries?): NextSending? =
-        attempt { sendOne(failed) }.getOrElse { first() }
+        attempt { sendOne(failed) }.getOrElse { first() }.takeUnless { counter.isTurnedOff() }
 
     private suspend fun sendOne(failed: FailedTries?): NextSending? {
         val log = counter.closeDay()
-        val note = log.unsent.firstOrNull() ?: return nextDayOf(log)
+        val note = log.unsent.firstOrNull()
+        return when {
+            note == null -> nextDayOf(log)
+
+            // They may have been while the note was taken out, and it is deleted then.
+            counter.isTurnedOff() -> null
+
+            else -> send(note, failed)
+        }
+    }
+
+    private suspend fun send(
+        note: UsageNote,
+        failed: FailedTries?,
+    ): NextSending? {
         val answer = sender.send(note)
         return if (isSettledBy(answer.status)) {
             val left = counter.settle(note)
