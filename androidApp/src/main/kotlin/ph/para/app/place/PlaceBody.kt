@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
@@ -40,13 +41,14 @@ internal fun PlaceBody(
     name: String,
     card: HintuanCard,
     selectedBoxId: String?,
+    listState: LazyListState,
     listEnd: PaddingValues,
     onBox: (boxId: String) -> Unit,
     onSwitch: () -> Unit,
     onRoute: (Direction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = listEnd) {
+    LazyColumn(modifier.fillMaxWidth(), listState, contentPadding = listEnd) {
         item {
             ParaText(
                 name,

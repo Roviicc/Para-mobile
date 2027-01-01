@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +56,7 @@ internal fun NearList(
         if (near.turn != shownTurn) listState.scrollToItem(0)
         shownTurn = near.turn
     }
-    CardSheet(stringResource(title), isDocked, sheet) { room ->
+    CardSheet(stringResource(title), isDocked, sheet, list = listState) { room ->
         SearchBar(onSearch, FieldRoom)
         LazyColumn(Modifier.fillMaxWidth(), listState, contentPadding = room.listEnd) {
             items(near.cards, key = { it.routeId }) { NearCard(it, near.isFromMiddle, onWay) }
@@ -81,8 +82,9 @@ internal fun RoutesHereList(
         remember(directions) {
             routeCards(directions, isBack = false, Listing.EveryLine, compassWay(near = null))
         }
-    CardSheet(stringResource(R.string.list_title), isDocked, sheet) { room ->
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = room.listEnd) {
+    val listState = rememberLazyListState()
+    CardSheet(stringResource(R.string.list_title), isDocked, sheet, list = listState) { room ->
+        LazyColumn(Modifier.fillMaxWidth(), listState, contentPadding = room.listEnd) {
             if (isGone) {
                 item {
                     ParaText(

@@ -2,6 +2,7 @@ package ph.para.app.sheet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,6 +62,7 @@ internal val PANEL_WIDTH = 384.dp
  * that stands still at the side.
  *
  * @param title what TalkBack calls it when it opens.
+ * @param list what scrolls in it, for a throw of the sheet to go on into. Null for nothing.
  * @param isFitted never taller than what it holds.
  * @param body what it holds. It fills the width, and scrolls by itself when it can be too long.
  */
@@ -70,12 +72,21 @@ internal fun CardSheet(
     isDocked: Boolean,
     state: SheetState,
     modifier: Modifier = Modifier,
+    list: ScrollableState? = null,
     isFitted: Boolean = false,
     body: @Composable (CardRoom) -> Unit,
 ) {
     // On the card itself. On all the room it may take, it would hide the map under it from TalkBack.
     val named = Modifier.semantics { paneTitle = title }
-    if (isDocked) Panel(modifier, named, body) else Sheet(state, isFitted, modifier, named, body)
+    if (isDocked) {
+        Panel(
+            modifier,
+            named,
+            body,
+        )
+    } else {
+        Sheet(state, list, isFitted, modifier, named, body)
+    }
 }
 
 @Composable
@@ -104,6 +115,7 @@ private fun Panel(
 @Composable
 private fun Sheet(
     state: SheetState,
+    list: ScrollableState?,
     isFitted: Boolean,
     modifier: Modifier,
     card: Modifier,
@@ -132,7 +144,7 @@ private fun Sheet(
                     IntOffset(x = 0, y = (tallest - state.shownDp.dp).roundToPx())
                 }.fillMaxWidth()
                 .then(if (isFitted) Modifier else Modifier.height(room))
-                .sheetDrag(state)
+                .sheetDrag(state, list)
                 .surface(SheetShape, ParaColors.bgSurface, ParaShadows.bottomSheetTopShadow)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .onSizeChanged { contentDp = with(density) { it.height.toDp().value } },

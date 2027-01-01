@@ -85,6 +85,10 @@ internal class SheetState(
     val restingDp: Float
         get() = rest.shownDp(mapDp, heights)
 
+    /** How much of it is below the screen once it rests, in dp. */
+    val hiddenDp: Float
+        get() = (mapDp - restingDp).coerceAtLeast(0f)
+
     /** It stands where it rests, and is not about to go elsewhere. */
     val isAtRest: Boolean
         get() = !isHeld && !isGliding && shown == restingDp
@@ -138,8 +142,14 @@ internal class SheetState(
         return shown - from
     }
 
-    /** @return how fast it still went as it got to the top, for a list in it. */
-    suspend fun letGo(release: Release): Float {
+    /**
+     * @param onLanding told where it goes, as it sets out.
+     * @return whether it got there, and was not caught on the way.
+     */
+    suspend fun letGo(
+        release: Release,
+        onLanding: (Landing) -> Unit = {},
+    ): Boolean {
         val landing =
             if (hasTwoRests) {
                 Landing(twoRestsAfter(shown, release.velocity, heights))
@@ -149,6 +159,7 @@ internal class SheetState(
         hold()
         val from = shown
         owed = landing.rest
+        onLanding(landing)
         val hasArrived =
             try {
                 glideTo(landing.rest.shownDp(mapDp, heights), landing.coast) { frame ->
@@ -159,7 +170,7 @@ internal class SheetState(
             }
         if (hasArrived) ends.onMove(from, shown, heights)
         onMove()
-        return if (hasArrived) landing.speedLeft else 0f
+        return hasArrived
     }
 
     suspend fun step() = goTo(stepFrom(rest, mapDp, heights, hasTwoRests))

@@ -2,6 +2,7 @@ package ph.para.app.screen
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +48,7 @@ internal fun SearchCard(
         if (results.typed != shownFor) listState.scrollToItem(0)
         shownFor = results.typed
     }
-    CardSheet(stringResource(R.string.search), isDocked, sheet) { room ->
+    CardSheet(stringResource(R.string.search), isDocked, sheet, list = listState) { room ->
         SearchField(typed, search::type, search::close, FieldRoom)
         SearchResults(
             results = if (typed.isBlank()) Results() else results,
@@ -78,7 +79,8 @@ internal fun PlaceCard(
 ) {
     val place = opened.place
     val title = place?.hotspot?.let(::hotspotLabel) ?: stringResource(R.string.hintuan)
-    CardSheet(title, isDocked, sheet) { room ->
+    val listState = rememberLazyListState()
+    CardSheet(title, isDocked, sheet, list = listState) { room ->
         if (place == null) {
             if (opened.isMapHere) {
                 ParaText(
@@ -93,6 +95,7 @@ internal fun PlaceCard(
             name = title,
             card = place.card,
             selectedBoxId = place.hotspot.id,
+            listState = listState,
             listEnd = room.listEnd,
             onBox = { shell.turnTo(Destination.Place(it, place.isFlipped)) },
             onSwitch = {

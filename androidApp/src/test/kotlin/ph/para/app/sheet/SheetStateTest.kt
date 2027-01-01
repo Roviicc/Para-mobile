@@ -110,17 +110,20 @@ class SheetStateTest {
         }
 
     @Test
-    fun aThrowPastTheTopLeavesSpeedForTheListUnlessItIsCaught() =
+    fun aThrowSaysWhereItGoesAndWhetherItGotThere() =
         test { state ->
             state.measure(MAP, contentDp = null)
-            assertTrue(state.letGo(Release(velocity = 3f, hasList = true)) > 0f)
-            assertTrue(state.isFull)
-            state.goTo(SheetRest.Share(0.5f))
+            var landing: Landing? = null
             val throwing =
-                async(Frames(this)) { state.letGo(Release(velocity = 3f, hasList = true)) }
+                async(Frames(this)) {
+                    state.letGo(Release(velocity = 3f, listRoomDp = 900f)) { landing = it }
+                }
             delay(32.milliseconds)
+            assertEquals(750f, landing?.list?.dp)
             state.hold()
-            assertEquals(0f, throwing.await())
+            assertFalse(throwing.await())
+            assertTrue(state.letGo(Release(velocity = 3f)))
+            assertTrue(state.isFull)
         }
 
     @Test
@@ -234,7 +237,7 @@ class SheetStateTest {
                     dragBy(-260f)
                     // Near Low, which draws it in.
                     assertTrue(shownDp > LOW_DP)
-                    letGo(Release(velocity = 0f, isStill = true))
+                    letGo(Release(velocity = 0f))
                 }
             assertEquals(1, ticks)
         }

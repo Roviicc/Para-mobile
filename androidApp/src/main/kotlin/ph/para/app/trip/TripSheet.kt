@@ -1,12 +1,12 @@
 package ph.para.app.trip
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +32,7 @@ internal fun TripBody(
     trip: TripCard,
     signboards: List<String>,
     isDiscounted: Boolean,
+    scrolled: ScrollState,
     listEnd: PaddingValues,
     onDiscounted: (Boolean) -> Unit,
     onSwitch: () -> Unit,
@@ -42,7 +43,7 @@ internal fun TripBody(
         modifier
             .fillMaxWidth()
             .background(ParaColors.bgSurface)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrolled)
             .padding(listEnd),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
