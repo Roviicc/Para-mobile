@@ -2,12 +2,14 @@ package ph.para.app.sheet
 
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -56,9 +58,9 @@ class SheetStateTest {
         test { state ->
             state.measured(MAP, contentDp = null)
             state.dragBy(200f)
-            state.letGo(velocity = 0f)
+            state.letGo(Release(velocity = 0f))
             assertEquals(SheetRest.Share(0.75f), state.rest)
-            state.letGo(velocity = -3f)
+            state.letGo(Release(velocity = -3f))
             assertEquals(SheetRest.Low, state.rest)
             assertEquals(LOW_DP, state.shownDp)
         }
@@ -74,8 +76,46 @@ class SheetStateTest {
             state.dragBy(-10f)
             glide.join()
             assertEquals(caughtAt - 10f, state.shownDp, absoluteTolerance = 60f)
-            state.letGo(velocity = 0f)
+            state.letGo(Release(velocity = 0f))
             assertEquals(state.restingDp, state.shownDp)
+        }
+
+    @Test
+    fun aThrownSheetCoastsUntilAFingerComesDown() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            val throwing = launch(Frames(this)) { state.letGo(Release(velocity = 1f)) }
+            delay(64.milliseconds)
+            assertTrue(state.isCoasting)
+            state.hold()
+            val caughtAt = state.shownDp
+            throwing.join()
+            assertFalse(state.isCoasting)
+            assertTrue(caughtAt > 400f && caughtAt < 650f, "$caughtAt")
+            assertEquals(caughtAt, state.shownDp)
+        }
+
+    @Test
+    fun aThrowPastTheTopLeavesSpeedForTheListUnlessItIsCaught() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            assertTrue(state.letGo(Release(velocity = 3f, hasList = true)) > 0f)
+            assertTrue(state.isFull)
+            state.goTo(SheetRest.Share(0.5f))
+            val throwing =
+                async(Frames(this)) { state.letGo(Release(velocity = 3f, hasList = true)) }
+            delay(32.milliseconds)
+            state.hold()
+            assertEquals(0f, throwing.await())
+        }
+
+    @Test
+    fun aSheetInAnothersPlaceGlidesFromWhereThatOneStood() =
+        test { state ->
+            state.comeFrom(700f)
+            assertEquals(700f, state.shownDp)
+            state.measured(MAP, contentDp = null)
+            assertEquals(400f, state.shownDp)
         }
 
     @Test

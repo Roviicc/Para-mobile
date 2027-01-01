@@ -1,8 +1,12 @@
 package ph.para.app.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import ph.para.app.near.NearRoutes
 import ph.para.app.sheet.SheetRest
 import ph.para.app.sheet.SheetState
@@ -61,3 +65,35 @@ internal fun Sheets.shownFor(
             route
         }
     }
+
+/**
+ * Whether a sheet shown in another's place glides in from where that one stood, as on the website:
+ * one opened over another, which stays behind it, and the search as it is raised and lowered. One
+ * that comes back into sight stands where it was left.
+ */
+internal fun Sheets.glidesIn(
+    from: SheetState,
+    to: SheetState,
+): Boolean =
+    when (to) {
+        from -> false
+        search -> from == near || from == explore
+        route -> from != explore
+        list -> from == near || from == search
+        else -> from == search
+    }
+
+/** Starts the sheet in sight from where the last one stood, where it [glidesIn]. */
+@Composable
+internal fun GlideBetween(
+    sheets: Sheets,
+    shown: SheetState,
+) {
+    var last by remember(sheets) { mutableStateOf(shown) }
+    // Before it is first drawn, so that it is never seen at its own height and then lower.
+    DisposableEffect(sheets, shown) {
+        if (sheets.glidesIn(from = last, to = shown)) shown.comeFrom(last.shownDp)
+        last = shown
+        onDispose {}
+    }
+}

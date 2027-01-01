@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import ph.para.app.daily.scheduleDailyCheck
+import ph.para.app.design.Stillness
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -13,7 +14,7 @@ class MainActivity : ComponentActivity() {
         // Here and not as the app starts, which is also how Android runs the check itself.
         scheduleDailyCheck(this)
         setContent {
-            ParaApp()
+            Stillness { ParaApp() }
         }
     }
 }
