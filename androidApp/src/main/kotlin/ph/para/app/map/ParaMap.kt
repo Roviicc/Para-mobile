@@ -45,7 +45,7 @@ import ph.para.shared.model.LngLat
  * @param onDrawn the streets are on the map, with the app's layers.
  * @param onCameraRest the camera came to rest, moved by the commuter or not. The middle in sight is
  *   that of what is not covered now, which the camera may have been set for another card's height.
- *   Null when a sheet moved the map, as what was in the middle still is.
+ *   Null when a sheet moved the map and what was in the middle still is.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
  * @param onAllDrawn the streets in sight and the routes are both drawn. It may come again.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
@@ -112,7 +112,7 @@ internal fun ParaMap(
     LaunchedEffect(style) { if (style != null) onDrawn() }
     KeptOn(mapView, commuterAt.takeIf { isFollowing }, room, follow)
     Framed(mapView, contents, room, follow)
-    StillWhole(mapView, contents, room, follow)
+    StillWhole(mapView, opensAt, contents, room, follow)
     TakenTo(mapView, goal, room, follow, onSetOut)
 
     Box(modifier.tapsOnDot(camera, dot, onDown = { follow.onHand(hasMoved = false) })) {
@@ -370,12 +370,16 @@ private fun Framed(
 @Composable
 private fun StillWhole(
     mapView: MapView,
+    opensAt: MapCamera?,
     contents: MapContents,
     room: MapRoom,
     follow: SheetFollow,
 ) {
     val density = LocalDensity.current
-    val isKept = contents.isFrameWhole && contents.framed == 0 && !contents.isFrameFlownTo
+    // An app that Android closed meanwhile opens its map elsewhere.
+    val hasCamera = remember(mapView) { opensAt != null }
+    val isKept =
+        hasCamera && contents.isFrameWhole && contents.framed == 0 && !contents.isFrameFlownTo
     LaunchedEffect(mapView, isKept, contents.frame) {
         if (!isKept || contents.frame.size < 2) return@LaunchedEffect
         mapView.getMapAsync {

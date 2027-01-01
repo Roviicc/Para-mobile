@@ -157,6 +157,17 @@ class SheetFollowTest {
         }
 
     @Test
+    fun aMapBeingMovedByHandAsTheSheetRestsIsNotToldOfYet() =
+        test { phone ->
+            var isTold = false
+            phone.follow.onRest = { _, _ -> isTold = true }
+            phone.drag(byDp = 100f)
+            phone.follow.onHand(hasMoved = true)
+            phone.letGo()
+            assertFalse(isTold)
+        }
+
+    @Test
     fun aPlaceFlownToAsItsCardWasCaughtOnItsWayInEndsInTheMiddle() =
         test { phone ->
             val card = phone.sheet()

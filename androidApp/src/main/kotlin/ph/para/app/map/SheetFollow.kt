@@ -170,6 +170,8 @@ internal class SheetFollow(
         if (isMoving || hasMoved) letGo()
         if (hasMoved) {
             flight = null
+            // Where that leaves the map is told as the map itself rests.
+            hasMovedMap = false
             inView.isUnread = true
             inView.trip = null
             inView.ghostAt = null
