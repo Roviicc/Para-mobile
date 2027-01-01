@@ -117,7 +117,7 @@ private fun mapContents(
     val lit by produceState(emptyList<LitRoute>(), open, listed, hotspots) {
         value =
             withContext(Dispatchers.Default) {
-                if (opened.direction == null) {
+                if (open == null) {
                     listed.map { litRoute(it, hotspots, ListedLook) }
                 } else {
                     listOf(litRoute(open, hotspots))
@@ -125,7 +125,7 @@ private fun mapContents(
             }
     }
     return MapContents(
-        resting = if (opened.direction == null) resting else emptyList(),
+        resting = if (open == null) resting else emptyList(),
         lit = lit,
         hotspots = hotspots,
     )

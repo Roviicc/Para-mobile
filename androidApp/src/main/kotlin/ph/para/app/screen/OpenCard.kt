@@ -53,6 +53,7 @@ internal fun OpenCard(
 
         is Destination.Route -> {
             CardSheet(stringResource(R.string.app_name), isDocked, sheets.route) { room ->
+                if (!opened.isMapHere) return@CardSheet
                 PlaceholderRoute(
                     direction = opened.direction,
                     line = opened.line,

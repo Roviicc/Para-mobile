@@ -88,7 +88,8 @@ internal fun ParaMap(
         }
     }
     rememberStyle(mapView, basemap)?.let { Drawn(it, contents) }
-    LaunchedEffect(mapView, commuterAt, isFollowing) {
+    // Again as more of the map is covered, so that the card never hides the dot.
+    LaunchedEffect(mapView, commuterAt, isFollowing, room) {
         if (isFollowing && commuterAt != null) {
             mapView.getMapAsync { it.goTo(commuterAt, currentRoom.toPixels(density)) }
         }

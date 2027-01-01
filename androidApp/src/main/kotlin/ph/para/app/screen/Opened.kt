@@ -14,6 +14,7 @@ import ph.para.shared.model.PublishedMap
 /**
  * What is open, found on the map there is.
  *
+ * @property isMapHere whether there is a map to find it on.
  * @property direction the open route, on its full line once that is read. Null when none is open, or
  *   the map no longer has it.
  * @property listed the directions of the open list that the map still has, in its order.
@@ -21,6 +22,7 @@ import ph.para.shared.model.PublishedMap
 internal data class Opened(
     val destination: Destination,
     val line: LineState,
+    val isMapHere: Boolean,
     val direction: Direction?,
     val listed: List<Direction>,
 ) {
@@ -42,6 +44,7 @@ internal fun rememberOpened(
         Opened(
             destination = destination,
             line = line,
+            isMapHere = map != null,
             direction = onFullLine(directions.find { it.id == routeId }, line),
             listed = directions.filter { it.id in listedIds },
         )

@@ -1,18 +1,22 @@
 package ph.para.app.filter
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +28,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +65,9 @@ internal fun FilterSheet(
     modifier: Modifier = Modifier,
 ) {
     val title = stringResource(R.string.filter)
+    // At the bottom, its foot reaches under the gesture bar and keeps its buttons clear of it.
+    val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+    val insets = WindowInsets.safeDrawing.run { if (isWide) this else only(sides) }
     val round = ParaRadii.xl4
     val shape =
         if (isWide) {
@@ -80,12 +86,11 @@ internal fun FilterSheet(
             Modifier
                 .fillMaxSize()
                 .background(ParaColors.surfaceTransparent)
-                .clickable(interactionSource = null, indication = null, onClick = onClose)
-                .clearAndSetSemantics {},
+                .pointerInput(onClose) { detectTapGestures { onClose() } },
         )
         Column(
             Modifier
-                .statusBarsPadding()
+                .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)
                 .then(if (isWide) Modifier.widthIn(max = CARD_WIDTH) else Modifier)
                 .fillMaxWidth()

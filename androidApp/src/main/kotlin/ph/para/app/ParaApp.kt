@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,14 +21,14 @@ import ph.para.app.map.MapCameraViewModel
 import ph.para.app.near.NearViewModel
 import ph.para.app.notices.MessageCard
 import ph.para.app.notices.NotRefreshedPill
-import ph.para.app.notices.locationMessage
 import ph.para.app.notices.mapMessage
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.screen.CommuterScreen
+import ph.para.app.screen.LocationAsk
 import ph.para.app.screen.MapPane
 import ph.para.app.screen.OpenCard
-import ph.para.app.screen.rememberLocate
+import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
@@ -54,7 +53,7 @@ fun ParaApp(
     val near by nearby.near.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
     var isFiltering by rememberSaveable { mutableStateOf(false) }
-    val locate = rememberLocate(location)
+    val ask = rememberLocationAsk(location)
 
     LifecycleStartEffect(published) {
         published.refresh()
@@ -62,10 +61,11 @@ fun ParaApp(
     }
     BackHandler(enabled = opened.isAnything, onBack = shell::back)
     // After the one before, so that Back closes the filter first.
-    BackHandler(enabled = isFiltering) { isFiltering = false }
+    BackHandler(enabled = isFiltering && map != null) { isFiltering = false }
 
     CommuterScreen(
         sheet = sheets.shownFor(opened.destination, near),
+        credit = map?.attribution,
         modifier = modifier,
         map = { room ->
             MapPane(
@@ -81,31 +81,43 @@ fun ParaApp(
             )
         },
         controls = {
-            val whereabouts by location.state.collectAsStateWithLifecycle()
-            val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
             // Nothing to narrow until the routes are in, or while a card is open.
-            val onFilter =
-                { isFiltering = true }.takeIf {
-                    map != null && !opened.isAnything
-                }
-            MapControls(whereabouts, isFollowing, onLocate = locate, onFilter = onFilter)
+            val canFilter = map != null && !opened.isAnything
+            Controls(location, ask, onFilter = { isFiltering = true }.takeIf { canFilter })
         },
-        notes = { Notes(state, streets, location, published::tryAgain) },
+        notes = {
+            Notes(state, streets, published::tryAgain)
+            ask.note?.let { MessageCard(it) }
+        },
         card = { isDocked ->
-            OpenCard(opened, near, sheets, isDocked, shell, onLocate = locate)
+            OpenCard(opened, near, sheets, isDocked, shell, onLocate = ask.locate)
         },
-        over = { isWide ->
+        over =
             if (isFiltering && map != null) {
-                FilterSheet(
-                    picks = picks,
-                    routeCount = routesLeft(map.directions, picks),
-                    isWide = isWide,
-                    onPicks = filter::pick,
-                    onClose = { isFiltering = false },
-                )
-            }
-        },
+                { isWide ->
+                    FilterSheet(
+                        picks = picks,
+                        routeCount = routesLeft(map.directions, picks),
+                        isWide = isWide,
+                        onPicks = filter::pick,
+                        onClose = { isFiltering = false },
+                    )
+                }
+            } else {
+                null
+            },
     )
+}
+
+@Composable
+private fun Controls(
+    location: LocationViewModel,
+    ask: LocationAsk,
+    onFilter: (() -> Unit)?,
+) {
+    val whereabouts by location.state.collectAsStateWithLifecycle()
+    val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    MapControls(whereabouts, isFollowing, onLocate = ask.locate, onFilter = onFilter)
 }
 
 /** What the app has to say, at the top of the map. */
@@ -113,14 +125,9 @@ fun ParaApp(
 private fun Notes(
     state: MapState,
     streets: BasemapViewModel,
-    location: LocationViewModel,
     onTryAgain: () -> Unit,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
-    val whereabouts by location.state.collectAsStateWithLifecycle()
-    // Closed until the next thing there is to say.
-    var isClosed by remember(whereabouts::class) { mutableStateOf(false) }
     mapMessage(state, basemap == BasemapState.Missing, onTryAgain)?.let { MessageCard(it) }
-    locationMessage(whereabouts) { isClosed = true }?.takeIf { !isClosed }?.let { MessageCard(it) }
     NotRefreshedPill(state)
 }

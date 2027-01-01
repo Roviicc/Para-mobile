@@ -2,10 +2,13 @@ package ph.para.app.sheet
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import ph.para.app.design.ParaMotion
 
@@ -52,6 +55,8 @@ internal class SheetState(
 
     /** Follows a finger up by so many dp, or down. Returns how far it went before its end. */
     suspend fun dragBy(upDp: Float): Float {
+        // A glide it is caught in goes on until it is told to stop.
+        shown.stop()
         val from = shown.value
         shown.snapTo((from + upDp).coerceIn(heights.low, heights.full))
         return shown.value - from
@@ -72,3 +77,30 @@ internal class SheetState(
         shown.animateTo(restingDp, tween(ParaMotion.SHEET_MS, easing = ParaMotion.enter))
     }
 }
+
+@Composable
+internal fun rememberSheetState(
+    opensAt: SheetRest,
+    hasTwoRests: Boolean = false,
+): SheetState {
+    val saver =
+        Saver<SheetState, Float>({ it.rest.toSaved() }, { SheetState(restOf(it), hasTwoRests) })
+    return rememberSaveable(saver = saver) { SheetState(opensAt, hasTwoRests) }
+}
+
+private const val SAVED_LOW = 0f
+private const val SAVED_FULL = 1f
+
+private fun SheetRest.toSaved(): Float =
+    when (this) {
+        SheetRest.Low -> SAVED_LOW
+        SheetRest.Full -> SAVED_FULL
+        is SheetRest.Share -> ofMap
+    }
+
+private fun restOf(saved: Float): SheetRest =
+    when (saved) {
+        SAVED_LOW -> SheetRest.Low
+        SAVED_FULL -> SheetRest.Full
+        else -> SheetRest.Share(saved)
+    }

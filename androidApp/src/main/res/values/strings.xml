@@ -20,8 +20,10 @@
     <string name="map_unreadable_why">Try again in a little while.</string>
     <string name="map_not_refreshed">Not refreshed · %1$s</string>
     <string name="map_age_unknown">a map kept from before</string>
+    <string name="map_from_today">map from today</string>
+    <string name="credits_more">Show every credit</string>
+    <string name="credits_less">Show less</string>
     <plurals name="map_days_old">
-        <item quantity="zero">map from today</item>
         <item quantity="one">map from %d day ago</item>
         <item quantity="other">map from %d days ago</item>
     </plurals>

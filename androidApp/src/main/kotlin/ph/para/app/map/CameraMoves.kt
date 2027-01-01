@@ -6,17 +6,20 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import ph.para.shared.model.LngLat
 
-private const val STREETS_ZOOM = 14.0
+/** Farther out than this, 2 km to the website's scale bar, the map comes in to 200 m to it. */
+private const val FAR_ZOOM = 11.8869
+private const val STREETS_ZOOM = 15.2088
 
 /**
- * Moves the camera onto a point, in the middle of what is not covered. It comes closer only when the
- * streets can't be told apart.
+ * Moves the camera onto a point, in the middle of what is not covered. It comes closer only from
+ * far out.
  */
 internal fun MapLibreMap.goTo(
     point: LngLat,
     roomPx: DoubleArray,
 ) {
-    val there = camera().copy(middle = point, zoom = maxOf(cameraPosition.zoom, STREETS_ZOOM))
+    val zoom = cameraPosition.zoom.takeIf { it >= FAR_ZOOM } ?: STREETS_ZOOM
+    val there = camera().copy(middle = point, zoom = zoom)
     easeCamera(CameraUpdateFactory.newCameraPosition(there.toCameraPosition(roomPx)))
 }
 
