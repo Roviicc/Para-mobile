@@ -61,7 +61,7 @@ public data class DayCounts(
  * @property counting null when no day has been opened since the last was made into a note.
  * @property unsent the notes of days that are over, the oldest first.
  * @property hasOpenedBefore stays once the first day is counted, so that there is no second.
- * @property lastWeek the Monday of the week last counted, so that no week is counted twice.
+ * @property lastWeek the Monday of the week last counted, so that it isn't counted again.
  */
 @Serializable
 public data class UsageLog(

@@ -148,6 +148,19 @@ class UsageCountingTest {
     }
 
     @Test
+    fun aDayDroppedForItsClockLeavesItsFirstsToTheNext() {
+        val firstEver = UsageLog().openedOn(ManilaDay("2028-06-01")).openedOn(MONDAY)
+        assertEquals(FirstDay.Nothing, firstEver.counts.firstDay)
+        assertNull(firstEver.openedOn(TUESDAY).counts.firstDay)
+        assertTrue(
+            KNOWN
+                .openedOn(WEDNESDAY)
+                .openedOn(MONDAY)
+                .counts.isWeekFirst,
+        )
+    }
+
+    @Test
     fun anOpenIsOfflineOrEmptyAtMostOnce() {
         val log = KNOWN.openedOn(MONDAY).times(3) { unanswered().foundNoneNear() }
         assertEquals(1, log.counts.opensOffline)

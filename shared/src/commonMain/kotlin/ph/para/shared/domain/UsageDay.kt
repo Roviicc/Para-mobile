@@ -66,7 +66,8 @@ internal fun UsageLog.count(change: (DayCounts) -> DayCounts): UsageLog =
 
 /**
  * With today being counted. A day that is over is made into a note first. One too far ahead came of
- * a clock that was wrong, and is dropped: its note would be refused.
+ * a clock that was wrong, and is dropped, as its note would be refused. What it was the first of,
+ * today is then.
  */
 private fun UsageLog.onDay(
     today: ManilaDay,
@@ -74,24 +75,29 @@ private fun UsageLog.onDay(
 ): UsageLog {
     if (counting?.goesOn(today) == true) return this
     val log = withDayOver(today)
-    val isWeekFirst = log.isFirstIn(today)
+    val dropped = log.counting
+    val isFirstDay = !log.hasOpenedBefore || dropped?.firstDay != null
+    val isWeekFirst = log.isFirstIn(today) || dropped?.isWeekFirst == true
     return log.copy(
         counting =
             DayCounts(
                 day = today,
                 version = version,
                 isWeekFirst = isWeekFirst,
-                firstDay = FirstDay.Nothing.takeIf { !log.hasOpenedBefore },
+                firstDay = FirstDay.Nothing.takeIf { isFirstDay },
             ),
         hasOpenedBefore = true,
         lastWeek = if (isWeekFirst) today.monday else log.lastWeek,
     )
 }
 
-/** A clock put back over midnight doesn't bring the day before back, which has its note already. */
+/** A clock put back over midnight goes on with the day it was, as the one before has its note. */
 private fun DayCounts.goesOn(today: ManilaDay): Boolean = day == today || day == today.plusDays(1)
 
-/** A mark further ahead than a clock put back by a day came of a wrong clock, and says nothing. */
+/**
+ * A mark further ahead than a clock put back by a day came of a wrong clock, and says nothing. Such a
+ * phone may count a week twice, where keeping the mark would leave it out until the mark's own week.
+ */
 private fun UsageLog.isFirstIn(today: ManilaDay): Boolean {
     val last = lastWeek ?: return true
     return today.monday > last || last > today.plusDays(1)
