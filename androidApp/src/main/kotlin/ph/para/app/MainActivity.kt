@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import org.koin.android.ext.android.inject
 import ph.para.app.daily.scheduleDailyCheck
 import ph.para.app.usage.AppFront
+import ph.para.app.usage.SendsNotes
 import ph.para.app.usage.sinceBoot
 import ph.para.shared.data.UsageCounter
 import ph.para.shared.model.UsageEvent
@@ -19,6 +20,7 @@ private const val LEFT_AT = "left-at"
 class MainActivity : ComponentActivity() {
     private val front: AppFront by inject()
     private val counter: UsageCounter by inject()
+    private val notes: SendsNotes by inject()
 
     /** When the app was left, where Android has ended it since and now puts it back. */
     private var leftBefore: Duration? = null
@@ -38,12 +40,16 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         // First, as what starts with the app is a part of the open.
         front.onStart(leftBefore)
+        notes.plan()
         super.onStart()
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) front.onStop()
+        if (isChangingConfigurations) return
+        front.onStop()
+        // A day may have begun since the app came to the front.
+        notes.plan()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

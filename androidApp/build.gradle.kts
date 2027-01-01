@@ -21,6 +21,10 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+
+        // Where a debug build sends the usage counts to try them: README.md. No release reads it.
+        val tryCountsAt = providers.gradleProperty("tryCountsAt").getOrElse("")
+        buildConfigField("String", "TRY_COUNTS_AT", "\"$tryCountsAt\"")
     }
 
     buildFeatures {

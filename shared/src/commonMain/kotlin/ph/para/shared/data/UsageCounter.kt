@@ -6,14 +6,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import ph.para.shared.domain.after
 import ph.para.shared.domain.confirmedMap
 import ph.para.shared.domain.isDayOver
 import ph.para.shared.domain.manilaDay
+import ph.para.shared.domain.withDayOver
 import ph.para.shared.model.UsageEvent
 import ph.para.shared.model.UsageLog
+import ph.para.shared.model.UsageNote
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -56,17 +59,40 @@ public class UsageCounter(
         }
     }
 
-    /** What is not written is not counted, so that the phone never holds two accounts of a day. */
-    private suspend fun change(step: suspend (UsageLog) -> UsageLog) {
-        changing.withLock {
-            val before = log ?: read().also { log = it }
-            val next = step(before)
-            if (next != before) {
-                store.write(LogJson.encodeToString(next))
-                log = next
+    /**
+     * Makes a day that is over into a note, and lets go of what is too old to send.
+     *
+     * @return what is kept now. Fails where the phone can't keep it, and always finds that out: a note
+     *   sent by a phone that can't let go of it after would be sent again and again.
+     */
+    public suspend fun closeDay(): UsageLog {
+        val today = manilaDay(clock.now())
+        return withContext(inOrder) {
+            change(isWrittenAnyway = true) {
+                val log = if (it.isDayOver(today)) it.confirmedMap(mapConfirmedAt()) else it
+                log.withDayOver(today)
             }
         }
     }
+
+    /** Lets go of a note that is finished with. */
+    public suspend fun settle(note: UsageNote): UsageLog =
+        withContext(inOrder) { change { it.copy(unsent = it.unsent - note) } }
+
+    /** What is not written is not counted, so that the phone never holds two accounts of a day. */
+    private suspend fun change(
+        isWrittenAnyway: Boolean = false,
+        step: suspend (UsageLog) -> UsageLog,
+    ): UsageLog =
+        changing.withLock {
+            val before = log ?: read().also { log = it }
+            val next = step(before)
+            if (next != before || isWrittenAnyway) {
+                store.write(LogJson.encodeToString(next))
+                log = next
+            }
+            next
+        }
 
     private suspend fun read(): UsageLog {
         val text = store.read() ?: return UsageLog()

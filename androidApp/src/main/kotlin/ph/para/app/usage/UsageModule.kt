@@ -12,6 +12,8 @@ import ph.para.app.BuildConfig
 import ph.para.shared.data.FileUsageStore
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.UsageCounter
+import ph.para.shared.data.UsageNoteSender
+import ph.para.shared.data.UsageSending
 import ph.para.shared.data.UsageStore
 import ph.para.shared.domain.manilaDay
 import ph.para.shared.model.UsageEvent
@@ -54,7 +56,15 @@ val usageModule =
         single { RouteListWatch(counting(), get(), get<AppFront>().isInFront) }
         single { NoneNearWatch(counting(), get(), get()) }
         factory { SearchWatch(counting()) }
+        single { SendsNotes(androidContext(), sending = countsAddress?.let { sendingTo(it) }) }
     }
+
+/** A debug build sends nothing unless it was built with an address to try (README.md). */
+private val countsAddress: String? =
+    if (BuildConfig.DEBUG) BuildConfig.TRY_COUNTS_AT.ifEmpty { null } else UsageNoteSender.ADDRESS
+
+private fun Scope.sendingTo(url: String) =
+    UsageSending(get(), UsageNoteSender(client = get(), url), Clock.System)
 
 /** Goes on while the phone sleeps, which the clock that waits are measured by does not. */
 internal fun sinceBoot(): Duration = SystemClock.elapsedRealtime().milliseconds
