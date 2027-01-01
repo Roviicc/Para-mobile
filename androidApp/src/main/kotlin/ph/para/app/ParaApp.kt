@@ -32,13 +32,13 @@ import ph.para.app.published.FaresViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.screen.CommuterScreen
-import ph.para.app.screen.GlideBetween
 import ph.para.app.screen.LocationAsk
 import ph.para.app.screen.MapPane
 import ph.para.app.screen.OpenCard
 import ph.para.app.screen.Opened
 import ph.para.app.screen.Over
 import ph.para.app.screen.OverCard
+import ph.para.app.screen.glidingTo
 import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
@@ -74,8 +74,7 @@ fun ParaApp(
     val near by nearby.near.collectAsStateWithLifecycle()
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
-    val shownSheet = sheets.shownFor(opened.destination, near, isSearching)
-    GlideBetween(sheets, shownSheet)
+    val shownSheet = sheets.glidingTo(sheets.shownFor(opened.destination, near, isSearching))
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
     val over = asked.takeUnless { it == Over.Filter && map == null }

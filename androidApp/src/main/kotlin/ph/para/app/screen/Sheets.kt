@@ -83,17 +83,15 @@ internal fun Sheets.glidesIn(
         else -> from == search
     }
 
-/** Starts the sheet in sight from where the last one stood, where it [glidesIn]. */
+/** The sheet in sight, started from where the last one stood, where it [glidesIn]. */
 @Composable
-internal fun GlideBetween(
-    sheets: Sheets,
-    shown: SheetState,
-) {
-    var last by remember(sheets) { mutableStateOf(shown) }
+internal fun Sheets.glidingTo(shown: SheetState): SheetState {
+    var last by remember(this) { mutableStateOf(shown) }
     // Before it is first drawn, so that it is never seen at its own height and then lower.
-    DisposableEffect(sheets, shown) {
-        if (sheets.glidesIn(from = last, to = shown)) shown.comeFrom(last.shownDp)
+    DisposableEffect(this, shown) {
+        if (glidesIn(from = last, to = shown)) shown.comeFrom(last.shownDp)
         last = shown
         onDispose {}
     }
+    return shown
 }
