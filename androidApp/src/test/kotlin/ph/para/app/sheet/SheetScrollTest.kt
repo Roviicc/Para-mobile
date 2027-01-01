@@ -109,4 +109,27 @@ class SheetScrollTest {
         assertEquals(state.restingDp, state.shownDp)
         assertTrue(list.firstVisibleItemIndex > 0)
     }
+
+    /** The phone hands over the last moves together with the lift, and slowly as they came. */
+    @Test
+    fun aSlowLiftGivesItsLastMovesToTheSheetAndNotToTheList() {
+        show()
+        rule.mainClock.autoAdvance = false
+        rows().performTouchInput { down(center) }
+        rule.mainClock.advanceTimeByFrame()
+        repeat(3) {
+            rows().performTouchInput { moveBy(Offset(0f, -20f), delayMillis = 100) }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        rows().performTouchInput {
+            moveBy(Offset(0f, -20f), delayMillis = 100)
+            moveBy(Offset(0f, -20f), delayMillis = 100)
+            up()
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertTrue(state.rest is SheetRest.Share)
+        assertEquals(0, list.firstVisibleItemIndex)
+        assertEquals(0, list.firstVisibleItemScrollOffset)
+    }
 }
