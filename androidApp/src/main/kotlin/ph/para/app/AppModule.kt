@@ -17,6 +17,9 @@ import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.fontStacksOf
 import ph.para.app.near.NearViewModel
+import ph.para.app.offline.OfflineMapDownloads
+import ph.para.app.offline.OfflineMapViewModel
+import ph.para.app.offline.WorkManagerDownloads
 import ph.para.app.published.FaresViewModel
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.search.SearchViewModel
@@ -68,6 +71,7 @@ val appModule =
                 fontStacks = { withContext(Dispatchers.IO) { fontStacksOf(dressing.layers()) } },
             )
         }
+        single<OfflineMapDownloads> { WorkManagerDownloads(androidContext()) }
         single { DailyCheck(map = get(), fares = get()) }
         single<BasemapDressing> { BasemapAssets(androidContext().assets) }
 
@@ -79,6 +83,7 @@ val appModule =
         viewModel { NearViewModel() }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), offline = get(), dressing = get()) }
+        viewModel { OfflineMapViewModel(source = get(), downloads = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }
     }
 
