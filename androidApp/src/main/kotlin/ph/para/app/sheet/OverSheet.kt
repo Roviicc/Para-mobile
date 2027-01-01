@@ -1,0 +1,127 @@
+package ph.para.app.sheet
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ph.para.app.R
+import ph.para.app.design.ParaColors
+import ph.para.app.design.ParaRadii
+import ph.para.app.design.ParaShadows
+import ph.para.app.design.ParaText
+import ph.para.app.design.ParaTextSizes
+import ph.para.app.design.RoundIconButton
+import ph.para.app.design.surface
+import ph.para.app.design.textStyle
+
+private val CARD_WIDTH = 480.dp
+
+/**
+ * The website's sheet over everything else, such as its filter: along the bottom on a phone, and a
+ * card in the middle of a wide screen.
+ *
+ * @param foot what stays in sight under the rows. It keeps clear of the gesture bar by itself.
+ */
+@Composable
+internal fun OverSheet(
+    title: String,
+    isWide: Boolean,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    foot: @Composable () -> Unit = {},
+    rows: @Composable ColumnScope.() -> Unit,
+) {
+    // At the bottom, its foot reaches under the gesture bar and keeps its buttons clear of it.
+    val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+    val insets = WindowInsets.safeDrawing.run { if (isWide) this else only(sides) }
+    val round = ParaRadii.xl4
+    val shape =
+        if (isWide) {
+            RoundedCornerShape(round)
+        } else {
+            RoundedCornerShape(topStart = round, topEnd = round)
+        }
+    Box(
+        modifier.fillMaxSize(),
+        contentAlignment = if (isWide) Alignment.Center else Alignment.BottomCenter,
+    ) {
+        // TalkBack has Back and Close for what a finger does here.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(ParaColors.surfaceTransparent)
+                .pointerInput(onClose) { detectTapGestures { onClose() } },
+        )
+        Column(
+            Modifier
+                .windowInsetsPadding(insets)
+                .padding(if (isWide) 16.dp else 0.dp)
+                .then(if (isWide) Modifier.widthIn(max = CARD_WIDTH) else Modifier)
+                .fillMaxWidth()
+                .surface(shape, ParaColors.bgSurface, ParaShadows.bottomSheetTopShadow)
+                // A tap on the card is not one on what lies under it.
+                .pointerInput(Unit) {}
+                .semantics { paneTitle = title },
+        ) {
+            Head(title, onClose)
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp, bottom = 16.dp),
+                content = rows,
+            )
+            foot()
+        }
+    }
+}
+
+@Composable
+private fun Head(
+    title: String,
+    onClose: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ParaText(
+            title,
+            Modifier.weight(1f).semantics { heading() },
+            textStyle(ParaTextSizes.lg, FontWeight.SemiBold),
+        )
+        RoundIconButton(
+            stringResource(R.string.close),
+            R.drawable.ic_close,
+            onClose,
+            size = 32.dp,
+            iconSize = 20.dp,
+        )
+    }
+}
