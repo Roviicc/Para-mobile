@@ -110,7 +110,7 @@ fun ParaApp(
         },
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
         overview = if (trip != null && !framing.isWhole) ({ Overview(framing::ask) }) else null,
-        notes = { Notes(state, opened, streets, ask, published::tryAgain, shell::retryLine) },
+        notes = { Notes(published, state, opened, streets, ask, shell::retryLine) },
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },
@@ -185,20 +185,18 @@ private fun LineNote(
 /** What the app has to say, at the top of the map. */
 @Composable
 private fun Notes(
+    published: PublishedMapViewModel,
     state: MapState,
     opened: Opened,
     streets: BasemapViewModel,
     ask: LocationAsk,
-    onTryMapAgain: () -> Unit,
     onTryLineAgain: () -> Unit,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
-    // Said once each time the app opens. The pill goes on saying how old the map is.
-    var isAgeClosed by rememberSaveable { mutableStateOf(false) }
-    val tooOld = tooOldMessage(state, onClose = { isAgeClosed = true })
+    val isTooOld by published.isTooOld.collectAsStateWithLifecycle()
     val isBasemapMissing = basemap == BasemapState.Missing
-    mapMessage(state, isBasemapMissing, onTryMapAgain)?.let { MessageCard(it) }
-    tooOld?.takeIf { !isAgeClosed }?.let { MessageCard(it) }
+    mapMessage(state, isBasemapMissing, published::tryAgain)?.let { MessageCard(it) }
+    if (isTooOld) MessageCard(tooOldMessage(onClose = published::closeWarning))
     ask.note?.let { MessageCard(it) }
     LineNote(opened, onTryLineAgain)
     NotRefreshedPill(state)

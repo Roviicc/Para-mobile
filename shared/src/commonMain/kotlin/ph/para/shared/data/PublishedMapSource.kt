@@ -122,7 +122,7 @@ public class PublishedMapSource(
      * Brings the copy kept of the map up to date, with no one waiting to see it. Nothing that goes
      * wrong replaces the copy.
      *
-     * @return false when the site gave nothing, and asking again later may help.
+     * @return false when asking again later may help.
      */
     public suspend fun refreshCopy(): Boolean =
         withContext(dispatcher) { files.refresh(PublishedMapAddresses.INDEX_URL, ::readIndexFile) }

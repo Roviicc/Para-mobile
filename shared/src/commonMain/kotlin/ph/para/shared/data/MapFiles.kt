@@ -51,7 +51,10 @@ internal sealed interface Answer<out T> {
         val cause: Throwable? = null,
         val askAgainIn: Duration? = null,
         val isMissing: Boolean = false,
-    ) : Answer<Nothing>
+    ) : Answer<Nothing> {
+        /** Asking again can't help: only an update of the app reads the file. */
+        val isForANewerApp: Boolean get() = cause is MapTooNewException
+    }
 }
 
 /** Asks for one published file at a time, and keeps the last good copy of each. */
@@ -94,12 +97,13 @@ internal class MapFiles(
         kept: Kept<T>?,
         read: (JsonObject) -> T,
     ): Answer<T> {
+        val before = refusals.of(url)
         val wait = refusedFor(url)
         return if (wait != null && wait.isPositive()) {
             refused(url, wait)
         } else {
             attempt { request(url, kept?.etag) }
-                .also { refusals.remove(url) }
+                .also { refusals.remove(url, before) }
                 .map { answerFrom(it, url, kept, read) }
                 .getOrElse { Answer.None("$url did not answer", it) }
         }
@@ -170,38 +174,42 @@ internal class MapFiles(
     /**
      * Keeps what the server gave in place of the copy before, or notes that the copy is still its
      * newest. A phone that can't, such as a full one, goes on.
+     *
+     * @return whether it could.
      */
     suspend fun keep(
         url: String,
         answer: Answer.Fresh<*>,
-    ) {
-        attempt { answer.toKeep?.let { store.write(url, it) } ?: store.markChecked(url) }
-    }
+    ): Boolean =
+        attempt { answer.toKeep?.let { store.write(url, it) } ?: store.markChecked(url) }.isSuccess
 
     /**
      * Brings the copy kept of a file up to date, with no one waiting to see it. A file this build
      * does not take is left alone, and the copy with it.
      *
-     * @return false when the server gave nothing, and asking again later may help.
+     * @return false when the copy may be brought up to date by asking again later. A file for a
+     *   newer app can't be.
      */
     suspend fun <T> refresh(
         url: String,
         read: (JsonObject) -> T,
-    ): Boolean {
-        val answer =
-            try {
-                ask(url, kept(url, read), read)
-            } catch (_: RefusedFileException) {
-                return true
-            }
-        if (answer is Answer.Fresh) keep(url, answer)
-        return answer is Answer.Fresh
-    }
+    ): Boolean =
+        when (val answer = askQuietly(url, kept(url, read), read)) {
+            is Answer.Fresh -> keep(url, answer)
+            is Answer.None -> answer.isForANewerApp
+        }
 
-    private fun refused(
+    /** As [ask], for when no one is waiting: a file this build does not take is no answer. */
+    suspend fun <T> askQuietly(
         url: String,
-        askAgainIn: Duration?,
-    ) = Answer.None("$url is asked for too often", askAgainIn = askAgainIn)
+        kept: Kept<T>?,
+        read: (JsonObject) -> T,
+    ): Answer<T> =
+        try {
+            ask(url, kept, read)
+        } catch (refused: RefusedFileException) {
+            Answer.None("$url can't be taken", refused)
+        }
 
     private class Response(
         val status: HttpStatusCode,
@@ -234,6 +242,11 @@ internal class MapFiles(
         return Answer.Fresh(read(json), toKeep = response.file)
     }
 }
+
+private fun refused(
+    url: String,
+    askAgainIn: Duration?,
+) = Answer.None("$url is asked for too often", askAgainIn = askAgainIn)
 
 /** Whether a header can hold the ETag. One it can't would fail each time, and never be replaced. */
 private fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }

@@ -1,5 +1,7 @@
 package ph.para.shared.data
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -28,17 +30,31 @@ public data class OfflineMap(
 internal fun readOfflineMap(json: JsonObject): OfflineMap {
     val shape = json["schema"]?.numberOrNull()
     if (shape != null && shape > SCHEMA) throw MapTooNewException()
-    val file = json["file"]?.textOrNull()?.takeIf(FILE_NAME::matches)
-    val bytes = json["bytes"]?.numberOrNull()?.takeIf { it >= 1 && it % 1 == 0.0 }
-    val sha256 = json["sha256"]?.textOrNull()?.takeIf(SHA_256::matches)
-    val builtAt = json["built_at"]?.textOrNull()?.let(Instant::parseOrNull)
-    val map =
-        if (shape != SCHEMA || file == null || bytes == null || sha256 == null || builtAt == null) {
-            null
-        } else {
-            OfflineMap(file, bytes.toLong(), sha256, builtAt)
-        }
-    return map ?: throw UnreadableFileException("The offline map's description can't be read")
+    return try {
+        publishedJson.decodeFromJsonElement(OfflineMapRow.serializer(), json).toMap()
+    } catch (error: IllegalArgumentException) {
+        // A SerializationException is one too, and so is what the row's own `require` throws.
+        throw UnreadableFileException("The offline map's description can't be read", error)
+    }
+}
+
+@Serializable
+private data class OfflineMapRow(
+    @Serializable(with = StrictNumber::class) val schema: Double,
+    val file: String,
+    @Serializable(with = StrictNumber::class) val bytes: Double,
+    val sha256: String,
+    @SerialName("built_at") val builtAt: String,
+) {
+    init {
+        require(schema == SCHEMA) { "Another shape than this app's." }
+        require(FILE_NAME.matches(file)) { "Not the name of a build." }
+        require(SHA_256.matches(sha256)) { "Not a checksum." }
+        require(bytes >= 1 && bytes % 1 == 0.0) { "Not a number of bytes." }
+    }
+
+    // A date it can't read is an IllegalArgumentException.
+    fun toMap(): OfflineMap = OfflineMap(file, bytes.toLong(), sha256, Instant.parse(builtAt))
 }
 
 /** As [readOfflineMap] reads it, to be kept beside the file. */

@@ -24,7 +24,7 @@ public class FolderOfflineMapStore(
 ) : OfflineMapStore {
     override suspend fun kept(): KeptOfflineMap? =
         withContext(dispatcher) {
-            val (map, itsFolder) = whole().firstOrNull() ?: return@withContext null
+            val (map, itsFolder) = folder.wholeMaps().firstOrNull() ?: return@withContext null
             val stored = itsFolder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
             KeptOfflineMap(map, itsFolder.path, stored)
         }
@@ -90,44 +90,46 @@ public class FolderOfflineMapStore(
     }
 
     override suspend fun removeReplaced() {
-        withContext(dispatcher) { whole().drop(1).forEach { (_, old) -> remove(old) } }
+        withContext(dispatcher) {
+            folder.wholeMaps().drop(1).forEach { (_, old) ->
+                old.removeMap()
+            }
+        }
     }
 
     override suspend fun removeUnfinished(except: OfflineMap) {
         withContext(dispatcher) {
-            val stay = whole().map { (_, whole) -> whole } + folderOf(except)
-            folders().filter { it !in stay }.forEach(::remove)
+            val stay = folder.wholeMaps().map { (_, whole) -> whole } + File(folder, except.sha256)
+            folder.folders().filter { it !in stay }.forEach { it.removeMap() }
         }
     }
 
     override suspend fun removeAll() {
-        withContext(dispatcher) { folders().forEach(::remove) }
+        withContext(dispatcher) { folder.folders().forEach { it.removeMap() } }
     }
-
-    /** The whole maps, each with its folder, the newest first. */
-    private fun whole(): List<Pair<OfflineMap, File>> =
-        folders()
-            .mapNotNull { its ->
-                val description = File(its, DESCRIPTION).takeIf { it.isFile }?.readText()
-                val map = description?.let(::keptOfflineMapOrNull)
-                // One whose file is not as long as it was has lost a part of it since.
-                map
-                    ?.takeIf { fileOf(it, OfflineMapFiles.TILES).length() == it.bytes }
-                    ?.let { it to its }
-            }.sortedByDescending { (map, _) -> map.builtAt }
-
-    private fun folders(): List<File> = folder.listFiles { it.isDirectory }.orEmpty().toList()
-
-    /** Its description first, so that one half removed is no longer called whole. */
-    private fun remove(itsFolder: File) {
-        File(itsFolder, DESCRIPTION).delete()
-        itsFolder.deleteRecursively()
-    }
-
-    private fun folderOf(map: OfflineMap) = File(folder, map.sha256)
 
     private fun fileOf(
         map: OfflineMap,
         path: String,
-    ) = File(folderOf(map), path)
+    ) = File(File(folder, map.sha256), path)
+}
+
+private fun File.folders(): List<File> = listFiles { it.isDirectory }.orEmpty().toList()
+
+/** The whole maps in a store's folder, each with the folder of its own, the newest first. */
+private fun File.wholeMaps(): List<Pair<OfflineMap, File>> =
+    folders()
+        .mapNotNull { its ->
+            File(its, DESCRIPTION)
+                .takeIf { it.isFile }
+                ?.let { keptOfflineMapOrNull(it.readText()) }
+                // One whose file is not as long as it was has lost a part of it since.
+                ?.takeIf { File(its, OfflineMapFiles.TILES).length() == it.bytes }
+                ?.let { it to its }
+        }.sortedByDescending { (map, _) -> map.builtAt }
+
+/** Removes a map's folder, its description first, so that one half removed is not called whole. */
+private fun File.removeMap() {
+    File(this, DESCRIPTION).delete()
+    deleteRecursively()
 }

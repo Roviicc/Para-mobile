@@ -33,8 +33,11 @@ class MapAgeTest {
         }
         assertEquals(false, isTooOld("2027-01-01T02:00:01Z"))
         assertEquals(true, isTooOld("2027-01-01T02:00:00Z"))
-        // A phone whose clock went back.
-        assertEquals(false, isTooOld("2027-03-01T02:00:00Z"))
+        // Checked while the phone's clock ran ahead, or far behind: its publishing day decides.
+        assertEquals(true, isTooOld("2027-03-01T02:00:00Z"))
+        val thisWeek = "2027-01-10T00:00:00Z"
+        assertEquals(false, isMapTooOld(thisWeek, Instant.parse("2027-03-01T02:00:00Z"), now))
+        assertEquals(false, isMapTooOld(thisWeek, Instant.parse("1970-01-02T00:00:00Z"), now))
         // With no word of a check, the day it was published is all there is.
         assertEquals(true, isTooOld(null))
         assertEquals(false, isMapTooOld("2027-01-10T00:00:00Z", checkedAt = null, now))
