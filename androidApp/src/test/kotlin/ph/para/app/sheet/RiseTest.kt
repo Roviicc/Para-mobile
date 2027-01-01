@@ -60,7 +60,8 @@ class RiseTest {
             val sinking = launch { rise.goTo(isOpen = false) }
             delay(80.milliseconds)
             assertTrue(rise.isLeaving)
-            assertTrue(rise.share() in 0.01f..0.39f)
+            // Fast at first, as the finger was, where a sheet closed by a button is slow at first.
+            assertTrue(rise.share() in 0.01f..0.3f)
             // No finger takes it back now.
             assertEquals(0f, rise.pullBy(-50f))
             sinking.join()
@@ -77,7 +78,11 @@ class RiseTest {
             val there = rise.share()
             rise.pullBy(0f)
             rising.join()
+            assertTrue(there in 0.1f..0.99f)
             assertEquals(there, rise.share())
+            // Hardly pulled at all, it goes on up.
+            assertFalse(rise.letGo(velocity = 0f, HEIGHT))
+            assertEquals(1f, rise.share())
         }
 
     /** On a wide screen it starts in the middle, and has farther to go than its height. */
