@@ -49,7 +49,11 @@ class ReadFareFileTest {
         }
         assertNotNull(read(grids("1300", "1300")))
         assertNotNull(read(grids("null", "null")))
-        for ((card, ticket) in listOf("1400" to "1300", "null" to "1300", "1300" to "null")) {
+        val wrong =
+            listOf("1400" to "1300", "null" to "1300", "1300" to "null") +
+                // A fare that is not a whole number of centavos.
+                listOf("\"1300\"", "1300.5", "-1300").map { it to it }
+        for ((card, ticket) in wrong) {
             assertFailsWith<UnreadableFileException> { read(grids(card, ticket)) }
         }
     }

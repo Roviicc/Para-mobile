@@ -19,6 +19,7 @@ import ph.para.shared.domain.PricedRide
 import ph.para.shared.domain.RideFare
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 private const val URL = PublishedMapAddresses.FARES_URL
 
@@ -37,7 +38,7 @@ class FareSourceTest {
 
     private fun TestScope.sourceOf(
         store: MapFileStore,
-        shipped: String = file(pesos = 10),
+        shipped: suspend () -> String = { file(pesos = 10) },
         site: FareSite,
     ): FareSource {
         val clock = StandardTestDispatcher(testScheduler)
@@ -49,7 +50,7 @@ class FareSourceTest {
                     site(request)
                 }
             }
-        return FareSource(HttpClient(MockEngine(config)), store, { shipped }, clock)
+        return FareSource(HttpClient(MockEngine(config)), store, shipped, clock)
     }
 
     /** What a jeep costs by each of the fares a screen is given. */
@@ -114,12 +115,46 @@ class FareSourceTest {
         }
 
     @Test
+    fun aPhoneTooFullToKeepNewFaresGoesOnShowingThem() =
+        runTest {
+            for (kept in listOf(null, URL to KeptFile(file(pesos = 12), "\"old\""))) {
+                val full = MemoryFileStore(*listOfNotNull(kept).toTypedArray(), isFull = true)
+                var hasNetwork = true
+                val source =
+                    sourceOf(full) {
+                        if (!hasNetwork) throw IOException("No network")
+                        answer(file(pesos = 14))
+                    }
+                source.seen()
+                hasNetwork = false
+                assertEquals(listOf<String?>("₱14"), source.seen())
+                assertEquals("\"new\"", asked.last().headers[HttpHeaders.IfNoneMatch])
+            }
+        }
+
+    @Test
+    fun aKeptCopyThisBuildCannotReadIsAsGoodAsNone() =
+        runTest {
+            val store = MemoryFileStore(URL to KeptFile(file(pesos = 12, schema = 2), "\"old\""))
+            val source = sourceOf(store) { throw IOException("No network") }
+            assertEquals(listOf<String?>("₱10"), source.seen())
+            assertNull(asked.single().headers[HttpHeaders.IfNoneMatch])
+        }
+
+    @Test
     fun aBrokenCopyInTheAppIsNoFareAndNotACrash() =
         runTest {
-            for (shipped in listOf("", "{}", file(pesos = 10, schema = 2))) {
+            val broken =
+                listOf<suspend () -> String>(
+                    { "" },
+                    { "{}" },
+                    { file(pesos = 10, schema = 2) },
+                    { throw IOException("No such file") },
+                )
+            for (shipped in broken) {
                 val source =
                     sourceOf(MemoryFileStore(), shipped) { throw IOException("No network") }
-                assertEquals(listOf<String?>(null), source.seen(), shipped)
+                assertEquals(listOf<String?>(null), source.seen())
             }
         }
 }

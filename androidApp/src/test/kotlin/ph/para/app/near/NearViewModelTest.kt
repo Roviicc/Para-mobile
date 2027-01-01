@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import ph.para.app.direction
+import ph.para.app.published.TodaysFares
 import ph.para.shared.domain.Fares
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.NoFareTables
@@ -23,13 +24,12 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val stop = LngLat(121.0, 14.6)
-    private val fares = Fares(NoFareTables)
+    private val fares = TodaysFares(Fares(NoFareTables), date = "2027-01-01")
     private val farAway = LngLat(121.2, 14.9)
     private val map =
         PublishedMap(
@@ -57,7 +57,7 @@ class NearViewModelTest {
 
     private fun test(block: suspend TestScope.(NearViewModel) -> Unit) =
         runTest(dispatcher) {
-            val viewModel = NearViewModel(Clock.System, dispatcher)
+            val viewModel = NearViewModel(dispatcher)
             viewModel.show(map, fares, emptySet())
             backgroundScope.launch { viewModel.near.collect {} }
             block(viewModel)

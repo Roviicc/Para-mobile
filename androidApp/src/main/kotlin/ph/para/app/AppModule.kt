@@ -54,11 +54,11 @@ val appModule =
         single<BasemapDressing> { BasemapAssets(androidContext().assets) }
 
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
-        viewModel { FaresViewModel(source = get()) }
+        viewModel { FaresViewModel(source = get(), clock = Clock.System) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
         viewModel { SearchViewModel(savedState = get()) }
-        viewModel { NearViewModel(clock = Clock.System) }
+        viewModel { NearViewModel() }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), dressing = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }

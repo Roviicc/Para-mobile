@@ -26,9 +26,9 @@ import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
 import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
+import ph.para.app.published.TodaysFares
 import ph.para.app.trip.OpenTrip
 import ph.para.app.trip.tripMarks
-import ph.para.shared.domain.Fares
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.busiestHotspot
 import ph.para.shared.domain.compassWay
@@ -48,7 +48,7 @@ import ph.para.shared.model.PublishedMap
 @Composable
 internal fun MapPane(
     map: PublishedMap?,
-    fares: Fares?,
+    fares: TodaysFares?,
     opened: Opened,
     picks: Set<ModePick>,
     room: MapRoom,

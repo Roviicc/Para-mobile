@@ -62,7 +62,7 @@ fun ParaApp(
     search: SearchViewModel = koinViewModel(),
 ) {
     val state by published.state.collectAsStateWithLifecycle()
-    val fares by priced.fares.collectAsStateWithLifecycle()
+    val fares by priced.today.collectAsStateWithLifecycle()
     val picks by filter.picks.collectAsStateWithLifecycle()
     val map = (state as? MapState.Ready)?.map
     val opened = rememberOpened(shell, map)

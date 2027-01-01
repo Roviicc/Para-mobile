@@ -18,8 +18,11 @@ internal val ANSWER_WITHIN = 3.seconds
 /** A file's copy on the phone, read. */
 internal class Kept<T>(
     val value: T,
-    val etag: String?,
-)
+    etag: String?,
+) {
+    /** Null for one that can't be sent back. */
+    val etag: String? = etag?.takeIf(::canBeSent)
+}
 
 /** What came of asking for a file. */
 internal sealed interface Answer<out T> {
@@ -53,7 +56,7 @@ internal class MapFiles(
         val file = attempt { store.read(url) }.getOrNull()
         val json = file?.text?.let(::jsonOrNull) as? JsonObject ?: return null
         return try {
-            Kept(read(json), file.etag?.takeIf(::canBeSent))
+            Kept(read(json), file.etag)
         } catch (_: RefusedFileException) {
             // Kept by a build that read another shape: as good as none.
             null
@@ -169,7 +172,7 @@ private fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }
  * the phone already holds.
  */
 @Suppress("TooGenericExceptionCaught") // There is no list of what an engine or a store may throw.
-private suspend fun <T> attempt(block: suspend () -> T): Result<T> =
+internal suspend fun <T> attempt(block: suspend () -> T): Result<T> =
     try {
         Result.success(block())
     } catch (cancelled: CancellationException) {

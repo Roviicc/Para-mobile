@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import ph.para.shared.domain.Fares
+import ph.para.app.published.TodaysFares
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.NearRouteCard
 import ph.para.shared.domain.NearbyFrom
@@ -25,14 +25,12 @@ import ph.para.shared.domain.RoutesNear
 import ph.para.shared.domain.compassWay
 import ph.para.shared.domain.hasMovedEnough
 import ph.para.shared.domain.hasMovedMapNow
-import ph.para.shared.domain.manilaDate
 import ph.para.shared.domain.nearRouteCard
 import ph.para.shared.domain.nearbyFrom
 import ph.para.shared.domain.nearbyPoint
 import ph.para.shared.domain.passesModePicks
 import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
-import kotlin.time.Clock
 
 /**
  * The routes that can be caught near a point.
@@ -60,7 +58,7 @@ private class Whereabouts(
 /** All that the routes near a point are worked out from. */
 private class Question(
     val routes: RoutesNear,
-    val fares: Fares,
+    val fares: TodaysFares,
     val picks: Set<ModePick>,
     val point: NearbyPoint,
 )
@@ -68,11 +66,10 @@ private class Question(
 /** Holds the routes near the commuter, or near the middle of the map once they have moved it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearViewModel(
-    private val clock: Clock,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val map = MutableStateFlow<PublishedMap?>(null)
-    private val fares = MutableStateFlow<Fares?>(null)
+    private val fares = MutableStateFlow<TodaysFares?>(null)
     private val picks = MutableStateFlow(emptySet<ModePick>())
     private var turn = 0
     private val whereabouts = MutableStateFlow(Whereabouts())
@@ -93,7 +90,7 @@ class NearViewModel(
     /** @param fares null until they are read. The routes wait for them. */
     fun show(
         map: PublishedMap?,
-        fares: Fares?,
+        fares: TodaysFares?,
         picks: Set<ModePick>,
     ) {
         this.map.value = map
@@ -141,14 +138,14 @@ class NearViewModel(
     private fun nearRoutes(asked: Question): NearRoutes {
         val point = asked.point
         val at = point.at ?: return NearRoutes()
-        val date = manilaDate(clock.now())
+        val (fares, date) = asked.fares
         val isFromMiddle = point.from == NearbyFrom.Middle
         val way = compassWay(near = at.takeUnless { isFromMiddle })
         return NearRoutes(
             cards =
                 asked.routes
                     .at(at, isKept = { passesModePicks(it, asked.picks) }, way)
-                    .map { nearRouteCard(it, asked.fares, date) },
+                    .map { nearRouteCard(it, fares, date) },
             isFromMiddle = isFromMiddle,
             turn = ++turn,
         )

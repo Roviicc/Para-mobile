@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import ph.para.shared.domain.FareTables
 import ph.para.shared.domain.Fares
 import ph.para.shared.domain.NoFareTables
+import kotlin.concurrent.Volatile
 
 /**
  * The one place that asks for what a ride costs.
@@ -28,6 +29,10 @@ public class FareSource(
 ) {
     private val files = MapFiles(client, store)
 
+    /** The newest the site gave, for a phone too full to keep it: its copy may be older than this. */
+    @Volatile
+    private var fetched: Kept<FareTables>? = null
+
     /**
      * The best the phone holds at once, then the site's when that is another. Each collection asks
      * once, and none fails: a file that does not come or is refused, one for a newer app too,
@@ -36,25 +41,26 @@ public class FareSource(
     public fun fares(): Flow<Fares> =
         flow {
             val url = PublishedMapAddresses.FARES_URL
-            val kept = files.kept(url, ::readFareFile)
-            emit(Fares(kept?.value ?: shippedTables()))
+            val held = fetched ?: files.kept(url, ::readFareFile)
+            emit(Fares(held?.value ?: shippedTables()))
             val answer =
                 try {
-                    files.ask(url, kept, ::readFareFile)
+                    files.ask(url, held, ::readFareFile)
                 } catch (_: RefusedFileException) {
                     return@flow
                 }
             val toKeep = (answer as? Answer.Fresh)?.toKeep ?: return@flow
+            fetched = Kept(answer.value, toKeep.etag)
             files.keep(url, toKeep)
             emit(Fares(answer.value))
         }.flowOn(dispatcher)
 
+    /** A build whose own copy is broken still shows the map. A test keeps it from shipping. */
     private suspend fun shippedTables(): FareTables {
-        val file = jsonOrNull(shipped()) as? JsonObject
+        val file = attempt { shipped() }.getOrNull()?.let(::jsonOrNull) as? JsonObject
         return try {
             file?.let(::readFareFile) ?: NoFareTables
         } catch (_: RefusedFileException) {
-            // A build whose own copy is broken still shows the map. A test keeps it from shipping.
             NoFareTables
         }
     }

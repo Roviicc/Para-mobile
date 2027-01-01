@@ -12,19 +12,17 @@ import ph.para.app.R
 import ph.para.app.design.ParaColors
 import ph.para.app.map.TripMark
 import ph.para.app.map.lineLookOf
-import ph.para.shared.domain.Fares
+import ph.para.app.published.TodaysFares
 import ph.para.shared.domain.RowStop
 import ph.para.shared.domain.Trip
 import ph.para.shared.domain.TripCard
 import ph.para.shared.domain.lineAsRidden
 import ph.para.shared.domain.loopTip
-import ph.para.shared.domain.manilaDate
 import ph.para.shared.domain.tripCard
 import ph.para.shared.model.CommuterWhere
 import ph.para.shared.model.Direction
 import ph.para.shared.model.LngLat
 import ph.para.shared.model.PublishedMap
-import kotlin.time.Clock
 
 /**
  * An open trip, worked out from its direction.
@@ -52,7 +50,7 @@ internal class OpenTrip(
 internal fun rememberTrip(
     direction: Direction?,
     map: PublishedMap?,
-    fares: Fares?,
+    fares: TodaysFares?,
     where: CommuterWhere?,
 ): OpenTrip? {
     // Each loop's start, chosen once as it opens, so that nothing moves under the rider.
@@ -78,13 +76,13 @@ internal fun rememberTrip(
 private fun openTrip(
     direction: Direction,
     map: PublishedMap,
-    fares: Fares,
+    fares: TodaysFares,
     tip: String?,
 ): OpenTrip {
     val trip = Trip(direction, map, tip)
     return OpenTrip(
         direction = direction,
-        card = tripCard(trip, map, fares, manilaDate(Clock.System.now())),
+        card = tripCard(trip, map, fares.fares, fares.date),
         line = lineAsRidden(direction, map.hotspots),
         stops = trip.rowStops + trip.stopsBeyond,
         startAt = trip.startAt,
