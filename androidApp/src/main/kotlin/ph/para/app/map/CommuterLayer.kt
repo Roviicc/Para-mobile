@@ -14,6 +14,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 import ph.para.app.design.ParaColors
 import ph.para.shared.model.CommuterWhere
+import ph.para.shared.model.LngLat
 import kotlin.math.cos
 import kotlin.math.pow
 
@@ -45,12 +46,15 @@ internal fun Style.addCommuterLayer() {
     )
 }
 
-/** @param isSpent nothing is worked out from where they are, and the circle is as grey as the dot. */
+/**
+ * How the circle looks, wherever it is.
+ *
+ * @param isSpent nothing is worked out from where they are, and the circle is as grey as the dot.
+ */
 internal fun Style.showCommuter(
     where: CommuterWhere?,
     isSpent: Boolean,
 ) {
-    val dot = where?.let { Feature.fromGeometry(Point.fromLngLat(it.at.lng, it.at.lat)) }
     if (where != null) {
         val fill = ParaColors.mapLocatorIndicatorOverlaySurface
         val edge = ParaColors.mapLocatorIndicatorOverlayBorder
@@ -62,8 +66,13 @@ internal fun Style.showCommuter(
             ),
         )
     }
+}
+
+/** @param at where the middle of the circle is now. Null for no circle. */
+internal fun Style.showCommuterAt(at: LngLat?) {
+    val middle = at?.let { Feature.fromGeometry(Point.fromLngLat(it.lng, it.lat)) }
     getSourceAs<GeoJsonSource>(COMMUTER)
-        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(dot)))
+        ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(middle)))
 }
 
 /** So many metres on the ground, which are twice as wide with each zoom. */

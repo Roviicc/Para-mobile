@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,6 +25,8 @@ import org.maplibre.android.maps.Style
 import ph.para.app.R
 import ph.para.app.design.LocalIsStill
 import ph.para.app.locator.DOT_RADIUS
+import ph.para.app.locator.GlidingDot
+import ph.para.app.locator.rememberGlidingDot
 import ph.para.shared.model.LngLat
 
 /**
@@ -63,13 +66,14 @@ internal fun ParaMap(
     val description = stringResource(R.string.map_description)
     val mapView = rememberMapView()
     val camera = remember(mapView) { CameraWatch() }
+    val dot = rememberGlidingDot(contents.commuter?.where?.at)
     var hasMoved by remember(mapView) { mutableStateOf(false) }
     Heard(
         mapView = mapView,
         camera = camera,
         opensAt = opensAt,
         room = room,
-        commuterAt = contents.commuter?.where?.at,
+        dot = dot,
         // Until the map has opened, where it rests by itself is nobody's place.
         onCameraRest = { at, middle ->
             if (opensAt != null || hasMoved) onCameraRest(at, middle)
@@ -85,7 +89,7 @@ internal fun ParaMap(
     val style = rememberStyle(mapView, basemap)
     style?.let {
         TellsOnceDrawn(mapView, it, contents, onAllDrawn)
-        Drawn(it, contents, isSpent = ghost.isOut)
+        Drawn(it, contents, dot, isSpent = ghost.isOut)
         PoppingMarks(it, contents.markedTrip)
         FlowingChevrons(it, contents.lit, camera)
     }
@@ -93,14 +97,14 @@ internal fun ParaMap(
     MovedTo(mapView, contents, room, isFollowing)
     TakenTo(mapView, goal, room, onSetOut)
 
-    Box(modifier.tapsOnDot(camera, contents.commuter?.where?.at)) {
+    Box(modifier.tapsOnDot(camera, dot)) {
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
             // On the view itself, in place of the words MapLibre gives it.
             update = { it.contentDescription = description },
         )
-        OverTheMap(camera, contents, ghost, isFollowing)
+        OverTheMap(camera, contents, dot, ghost, isFollowing)
     }
 }
 
@@ -111,7 +115,7 @@ private fun Heard(
     camera: CameraWatch,
     opensAt: MapCamera?,
     room: MapRoom,
-    commuterAt: LngLat?,
+    dot: GlidingDot,
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
     onMoveByHand: () -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
@@ -120,7 +124,6 @@ private fun Heard(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
     val currentRoom by rememberUpdatedState(room)
-    val currentCommuterAt by rememberUpdatedState(commuterAt)
     val density = LocalDensity.current
     LaunchedEffect(mapView) {
         mapView.getMapAsync { map ->
@@ -140,7 +143,7 @@ private fun Heard(
                 val finger = map.projection.toScreenLocation(place)
                 val radiusPx = with(density) { DOT_RADIUS.toPx() }
                 // The dot has taken that one already.
-                if (!camera.isOnDot(Offset(finger.x, finger.y), currentCommuterAt, radiusPx)) {
+                if (!camera.isOnDot(Offset(finger.x, finger.y), dot.at, radiusPx)) {
                     currentOnTap(map.routesUnder(finger, density.density))
                 }
                 true
@@ -252,6 +255,7 @@ private fun TellsOnceDrawn(
 private fun Drawn(
     style: Style,
     contents: MapContents,
+    dot: GlidingDot,
     isSpent: Boolean,
 ) {
     LaunchedEffect(style, contents.resting) {
@@ -270,6 +274,8 @@ private fun Drawn(
     LaunchedEffect(style, contents.commuter?.where, isSpent) {
         style.showCommuter(contents.commuter?.where, isSpent)
     }
+    // The circle goes with the dot, and is no part of it.
+    LaunchedEffect(style, dot) { snapshotFlow { dot.at }.collect(style::showCommuterAt) }
 }
 
 /** Moves the camera to what the app brings into sight: the commuter, or a whole route. */
