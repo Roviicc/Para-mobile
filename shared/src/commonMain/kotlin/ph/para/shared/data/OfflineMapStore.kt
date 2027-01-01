@@ -71,7 +71,7 @@ public interface OfflineMapStore {
     public suspend fun removeReplaced()
 
     /** Removes what came of every map that is not whole, but for this one. */
-    public suspend fun removeUnfinished(except: OfflineMap)
+    public suspend fun removeUnfinished(except: OfflineMap?)
 
     /** Removes everything. */
     public suspend fun removeAll()
