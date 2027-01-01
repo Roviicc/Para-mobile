@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
 import ph.para.app.published.MapFailure
@@ -44,7 +47,10 @@ internal fun PlaceholderScreen(
                 (state as? MapState.Ready)?.map?.attribution?.let { BasicText(it) }
                 BasicText(stringResource(R.string.basemap_credits))
                 if (isBasemapMissing) BasicText(stringResource(R.string.basemap_missing))
-                MapStateWords(state, onTryAgain)
+                // Read out when it changes, as nothing else tells TalkBack that it did.
+                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                    MapStateWords(state, onTryAgain)
+                }
             }
             if (state is MapState.Ready) open(state.map)
         }
@@ -63,6 +69,7 @@ private fun MapStateWords(
 
         MapState.Empty -> {
             BasicText(stringResource(R.string.map_empty))
+            PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
         }
 
         is MapState.Ready -> {

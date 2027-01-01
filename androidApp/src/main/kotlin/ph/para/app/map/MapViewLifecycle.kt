@@ -1,6 +1,6 @@
 package ph.para.app.map
 
-import android.content.ComponentCallbacks
+import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -15,7 +15,7 @@ import org.maplibre.android.maps.MapView
 internal class MapViewLifecycle(
     private val mapView: MapView,
 ) : LifecycleEventObserver,
-    ComponentCallbacks {
+    ComponentCallbacks2 {
     private var reached = Lifecycle.State.INITIALIZED
 
     override fun onStateChanged(
@@ -50,8 +50,14 @@ internal class MapViewLifecycle(
 
     override fun onConfigurationChanged(newConfig: Configuration) = Unit
 
-    @Deprecated("Android calls it on every version this app runs on.")
-    override fun onLowMemory() {
+    override fun onTrimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) freeMemory()
+    }
+
+    @Deprecated("Android 14 and newer say it through onTrimMemory alone.")
+    override fun onLowMemory() = freeMemory()
+
+    private fun freeMemory() {
         if (reached >= Lifecycle.State.CREATED) mapView.onLowMemory()
     }
 }

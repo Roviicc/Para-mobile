@@ -6,10 +6,9 @@ import java.io.IOException
 
 /** The phone's storage, for a test. A full one keeps nothing. */
 class MemoryStore(
+    val files: MutableMap<String, KeptFile> = mutableMapOf(),
     private val isFull: Boolean = false,
 ) : MapFileStore {
-    val files = mutableMapOf<String, KeptFile>()
-
     override suspend fun read(url: String): KeptFile? = files[url]
 
     override suspend fun write(
