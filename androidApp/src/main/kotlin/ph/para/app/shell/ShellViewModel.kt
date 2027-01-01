@@ -98,22 +98,27 @@ class ShellViewModel(
             }
         }
 
-    /** A line that failed is asked for again by the commuter, but one refused comes by itself. */
+    /**
+     * A line that failed waits for the commuter to ask again. One refused for now has not failed: it
+     * goes on loading, and is asked for again by itself.
+     */
     private suspend fun FlowCollector<LineState>.readLine(directionId: String) {
-        do {
+        while (true) {
             val askAgainIn =
                 try {
                     emit(LineState.Ready(directionId, source.lineFile(directionId)))
-                    null
+                    return
                 } catch (none: FileUnavailableException) {
-                    emit(LineState.Failed)
                     none.askAgainIn
                 } catch (_: RefusedFileException) {
-                    emit(LineState.Failed)
                     null
                 }
-            askAgainIn?.let { delay(it) }
-        } while (askAgainIn != null)
+            if (askAgainIn == null) {
+                emit(LineState.Failed)
+                return
+            }
+            delay(askAgainIn)
+        }
     }
 
     private fun setOpened(now: List<Destination>) {

@@ -103,8 +103,8 @@ public class PublishedMapSource(
         }.flowOn(dispatcher)
 
     /**
-     * How long until the site may be asked for the map again, as it refused the last asking. Null
-     * when it did not. Collecting [map] sooner gives the kept copy and sends nothing.
+     * How long until the site may be asked for the map again, as it refused the last asking: nought
+     * once the wait is over. Null when it did not. Collecting [map] sooner gives the kept copy and sends nothing.
      */
     public fun mapRefusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.INDEX_URL)
 

@@ -25,6 +25,7 @@ class PublishedMapViewModel(
     private val mutableState = MutableStateFlow<MapState>(MapState.Loading)
     val state: StateFlow<MapState> = mutableState.asStateFlow()
 
+    private val patient = PatientAsking(source::mapRefusedFor)
     private var asking: Job? = null
 
     /**
@@ -32,7 +33,13 @@ class PublishedMapViewModel(
      * until there is a better one.
      */
     fun refresh() {
+        patient.isInFront.value = true
         if (asking?.isActive != true) ask()
+    }
+
+    /** The app is no longer in front. What was asked for still comes, and nothing more is asked. */
+    fun leave() {
+        patient.isInFront.value = false
     }
 
     /** Asks anew, as the commuter told it to, and gives up on an answer that is slow to come. */
@@ -43,7 +50,7 @@ class PublishedMapViewModel(
 
     private fun ask() {
         if (state.value is MapState.Failed) mutableState.value = MapState.Loading
-        asking = viewModelScope.launch { untilAnswered(source::mapRefusedFor, ::askOnce) }
+        asking = viewModelScope.launch { patient.untilAnswered(::askOnce) }
     }
 
     private suspend fun askOnce() =

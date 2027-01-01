@@ -43,7 +43,7 @@ public fun waitAfterRefusal(
     return minOf(asked, LONGEST_WAIT) + spread
 }
 
-/** Which addresses were refused, and until when none of them is asked again. */
+/** Which addresses were refused when last asked, and until when none of them is asked again. */
 internal class Refusals(
     private val time: TimeSource,
 ) {
@@ -55,10 +55,13 @@ internal class Refusals(
         retryAfter: String?,
     ) = until.update { it + (url to time.markNow() + waitAfterRefusal(retryAfter)) }
 
-    /** How long there is still to wait, or null when the address may be asked. */
+    /** The address was asked and not refused, whatever came of it. */
+    fun remove(url: String) = until.update { it - url }
+
+    /**
+     * How long there is still to wait, nought once the address may be asked again. Null when the
+     * last asking was not refused, which is not the same: one that was is still to be asked again.
+     */
     fun waitFor(url: String): Duration? =
-        until.value[url]
-            ?.elapsedNow()
-            ?.let { -it }
-            ?.takeIf { it.isPositive() }
+        until.value[url]?.elapsedNow()?.let { (-it).coerceAtLeast(Duration.ZERO) }
 }

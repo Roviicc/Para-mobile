@@ -272,4 +272,22 @@ class PublishedMapViewModelTest {
             advanceTimeBy(80.seconds)
             assertEquals(0, viewModel.ready().daysOld)
         }
+
+    @Test
+    fun aRefusedPhoneAsksForNobodyWhileTheAppIsAway() =
+        test {
+            site = index("2027-01-04T01:00:00Z")
+            isRefusing = true
+            val viewModel = viewModel()
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            viewModel.leave()
+            isRefusing = false
+            advanceTimeBy(600.seconds)
+            assertEquals(1, asked)
+            viewModel.refresh()
+            advanceTimeBy(2.seconds)
+            assertEquals(2, asked)
+            assertEquals(Freshness.Fresh, viewModel.ready().freshness)
+        }
 }

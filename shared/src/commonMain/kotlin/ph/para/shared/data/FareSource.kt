@@ -59,7 +59,7 @@ public class FareSource(
             emit(Fares(answer.value))
         }.flowOn(dispatcher)
 
-    /** How long until the site may be asked again, as it refused the last asking, or null. */
+    /** How long until the site may be asked again, as [PublishedMapSource.mapRefusedFor] has it. */
     public fun refusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.FARES_URL)
 
     /** A build whose own copy is broken still shows the map. A test keeps it from shipping. */

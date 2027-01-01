@@ -58,7 +58,10 @@ internal class MapFiles(
 ) {
     private val refusals = Refusals(time)
 
-    /** How long a file is not to be asked for, as its server refused it. Null when it may be. */
+    /**
+     * How long a file is not to be asked for, as its server refused the last asking: nought once
+     * the wait is over. Null when it did not.
+     */
     fun refusedFor(url: String): Duration? = refusals.waitFor(url)
 
     /** The copy kept of a file. Null when there is none, or this build can't read it. */
@@ -87,11 +90,12 @@ internal class MapFiles(
         kept: Kept<T>?,
         read: (JsonObject) -> T,
     ): Answer<T> {
-        val refusedFor = refusedFor(url)
-        return if (refusedFor != null) {
-            refused(url, refusedFor)
+        val wait = refusedFor(url)
+        return if (wait != null && wait.isPositive()) {
+            refused(url, wait)
         } else {
             attempt { request(url, kept?.etag) }
+                .also { refusals.remove(url) }
                 .map { answerFrom(it, url, kept, read) }
                 .getOrElse { Answer.None("$url did not answer", it) }
         }
@@ -137,6 +141,7 @@ internal class MapFiles(
             if (kept == null) {
                 ask(url, null, read)
             } else {
+                // A refusal slower than this is not heard, and the next to want the file asks.
                 withTimeoutOrNull(ANSWER_WITHIN) { ask(url, kept, read) }
             }
         return when (answer) {
