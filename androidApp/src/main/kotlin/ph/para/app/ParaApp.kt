@@ -35,6 +35,7 @@ import ph.para.app.notices.NotRefreshedPill
 import ph.para.app.notices.SlidingMessage
 import ph.para.app.notices.mapMessage
 import ph.para.app.notices.tooOldMessage
+import ph.para.app.offline.rememberFinishedNote
 import ph.para.app.published.FaresViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
@@ -92,6 +93,7 @@ fun ParaApp(
     val over = asked.takeUnless { it == Over.Filter && map == null }
     val cover = rememberCover(over)
     val ask = rememberLocationAsk(location)
+    val finished = rememberFinishedNote()
 
     AskedOnStart(published, priced)
     CardWatch(opened, trip, trips = koinInject(), lists = koinInject())
@@ -129,6 +131,7 @@ fun ParaApp(
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
         overview = if (trip != null && !framing.isWhole) ({ Overview(framing::ask) }) else null,
         notes = { Notes(published, state, opened, streets, ask, shell::retryLine) },
+        news = { SlidingMessage(finished) },
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },

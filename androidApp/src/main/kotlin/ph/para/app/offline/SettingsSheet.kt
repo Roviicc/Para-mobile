@@ -90,17 +90,18 @@ private fun OfflineMapRows(
         // come is left out of it, or TalkBack would never stop.
         val isProblem = state?.kept == null && state?.download is DownloadState.Failed
         val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
+        val fades = Modifier.fadesInWith(listOf(state?.kept != null, isRemoving))
         ParaText(
             standing(state, isRemoving),
-            Modifier
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .fadesInWith(isRemoving),
+            fades.semantics { liveRegion = LiveRegionMode.Polite },
             textStyle(ParaTextSizes.sm, color = color),
         )
-        when {
-            state == null -> Unit
-            state.kept != null -> Removal(isRemoving, { isRemoving = it }, actions.onRemove)
-            else -> Downloading(state, actions)
+        Column(fades, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                state == null -> Unit
+                state.kept != null -> Removal(isRemoving, { isRemoving = it }, actions.onRemove)
+                else -> Downloading(state, actions)
+            }
         }
     }
     if (state != null && size != null) {

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +64,20 @@ class OfflineMapViewModel(
             source.load()
             emitAll(combine(source.kept, downloads.state, offer, isOnWifiOnly, ::stateOf))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    /**
+     * Each time the commuter's own download ends with the map on the phone. Not one that was over
+     * before this is collected, nor the monthly one, which nobody asked for just then.
+     */
+    val finishes: Flow<Unit> =
+        flow {
+            var wasUnderWay = false
+            downloads.state.collect { download ->
+                val isOver = wasUnderWay && download == DownloadState.None
+                wasUnderWay = download.isOnWifiOnly != null
+                if (isOver && source.kept.value != null) emit(Unit)
+            }
+        }
 
     /** Asks what the server offers, as settings is opened or the commuter tries again. */
     fun ask() {
