@@ -12,6 +12,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Duration
@@ -25,9 +26,13 @@ private const val ROOM_TO_SPARE_BYTES = 20L * 1024 * 1024
 /** Each letter file holds this many, and the last of all starts here. */
 private const val LETTERS_IN_A_RANGE = 256
 private const val LAST_RANGE = 0xFF00
+private const val FIRST_RANGE = "0-255"
 
 /** The letters names here are written in: Latin with its accents, dashes and quotes, and ordinals. */
 private val WANTED_RANGES = setOf(0x0000, 0x0100, 0x1E00, 0x2000, 0x2100)
+
+/** Where a part starts, and how large the whole of it is: `bytes 10-99/100`. */
+private val PART = Regex("bytes ([0-9]+)-[0-9]+/([0-9]+|[*])")
 
 private val SPRITE_ENDINGS = listOf(".json", ".png", "@2x.json", "@2x.png")
 
@@ -36,6 +41,9 @@ internal class StoppedException(
     val askAgainIn: Duration? = null,
     cause: Throwable? = null,
 ) : Exception("The download stopped", cause)
+
+/** What the server has is not what it says it has. Asking again would bring the same. */
+internal class BrokenException : Exception("The server's file is of another size")
 
 /** The phone could not keep a part of it, or read it again, which a full one can't. */
 internal class StorageException(
@@ -77,7 +85,7 @@ internal class SaidStore(
 
     override suspend fun removeReplaced() = said { store.removeReplaced() }
 
-    override suspend fun removeUnfinished(except: OfflineMap) =
+    override suspend fun removeUnfinished(except: OfflineMap?) =
         said { store.removeUnfinished(except) }
 
     override suspend fun removeAll() = said { store.removeAll() }
@@ -108,10 +116,25 @@ internal class OfflineMapDownload(
         store.checkRoomFor(map)
         // They come first, so once a tile is here they all are.
         if (store.length(map, OfflineMapFiles.TILES) == 0L) fetchLettersAndMarkers(map)
-        fetchTiles(map, onProgress)
-        val isWhole = store.sha256(map, OfflineMapFiles.TILES) == map.sha256
-        if (!isWhole) startOver(map)
+        val isWhole =
+            try {
+                fetchTiles(map, onProgress)
+                store.sha256(map, OfflineMapFiles.TILES) == map.sha256
+            } catch (_: BrokenException) {
+                false
+            }
+        if (!isWhole) store.startOver(map)
         return isWhole
+    }
+
+    /** An update of the app may set its words in letters that a map already here has none of. */
+    suspend fun fetchNewLetters(map: OfflineMap) {
+        val hasAll =
+            fontStacks().all { stack ->
+                val first = OfflineMapFiles.GLYPHS.of(stack.joinToString(","), FIRST_RANGE)
+                store.length(map, first) > 0
+            }
+        if (!hasAll) fetchLettersAndMarkers(map)
     }
 
     /**
@@ -187,31 +210,26 @@ internal class OfflineMapDownload(
     }
 
     /** Where in the file an answer starts. What came before is not given up for a wrong one. */
-    private suspend fun startOf(
+    private fun startOf(
         url: String,
         response: HttpResponse,
         map: OfflineMap,
         askedFrom: Long,
     ): Long {
-        val said = response.headers[HttpHeaders.ContentRange]
-        val length = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-        val isThePart = said == null || said.startsWith("bytes $askedFrom-")
-        // The whole of it, whatever was asked for. A page that says all is well is no map.
-        val isTheWhole = length == null || length == map.bytes
+        val part = PART.matchEntire(response.headers[HttpHeaders.ContentRange].orEmpty())
+        val size = part?.groupValues?.get(2)?.toLongOrNull()
+        val isOfAnotherSize =
+            (size != null && size != map.bytes) ||
+                // The file ends before what is asked for.
+                response.status == HttpStatusCode.RequestedRangeNotSatisfiable
+        if (isOfAnotherSize) throw BrokenException()
+        val isThePart = part?.groupValues?.get(1)?.toLongOrNull() == askedFrom
+        // Nothing else says how long it is, and a page that says all is well is no map.
+        val isTheWhole = response.headers[HttpHeaders.ContentLength]?.toLongOrNull() == map.bytes
         return when {
-            response.status == HttpStatusCode.PartialContent && isThePart -> {
-                askedFrom
-            }
-
-            response.status == HttpStatusCode.OK && isTheWhole -> {
-                0
-            }
-
-            else -> {
-                // The server's file ends before what is here, so what is here is not of it.
-                if (response.status == HttpStatusCode.RequestedRangeNotSatisfiable) startOver(map)
-                throw stoppedBy(url, response)
-            }
+            response.status == HttpStatusCode.PartialContent && isThePart -> askedFrom
+            response.status == HttpStatusCode.OK && isTheWhole -> 0
+            else -> throw stoppedBy(url, response)
         }
     }
 
@@ -224,24 +242,18 @@ internal class OfflineMapDownload(
         val channel = response.bodyAsChannel()
         val chunk = ByteArray(CHUNK_BYTES)
         var at = startsAt
-        var isOver = false
-        while (!isOver) {
-            var filled = 0
-            while (filled < chunk.size && !isOver) {
-                val count = channel.readAvailable(chunk, filled, chunk.size - filled)
-                if (count < 0) isOver = true else filled += count
-            }
-            store.write(map, OfflineMapFiles.TILES, at, chunk.copyOf(filled))
-            at += filled
-            // More than there should be is not the file. It is found out as it is checked.
-            isOver = isOver || at > map.bytes
+        var hasMore = true
+        // More than there should be is not the file. It is found out as it is checked.
+        while (hasMore && at <= map.bytes) {
+            val read = channel.fill(chunk)
+            // What came before the signal dropped is kept too, or a poor one would get nowhere.
+            store.write(map, OfflineMapFiles.TILES, at, chunk.copyOf(read.bytes))
+            at += read.bytes
             onProgress(DownloadProgress(minOf(at, map.bytes), map.bytes))
+            hasMore = !read.isLast
         }
         if (at < map.bytes) throw StoppedException()
     }
-
-    private suspend fun startOver(map: OfflineMap) =
-        store.write(map, OfflineMapFiles.TILES, at = 0, ByteArray(0))
 
     /** A file its server refused is left alone until the wait is over, whoever wants it. */
     private fun checkRefusal(url: String) {
@@ -259,6 +271,25 @@ internal class OfflineMapDownload(
     }
 }
 
+private suspend fun OfflineMapStore.startOver(map: OfflineMap) =
+    write(map, OfflineMapFiles.TILES, at = 0, ByteArray(0))
+
+private class Filled(
+    val bytes: Int,
+    val isLast: Boolean,
+)
+
+/** As much as comes, up to a whole chunk. The last is where the answer ends, or breaks off. */
+private suspend fun ByteReadChannel.fill(chunk: ByteArray): Filled {
+    var filled = 0
+    while (filled < chunk.size) {
+        val count = attempt { readAvailable(chunk, filled, chunk.size - filled) }.getOrDefault(-1)
+        if (count < 0) return Filled(filled, isLast = true)
+        filled += count
+    }
+    return Filled(filled, isLast = false)
+}
+
 private suspend fun OfflineMapStore.checkRoomFor(map: OfflineMap) {
     val toCome = map.bytes - length(map, OfflineMapFiles.TILES)
     if (freeBytes() < toCome + ROOM_TO_SPARE_BYTES) throw StorageException()
@@ -272,6 +303,8 @@ private fun String.of(
 /** What the server gives, or a download that stops for now, whatever it was that failed. */
 private suspend fun <T> answerOf(block: suspend () -> T): T =
     attempt(block).getOrElse { error ->
-        throw error as? StoppedException ?: error as? StorageException
-            ?: StoppedException(cause = error)
+        throw when (error) {
+            is StoppedException, is StorageException, is BrokenException -> error
+            else -> StoppedException(cause = error)
+        }
     }

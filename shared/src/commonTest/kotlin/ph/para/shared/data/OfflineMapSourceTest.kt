@@ -40,6 +40,7 @@ private const val STYLE = """{"layers":[],"sources":{},"sprite":"https://tiles.p
 class OfflineMapSourceTest {
     private val asked = mutableListOf<HttpRequestData>()
     private val kept = MemoryFileStore()
+    private val fonts = mutableSetOf(listOf("Livvic Medium", "Noto Sans Regular"))
 
     /** What the server holds. */
     private var tiles = ByteArray(CHUNK * 3 + 100) { (it % 251).toByte() }
@@ -81,7 +82,22 @@ class OfflineMapSourceTest {
             tilesAnswer = null
             return it(request)
         }
-        return respond(tiles.copyOfRange(from(request), tiles.size), HttpStatusCode.PartialContent)
+        return part(request)
+    }
+
+    /** From where it was asked for, `until` the signal drops. */
+    private fun MockRequestHandleScope.part(
+        request: HttpRequestData,
+        until: Int = tiles.size,
+        of: ByteArray = tiles,
+    ): HttpResponseData {
+        val said = "bytes ${from(request)}-${of.size - 1}/${of.size}"
+        val bytes = of.copyOfRange(from(request), until)
+        return respond(
+            bytes,
+            HttpStatusCode.PartialContent,
+            headersOf(HttpHeaders.ContentRange, said),
+        )
     }
 
     private fun from(request: HttpRequestData) =
@@ -100,7 +116,6 @@ class OfflineMapSourceTest {
                     answer(request)
                 }
             }
-        val fonts = setOf(listOf("Livvic Medium", "Noto Sans Regular"))
         val client = HttpClient(MockEngine(config))
         return OfflineMapSource(client, kept, store, { fonts }, clock, testTimeSource)
     }
@@ -178,7 +193,7 @@ class OfflineMapSourceTest {
         runTest {
             val store = MemoryOfflineMapStore()
             val source = sourceOf(store)
-            tilesAnswer = { respond(tiles.copyOf(CHUNK + 10), HttpStatusCode.PartialContent) }
+            tilesAnswer = { part(it, until = CHUNK + 10) }
             assertEquals(DownloadResult.Stopped(), source.download {})
             assertNull(source.kept.value)
             tilesAnswer = { throw IOException("No network") }
@@ -196,9 +211,12 @@ class OfflineMapSourceTest {
         runTest {
             val store = MemoryOfflineMapStore()
             val source = sourceOf(store)
-            tilesAnswer = { respond(tiles.copyOf(CHUNK), HttpStatusCode.PartialContent) }
+            tilesAnswer = { part(it, until = CHUNK) }
             source.download {}
-            tilesAnswer = { respond(tiles, HttpStatusCode.OK) }
+            tilesAnswer = {
+                val length = headersOf(HttpHeaders.ContentLength, "${tiles.size}")
+                respond(tiles, HttpStatusCode.OK, length)
+            }
             assertEquals(DownloadResult.Done, source.download {})
             assertContentEquals(tiles, store.tiles())
         }
@@ -208,7 +226,7 @@ class OfflineMapSourceTest {
         runTest {
             val store = MemoryOfflineMapStore()
             val source = sourceOf(store)
-            tilesAnswer = { respond(tiles.copyOf(CHUNK), HttpStatusCode.PartialContent) }
+            tilesAnswer = { part(it, until = CHUNK) }
             source.download {}
             tilesAnswer = {
                 val wait = headersOf(HttpHeaders.RetryAfter, "60")
@@ -267,13 +285,14 @@ class OfflineMapSourceTest {
         runTest {
             val store = MemoryOfflineMapStore()
             val source = sourceOf(store)
-            tilesAnswer = { respond(tiles.copyOf(CHUNK), HttpStatusCode.PartialContent) }
+            tilesAnswer = { part(it, until = CHUNK) }
             source.download {}
             val wrong: List<MockRequestHandleScope.(HttpRequestData) -> HttpResponseData> =
                 listOf(
                     { respond("Down", headers = headersOf(HttpHeaders.ContentLength, "4")) },
+                    { respond("Down, and nobody says how long this is") },
                     {
-                        val part = headersOf(HttpHeaders.ContentRange, "bytes 0-9/10")
+                        val part = headersOf(HttpHeaders.ContentRange, "bytes 0-9/${tiles.size}")
                         respond("0123456789", HttpStatusCode.PartialContent, part)
                     },
                     { respond("", HttpStatusCode.NotFound) },
@@ -284,11 +303,34 @@ class OfflineMapSourceTest {
                 assertEquals(DownloadResult.Stopped(), source.download {})
                 assertEquals(CHUNK, store.tiles()?.size)
             }
-            // The server's file ends before this. So what came was of another.
+            // The server's file ends before this. Asking again would bring the same.
             tilesAnswer = { respond("", HttpStatusCode.RequestedRangeNotSatisfiable) }
-            source.download {}
+            assertEquals(DownloadResult.Broken, source.download {})
             assertEquals(0, store.tiles()?.size)
+        }
+
+    @Test
+    fun aPoorSignalStillGetsSomewhere() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            val source = sourceOf(store)
+            for (got in listOf(1_000, 2_000)) {
+                tilesAnswer = { part(it, until = got) }
+                source.download {}
+                assertEquals(got, store.tiles()?.size)
+            }
+        }
+
+    @Test
+    fun lettersThatAnUpdateOfTheAppNeedsComeForAMapAlreadyHere() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            val source = sourceOf(store)
+            source.download {}
+            fonts += setOf(listOf("New Font"))
             assertEquals(DownloadResult.Done, source.download {})
+            assertEquals(1, asksForTiles.size)
+            assertTrue("letters/New Font/0-255.pbf" in store.files.values.single())
         }
 
     @Test
@@ -303,8 +345,10 @@ class OfflineMapSourceTest {
         runTest {
             val store = MemoryOfflineMapStore()
             val source = sourceOf(store)
-            for (wrong in listOf(tiles.copyOf().also { it[5] = 0 }, tiles + 1)) {
-                tilesAnswer = { respond(wrong, HttpStatusCode.PartialContent) }
+            val changed = tiles.copyOf().also { it[5] = 0 }
+            // One of another size is known for it before any of it is kept.
+            for (wrong in listOf(changed, tiles + 1, tiles.copyOf(CHUNK))) {
+                tilesAnswer = { part(it, until = wrong.size, of = wrong) }
                 assertEquals(DownloadResult.Broken, source.download {})
                 assertNull(source.kept.value)
                 assertEquals(0, store.tiles()?.size)
@@ -323,7 +367,7 @@ class OfflineMapSourceTest {
 
             builtOn = "2027-01-18"
             tiles = ByteArray(CHUNK) { 3 }
-            tilesAnswer = { respond(tiles.copyOf(9), HttpStatusCode.PartialContent) }
+            tilesAnswer = { part(it, until = 9) }
             source.download {}
             assertEquals(
                 "parapo-2026-12-18.pmtiles",

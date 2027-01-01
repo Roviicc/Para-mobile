@@ -99,9 +99,11 @@ public class FolderOfflineMapStore(
         }
     }
 
-    override suspend fun removeUnfinished(except: OfflineMap) {
+    override suspend fun removeUnfinished(except: OfflineMap?) {
         withContext(dispatcher) {
-            val stay = folder.wholeMaps().map { (_, whole) -> whole } + File(folder, except.sha256)
+            val stay =
+                folder.wholeMaps().map { (_, whole) -> whole } +
+                    listOfNotNull(except?.let { File(folder, it.sha256) })
             folder.folders().filter { it !in stay }.forEach { it.removeMap() }
         }
     }
@@ -140,11 +142,15 @@ private fun File.writeWhole(bytes: ByteArray) {
     Files.createDirectories(
         requireNotNull(parentFile) { "A file of a map is in a folder" }.toPath(),
     )
+    if (bytes.isEmpty()) {
+        // Nothing of it can be lost, and there are hundreds.
+        outputStream().close()
+        return
+    }
     val unfinished = File(parentFile, "$name.$UNFINISHED")
     unfinished.outputStream().use {
         it.write(bytes)
-        // Nothing of an empty one can be lost, and there are hundreds.
-        if (bytes.isNotEmpty()) it.fd.sync()
+        it.fd.sync()
     }
     Files.move(unfinished.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
 }
