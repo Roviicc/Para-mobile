@@ -128,4 +128,18 @@ class RefusalsTest {
             assertFailsWith<FileUnavailableException> { source.lineFile("v1") }
             assertEquals(2, asked)
         }
+
+    @Test
+    fun anAnswerToAnEarlierAskingDoesNotLiftALaterRefusal() =
+        runTest {
+            val refusals = Refusals(testTimeSource)
+            refusals.add("map", retryAfter = null)
+            val before = refusals.of("map")
+            delay(1.seconds)
+            refusals.add("map", retryAfter = null)
+            refusals.remove("map", before)
+            assertNotNull(refusals.waitFor("map"))
+            refusals.remove("map", refusals.of("map"))
+            assertNull(refusals.waitFor("map"))
+        }
 }
