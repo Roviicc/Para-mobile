@@ -81,8 +81,6 @@ internal fun MapPane(
     }
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
-    val hasOpened by camera.hasOpened.collectAsStateWithLifecycle()
-    LaunchedEffect(basemap) { if (basemap == BasemapState.Missing) camera.onOpened() }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
         contents =
@@ -90,12 +88,14 @@ internal fun MapPane(
                 .copy(
                     landmarks = landmarks,
                     marks = tripMarks(trip),
+                    markedTrip = trip?.direction?.id,
                     frame =
                         trip?.line ?: opened.place
                             ?.hotspot
                             ?.let(::around)
                             .orEmpty(),
                     framed = framing.asked,
+                    isFrameFlownTo = trip == null,
                     commuter = whereabouts.where(),
                 ),
         room = room,
@@ -120,6 +120,18 @@ internal fun MapPane(
         onAllDrawn = onAllDrawn,
         modifier = modifier,
     )
+    Loading(state, basemap, camera, room)
+}
+
+@Composable
+private fun Loading(
+    state: MapState,
+    basemap: BasemapState,
+    camera: MapCameraViewModel,
+    room: MapRoom,
+) {
+    val hasOpened by camera.hasOpened.collectAsStateWithLifecycle()
+    LaunchedEffect(basemap) { if (basemap == BasemapState.Missing) camera.onOpened() }
     // With an answer that is no map, the message that says so takes the loader's place.
     val isOnItsWay = state is MapState.Ready && !hasOpened
     MapLoader(isLoading = state == MapState.Loading || isOnItsWay, room)

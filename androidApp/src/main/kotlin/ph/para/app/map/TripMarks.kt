@@ -16,9 +16,11 @@ import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.neq
 import org.maplibre.android.style.expressions.Expression.toColor
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -38,9 +40,12 @@ private const val END = "end"
 private const val DOT_DP = 6f
 private const val WORDS_SP = 14f
 
-/** So far from its dot a label stands, in ems: a stop's at its right, an end's over it. */
-private val beside = arrayOf(1.6f, 0f)
-private val over = arrayOf(0f, -1.7f)
+/** So far from its dot a label stands: a stop's at its right, an end's over it. */
+private const val BESIDE_DP = 22.4f
+private const val OVER_DP = 23.8f
+
+/** An end's label grows out of its dot's edge, this far over the dot's middle. */
+private const val GROWS_FROM_DP = 2 * DOT_DP
 
 /** Farther out than this, 3 km to the website's scale bar, the stops are dots with no names. */
 private const val NAMES_FROM_ZOOM = 11.302f
@@ -48,35 +53,85 @@ private const val NAMES_FROM_ZOOM = 11.302f
 internal fun Style.addTripMarkLayers() {
     addSource(GeoJsonSource(MARKS))
     addLayer(
-        CircleLayer(MARKS, MARKS).withProperties(
-            PropertyFactory.circleRadius(DOT_DP),
-            PropertyFactory.circleColor(paint(ParaColors.textOnFill)),
-            PropertyFactory.circleStrokeWidth(DOT_DP),
-            PropertyFactory.circleStrokeColor(toColor(get(COLOR))),
-        ),
+        CircleLayer(MARKS, MARKS)
+            .withProperties(
+                PropertyFactory.circleRadius(DOT_DP),
+                PropertyFactory.circleColor(paint(ParaColors.textOnFill)),
+                PropertyFactory.circleStrokeWidth(DOT_DP),
+                PropertyFactory.circleStrokeColor(toColor(get(COLOR))),
+            ).apply {
+                circleRadiusTransition = atOnce
+                circleStrokeWidthTransition = atOnce
+                circleOpacityTransition = atOnce
+                circleStrokeOpacityTransition = atOnce
+            },
     )
     addLayer(
-        names(STOP_NAMES, Property.TEXT_ANCHOR_LEFT, beside)
+        names(STOP_NAMES, Property.TEXT_ANCHOR_LEFT, beside(scale = 1f))
             .withFilter(neq(get(END), true))
             .apply { minZoom = NAMES_FROM_ZOOM },
     )
     // Last, so that an end keeps its name where a stop's is in its way.
-    addLayer(names(END_NAMES, Property.TEXT_ANCHOR_BOTTOM, over).withFilter(eq(get(END), true)))
+    addLayer(
+        names(END_NAMES, Property.TEXT_ANCHOR_BOTTOM, over(scale = 1f))
+            .withFilter(eq(get(END), true)),
+    )
 }
 
 private fun names(
     id: String,
     anchor: String,
     offset: Array<Float>,
-) = SymbolLayer(id, MARKS).withProperties(
-    PropertyFactory.textField(get(WORDS)),
-    PropertyFactory.textFont(MAP_FONTS),
-    PropertyFactory.textSize(WORDS_SP),
-    PropertyFactory.textColor(toColor(get(INK))),
-    PropertyFactory.textAnchor(anchor),
+) = SymbolLayer(id, MARKS)
+    .withProperties(
+        PropertyFactory.textField(get(WORDS)),
+        PropertyFactory.textFont(MAP_FONTS),
+        PropertyFactory.textSize(WORDS_SP),
+        PropertyFactory.textColor(toColor(get(INK))),
+        PropertyFactory.textAnchor(anchor),
+        PropertyFactory.textOffset(offset),
+        PropertyFactory.iconImage(get(PILL)),
+        PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
+    ).apply {
+        textOpacityTransition = atOnce
+        iconOpacityTransition = atOnce
+    }
+
+/** Each frame of a pop is drawn as it is, with no easing of the map's own between two. */
+private val atOnce = TransitionOptions(0, 0)
+
+/** Where a label's text starts, in ems of its size as it is now: its place on the map stays. */
+private fun beside(scale: Float) = arrayOf(BESIDE_DP / (WORDS_SP * scale), 0f)
+
+private fun over(scale: Float): Array<Float> {
+    val up = GROWS_FROM_DP + (OVER_DP - GROWS_FROM_DP) * scale
+    return arrayOf(0f, -up / (WORDS_SP * scale))
+}
+
+/** Draws the marks as they are [ms] into their pop. */
+internal fun Style.showTripMarksPopping(ms: Float) {
+    // Another style may be on its way, and this one's layers are gone by then.
+    if (!isFullyLoaded) return
+    val dot = Pop.of(ms)
+    val stop = Pop.of(ms - STOP_NAMES_WAIT_MS)
+    getLayer(MARKS)?.setProperties(
+        PropertyFactory.circleRadius(DOT_DP * dot.scale),
+        PropertyFactory.circleStrokeWidth(DOT_DP * dot.scale),
+        PropertyFactory.circleOpacity(dot.opacity),
+        PropertyFactory.circleStrokeOpacity(dot.opacity),
+    )
+    getLayer(STOP_NAMES)?.pop(stop, beside(stop.scale))
+    getLayer(END_NAMES)?.pop(dot, over(dot.scale))
+}
+
+private fun Layer.pop(
+    at: Pop,
+    offset: Array<Float>,
+) = setProperties(
+    PropertyFactory.textSize(WORDS_SP * at.scale),
     PropertyFactory.textOffset(offset),
-    PropertyFactory.iconImage(get(PILL)),
-    PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
+    PropertyFactory.textOpacity(at.opacity),
+    PropertyFactory.iconOpacity(at.opacity),
 )
 
 internal fun Style.showTripMarks(marks: List<TripMark>) {

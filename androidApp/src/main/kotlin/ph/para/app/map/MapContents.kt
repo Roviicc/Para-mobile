@@ -12,7 +12,9 @@ import ph.para.shared.model.MapLandmark
  * @property resting the routes drawn pale.
  * @property lit the routes drawn over them, each in its own colours.
  * @property marks the places of the open trip.
+ * @property markedTrip another for each trip that is marked. Null while none is.
  * @property frame what to bring into sight whole, each time [framed] changes.
+ * @property isFrameFlownTo goes there as to a place that may be far, and not as to a route in sight.
  * @property commuter where their dot is, and how sure the phone is. Null draws none.
  */
 internal data class MapContents(
@@ -21,7 +23,9 @@ internal data class MapContents(
     val hotspots: List<Hotspot> = emptyList(),
     val landmarks: List<MapLandmark> = emptyList(),
     val marks: List<TripMark> = emptyList(),
+    val markedTrip: String? = null,
     val frame: List<LngLat> = emptyList(),
     val framed: Int = 0,
+    val isFrameFlownTo: Boolean = false,
     val commuter: CommuterWhere? = null,
 )
