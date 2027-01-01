@@ -70,7 +70,7 @@ private fun lineWords(
         }
 
         is LineState.Ready -> {
-            val hasNone = line.line == null && direction.line == null
+            val hasNone = line.file.line == null && direction.line == null
             if (hasNone) stringResource(R.string.line_none) else null
         }
 

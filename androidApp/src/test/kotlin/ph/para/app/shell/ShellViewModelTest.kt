@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import ph.para.app.MemoryStore
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.model.Line
+import ph.para.shared.model.LineFile
 import ph.para.shared.model.LngLat
 import java.io.IOException
 import kotlin.test.AfterTest
@@ -64,7 +65,10 @@ class ShellViewModelTest {
     }
 
     private fun lineFrom(lng: Double) =
-        LineState.Ready("${lng.toInt()}", Line(listOf(LngLat(lng, 14.0), LngLat(121.0, 15.0))))
+        LineState.Ready(
+            "${lng.toInt()}",
+            LineFile(Line(listOf(LngLat(lng, 14.0), LngLat(121.0, 15.0))), pass = null),
+        )
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
 

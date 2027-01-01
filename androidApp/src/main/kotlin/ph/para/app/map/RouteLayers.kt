@@ -1,7 +1,14 @@
 package ph.para.app.map
 
-import android.graphics.Color
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.google.gson.JsonObject
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.expressions.Expression.color
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.match
+import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
@@ -9,61 +16,112 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.LineString
-import org.maplibre.geojson.Point
-import ph.para.shared.model.Direction
-import ph.para.shared.model.Line
+import ph.para.app.design.ParaColors
+import ph.para.shared.model.RailLine
 
 private const val ROUTES = "para-routes"
+private const val LIT = "para-lit"
+private const val LIT_CASING = "para-lit-casing"
+private const val PASS = "para-pass"
+private const val CHEVRONS = "para-chevrons"
+private const val CHEVRON_LIGHT = "para-chevron-light"
+private const val CHEVRON_DARK = "para-chevron-dark"
 
-private const val LIT_ROUTE = "para-lit-route"
+private const val COLOR = "color"
+private const val ARROW = "arrow"
 
-private const val ROUTE_WIDTH_DP = 2f
-private const val LIT_WIDTH_DP = 6f
+/** The green stretches show from here in, where a hintuan can be told from the road. */
+private const val PASS_FROM_ZOOM = 15f
+private const val CHEVRONS_APART_DP = 112f
 
 /** Adds the routes' layers to a style, with no route on them yet. */
 internal fun Style.addRouteLayers() {
-    addSource(GeoJsonSource(ROUTES))
-    addSource(GeoJsonSource(LIT_ROUTE))
-    addUnderNames(lineLayer(ROUTES, ROUTE_WIDTH_DP))
-    addUnderNames(lineLayer(LIT_ROUTE, LIT_WIDTH_DP))
+    addImage(CHEVRON_LIGHT, chevron(ParaColors.mapRouteLineArrowRest))
+    addImage(CHEVRON_DARK, chevron(ParaColors.mapRouteLineArrowInverse))
+    listOf(ROUTES, LIT, PASS).forEach { addSource(GeoJsonSource(it)) }
+    addUnderNames(lineLayer(ROUTES, ROUTES, restingColor(), restingWidth()))
+    addUnderNames(
+        lineLayer(LIT_CASING, LIT, paint(ParaColors.mapRouteLineCasing), litWidth(CASING_EXTRA_DP)),
+    )
+    addUnderNames(lineLayer(LIT, LIT, get(COLOR), litWidth()))
+    addUnderNames(
+        lineLayer(PASS, PASS, paint(ParaColors.mapRouteLineHintuanSurfaceDefault), litWidth())
+            .withProperties(PropertyFactory.lineCap(Property.LINE_CAP_BUTT))
+            .apply { minZoom = PASS_FROM_ZOOM },
+    )
+    addUnderNames(chevronLayer())
 }
 
+/** The routes at rest. */
 internal fun Style.showRoutes(routes: FeatureCollection) {
     getSourceAs<GeoJsonSource>(ROUTES)?.setGeoJson(routes)
 }
 
-/** Lights one line over the rest, or none. */
-internal fun Style.showLit(line: Line?) {
-    val lit = listOfNotNull(line?.let { Feature.fromGeometry(it.toLineString()) })
-    getSourceAs<GeoJsonSource>(LIT_ROUTE)?.setGeoJson(FeatureCollection.fromFeatures(lit))
+/** Draws these over the rest, or none. */
+internal fun Style.showLit(lit: List<LitRoute>) {
+    getSourceAs<GeoJsonSource>(LIT)?.setGeoJson(
+        FeatureCollection.fromFeatures(
+            lit.map { route ->
+                val look = JsonObject()
+                look.addProperty(COLOR, route.look.line.toCss())
+                look.addProperty(ARROW, chevronFor(route.look.arrow))
+                Feature.fromGeometry(route.line.toLineString(), look)
+            },
+        ),
+    )
+    getSourceAs<GeoJsonSource>(PASS)?.setGeoJson(
+        FeatureCollection.fromFeatures(
+            lit.flatMap { it.pass }.map { Feature.fromGeometry(it.toLineString()) },
+        ),
+    )
 }
 
-/** Plain on purpose: the lines' look is the owner's, and comes with the screens. */
 private fun lineLayer(
     id: String,
-    widthDp: Float,
+    source: String,
+    color: Expression,
+    width: Expression,
 ): LineLayer =
-    LineLayer(id, id).withProperties(
-        PropertyFactory.lineColor(Color.BLACK),
-        PropertyFactory.lineWidth(widthDp),
+    LineLayer(id, source).withProperties(
+        PropertyFactory.lineColor(color),
+        PropertyFactory.lineWidth(width),
+        PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
         PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
     )
 
-/** Every direction that has a line, each under its own id. */
-internal fun routeFeatures(directions: List<Direction>): FeatureCollection =
-    FeatureCollection.fromFeatures(directions.mapNotNull(::routeFeature))
+/** Each train line's own pale, and the brand's for every other route. */
+private fun restingColor(): Expression =
+    match(
+        get(LINE),
+        paint(ParaColors.mapRouteLineSurfaceDefault),
+        stop(
+            RailLine.Lrt1.code,
+            paint(ParaColors.mapRailLightRailWayOneSurfacePale),
+        ),
+        stop(
+            RailLine.Lrt2.code,
+            paint(ParaColors.mapRailLightRailWayTwoSurfacePale),
+        ),
+        stop(
+            RailLine.Mrt3.code,
+            paint(ParaColors.mapRailMetroRailWayThreeSurfacePale),
+        ),
+    )
 
-private fun routeFeature(direction: Direction): Feature? {
-    val line = direction.line ?: return null
-    return Feature.fromGeometry(line.toLineString(), null, direction.id)
-}
+/** Which way a lit line runs. They stand still here, as the website's do with motion turned off. */
+private fun chevronLayer(): SymbolLayer =
+    SymbolLayer(CHEVRONS, LIT).withProperties(
+        PropertyFactory.iconImage(get(ARROW)),
+        PropertyFactory.iconSize(litPictureSize(CHEVRON_ACROSS_DP)),
+        PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+        PropertyFactory.symbolSpacing(CHEVRONS_APART_DP),
+        PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+        PropertyFactory.iconKeepUpright(false),
+    )
 
-private fun Line.toLineString(): LineString =
-    LineString.fromLngLats(points.map { Point.fromLngLat(it.lng, it.lat) })
+private fun chevronFor(arrow: Color): String =
+    if (arrow == ParaColors.mapRouteLineArrowInverse) CHEVRON_DARK else CHEVRON_LIGHT
 
-/** Over the streets and buildings, and under every name, so that no line covers one. */
-private fun Style.addUnderNames(layer: LineLayer) {
-    val firstName = layers.takeLastWhile { it is SymbolLayer }.firstOrNull()
-    if (firstName == null) addLayer(layer) else addLayerBelow(layer, firstName.id)
-}
+internal fun paint(color: Color): Expression = color(color.toArgb())

@@ -80,7 +80,7 @@ class ShellViewModel(
 
     private suspend fun readLine(directionId: String): LineState =
         try {
-            LineState.Ready(directionId, source.lineFile(directionId).line)
+            LineState.Ready(directionId, source.lineFile(directionId))
         } catch (_: FileUnavailableException) {
             LineState.Failed
         } catch (_: RefusedFileException) {

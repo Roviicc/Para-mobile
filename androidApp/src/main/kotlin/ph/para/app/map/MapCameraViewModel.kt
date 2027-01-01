@@ -12,8 +12,15 @@ import kotlinx.coroutines.flow.asStateFlow
  * middle of the map may be where the commuter is.
  */
 class MapCameraViewModel : ViewModel() {
-    private val mutableCamera = MutableStateFlow(MapCamera.MetroManila)
-    val camera: StateFlow<MapCamera> = mutableCamera.asStateFlow()
+    private val mutableCamera = MutableStateFlow<MapCamera?>(null)
+
+    /** Null until something says where the map opens. */
+    val camera: StateFlow<MapCamera?> = mutableCamera.asStateFlow()
+
+    /** Opens the map there, unless it is open already. */
+    fun openAt(camera: MapCamera) {
+        mutableCamera.compareAndSet(expect = null, update = camera)
+    }
 
     fun onCameraRest(camera: MapCamera) {
         mutableCamera.value = camera

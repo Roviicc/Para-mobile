@@ -8,7 +8,12 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Duration.Companion.seconds
+
+/** How long the site has to answer before a kept copy is used in its place. */
+internal val ANSWER_WITHIN = 3.seconds
 
 /** A file's copy on the phone, read. */
 internal class Kept<T>(
@@ -83,6 +88,39 @@ internal class MapFiles(
         }
     }
 
+    /**
+     * The file as it is now, or the kept copy when there is no answer in time.
+     *
+     * @throws FileUnavailableException when neither is to be had.
+     * @throws RefusedFileException when it is JSON, but not a file this build takes.
+     */
+    suspend fun <T> latest(
+        url: String,
+        read: (JsonObject) -> T,
+    ): T {
+        val kept = kept(url, read)
+        val answer =
+            if (kept == null) {
+                ask(url, null, read)
+            } else {
+                withTimeoutOrNull(ANSWER_WITHIN) { ask(url, kept, read) }
+            }
+        return when (answer) {
+            is Answer.Fresh -> {
+                answer.toKeep?.let { keep(url, it) }
+                answer.value
+            }
+
+            is Answer.None -> {
+                kept?.value ?: throw unavailable(answer)
+            }
+
+            null -> {
+                checkNotNull(kept).value
+            }
+        }
+    }
+
     /** Keeps a file in place of the copy before. A phone that can't, such as a full one, goes on. */
     suspend fun keep(
         url: String,
@@ -139,3 +177,6 @@ private suspend fun <T> attempt(block: suspend () -> T): Result<T> =
     } catch (error: Exception) {
         Result.failure(error)
     }
+
+internal fun unavailable(answer: Answer.None) =
+    FileUnavailableException(answer.reason, answer.cause)

@@ -10,10 +10,8 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import ph.para.shared.model.LineFile
 import ph.para.shared.model.PublishedMap
-import kotlin.time.Duration.Companion.seconds
 
 /** What is known of how new a map on the phone is. */
 public enum class Freshness {
@@ -38,9 +36,6 @@ public class FileUnavailableException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
-
-/** How long the site has to answer before a kept copy is shown as not refreshed. */
-private val ANSWER_WITHIN = 3.seconds
 
 /**
  * The one place that asks for the published map, by its contract. It sends the address and the ETag
@@ -105,26 +100,8 @@ public class PublishedMapSource(
      */
     public suspend fun lineFile(directionId: String): LineFile =
         withContext(dispatcher) {
-            val url = PublishedMapAddresses.lineUrl(directionId)
-            val kept = files.kept(url) { readLineFile(it, directionId) }
-            val ask = suspend { files.ask(url, kept) { readLineFile(it, directionId) } }
-            val answer = if (kept == null) ask() else withTimeoutOrNull(ANSWER_WITHIN) { ask() }
-            when (answer) {
-                is Answer.Fresh -> {
-                    answer.toKeep?.let { files.keep(url, it) }
-                    answer.value
-                }
-
-                is Answer.None -> {
-                    kept?.value ?: throw unavailable(answer)
-                }
-
-                null -> {
-                    checkNotNull(kept).value
-                }
+            files.latest(PublishedMapAddresses.lineUrl(directionId)) {
+                readLineFile(it, directionId)
             }
         }
-
-    private fun unavailable(answer: Answer.None) =
-        FileUnavailableException(answer.reason, answer.cause)
 }

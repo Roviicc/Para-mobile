@@ -1,7 +1,8 @@
 package ph.para.app.shell
 
+import ph.para.shared.domain.withLineFile
 import ph.para.shared.model.Direction
-import ph.para.shared.model.Line
+import ph.para.shared.model.LineFile
 
 /** The full line of the open route. Its overview does until it is ready, and when it fails. */
 sealed interface LineState {
@@ -9,26 +10,25 @@ sealed interface LineState {
 
     /**
      * @property directionId whose line this is.
-     * @property line null for a direction with no line.
+     * @property file its line is null for a direction with no line.
      */
     data class Ready(
         val directionId: String,
-        val line: Line?,
+        val file: LineFile,
     ) : LineState
 
     data object Failed : LineState
 }
 
 /**
- * What to light for the open route: its full line, and its overview until there is one.
+ * The open direction on its full line, and on its overview until there is one.
  *
- * @param direction null when the map no longer has it, or there is no map. Nothing is lit then.
+ * @param direction null when the map no longer has it, or there is no map.
  */
-fun litLine(
+fun onFullLine(
     direction: Direction?,
     line: LineState,
-): Line? {
-    if (direction == null) return null
-    val full = (line as? LineState.Ready)?.takeIf { it.directionId == direction.id }
-    return full?.line ?: direction.line
+): Direction? {
+    val full = (line as? LineState.Ready)?.takeIf { it.directionId == direction?.id }
+    return if (direction == null || full == null) direction else withLineFile(direction, full.file)
 }

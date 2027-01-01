@@ -20,6 +20,12 @@ internal class Stop(
     val metres: Double,
 )
 
+/** A direction's line in the order it is ridden, whichever way it was drawn. */
+public fun lineAsRidden(
+    direction: Direction,
+    hotspots: List<Hotspot>,
+): List<LngLat> = RiddenLine(direction, hotspots).track.points
+
 /**
  * A direction's line in the order it is ridden, whichever way it was drawn, and where it stops.
  * Everything a trip asks of its line is asked here, so each box is walked once.
