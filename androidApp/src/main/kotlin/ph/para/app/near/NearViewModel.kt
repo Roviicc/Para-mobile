@@ -66,7 +66,7 @@ private class Question(
 ) {
     /** Every route round the commuter, and not those the filter leaves or round the map's middle. */
     val isAllRoundCommuter: Boolean
-        get() = point.at != null && point.from == NearbyFrom.Commuter && picks.isEmpty()
+        get() = point.from == NearbyFrom.Commuter && picks.isEmpty()
 }
 
 /** Holds the routes near the commuter, or near the middle of the map once they have moved it. */
@@ -93,7 +93,10 @@ class NearViewModel(
         ).mapLatest { asked -> asked to nearRoutes(asked) }
             .flowOn(dispatcher)
             .onEach { (asked, near) ->
-                if (asked.isAllRoundCommuter) noneNear.onList(near.cards.isEmpty())
+                when {
+                    asked.point.at == null -> noneNear.onPlaceLost()
+                    asked.isAllRoundCommuter -> noneNear.onList(near.cards.isEmpty())
+                }
             }.map { (_, near) -> near }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), NearRoutes())
 

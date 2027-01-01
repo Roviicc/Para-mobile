@@ -137,7 +137,8 @@ private fun rememberStyle(
 
 /**
  * The library says of each frame whether all that is in sight was in it. That is true of the streets
- * alone too, so it counts from when the library has taken the routes in.
+ * alone too, and with streets that failed left out. So it counts from when the library has taken the
+ * routes in, and with no tile missing.
  */
 @Composable
 private fun TellsOnceDrawn(
@@ -154,6 +155,12 @@ private fun TellsOnceDrawn(
             contents.lit.isNotEmpty() -> LIT
             else -> null
         }
+    // From before the routes are in, as the streets' tiles may fail first.
+    val missing = remember(mapView) { MissingTiles() }
+    DisposableEffect(mapView, missing) {
+        mapView.addOnTileActionListener(missing)
+        onDispose { mapView.removeOnTileActionListener(missing) }
+    }
     DisposableEffect(mapView, style, source) {
         var hasRoutes = false
         val onSource =
@@ -162,7 +169,7 @@ private fun TellsOnceDrawn(
             }
         val onFrame =
             MapView.OnDidFinishRenderingFrameListener { isWhole, _, _ ->
-                if (isWhole && hasRoutes) currentOnDrawn()
+                if (isWhole && hasRoutes && !missing.isAny) currentOnDrawn()
             }
         mapView.addOnSourceChangedListener(onSource)
         mapView.addOnDidFinishRenderingFrameListener(onFrame)

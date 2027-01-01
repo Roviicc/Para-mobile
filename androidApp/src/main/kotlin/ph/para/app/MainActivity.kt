@@ -1,6 +1,7 @@
 package ph.para.app
 
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -54,8 +55,9 @@ class MainActivity : ComponentActivity() {
         outState.putLong(LEFT_AT, sinceBoot().inWholeMilliseconds)
     }
 
-    override fun onUserInteraction() {
-        super.onUserInteraction()
-        counter.count(UsageEvent.Used)
+    /** Not onUserInteraction, which pressing Home to leave is too. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) counter.count(UsageEvent.Used)
+        return super.dispatchTouchEvent(event)
     }
 }
