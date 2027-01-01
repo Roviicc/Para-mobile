@@ -40,13 +40,13 @@ import ph.para.app.screen.Opened
 import ph.para.app.screen.Over
 import ph.para.app.screen.OverCard
 import ph.para.app.screen.glidingTo
+import ph.para.app.screen.rememberCover
 import ph.para.app.screen.rememberLocationAsk
 import ph.para.app.screen.rememberOpened
 import ph.para.app.screen.rememberSheets
 import ph.para.app.screen.shownFor
 import ph.para.app.screen.where
 import ph.para.app.search.SearchViewModel
-import ph.para.app.sheet.rememberRise
 import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.trip.rememberTrip
@@ -83,8 +83,7 @@ fun ParaApp(
     var asked by rememberSaveable { mutableStateOf<Over?>(null) }
     // Nothing to narrow until the routes are in.
     val over = asked.takeUnless { it == Over.Filter && map == null }
-    val settings = rememberRise(isOpen = over == Over.Settings)
-    val inSight = over ?: Over.Settings.takeIf { settings.isInSight }
+    val cover = rememberCover(over)
     val ask = rememberLocationAsk(location)
 
     AskedOnStart(published, priced)
@@ -126,10 +125,7 @@ fun ParaApp(
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
         },
-        over =
-            inSight?.let {
-                { isWide -> OverCard(it, filter, map, isWide, settings) { asked = null } }
-            },
+        over = cover?.let { { isWide -> OverCard(it, filter, map, isWide) { asked = null } } },
     )
 }
 
