@@ -11,7 +11,7 @@ The website's animations are the design for the app's: the same times and curves
 
 - **The settings** rise and sink as the website's Map Data Source sheet does.
 - **The two-week warning** slides in and out as the website's messages do.
-- **The offline download's bar** jumps to each new amount, with no animation. The website has no progress bar to follow.
+- **The offline download's bar** glides to each new amount, and the sheet to its new height as its rows change. Waiting for a signal stays still, with no spinner: nothing is going on. The website has no progress bar to follow.
 - **The question before the offline map is removed** fades in. Cancel comes first and Remove stands at the far end, and neither answers a double tap's second tap.
 - **The loader** stands in the middle of the part of the map in sight. The website's stands in the middle of the screen, where the app's first cards would cover it.
 

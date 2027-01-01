@@ -1,28 +1,21 @@
 package ph.para.app.offline
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,6 +27,7 @@ import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.PillButton
 import ph.para.app.design.SwitchRow
 import ph.para.app.design.fadesInWith
+import ph.para.app.design.glidesInHeight
 import ph.para.app.design.textStyle
 import ph.para.app.sheet.OverSheet
 import ph.para.app.sheet.Rise
@@ -62,51 +56,59 @@ internal fun SettingsSheet(
         rise = rise,
         foot = { if (!isWide) Box(Modifier.navigationBarsPadding()) },
     ) {
-        // In sight for as long as a tap could still spend it.
-        val canCome = state != null && state.kept == null && !state.isGone
-        val size = (state?.offer as? Offer.Map)?.bytes?.takeIf { canCome }
-        // Asked once more before the map goes.
-        var isRemoving by rememberSaveable(state?.kept?.map?.sha256) { mutableStateOf(false) }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val name = stringResource(R.string.offline_map)
-            ParaText(
-                size?.let {
-                    stringResource(
-                        R.string.offline_map_size,
-                        name,
-                        megabytes(it),
-                    )
-                } ?: name,
-                Modifier.semantics { heading() },
-                textStyle(ParaTextSizes.base, FontWeight.Medium),
-            )
-            // One line that is always here, so that TalkBack reads each change of it. How much has
-            // come is left out of it, or TalkBack would never stop.
-            val isProblem = state?.kept == null && state?.download is DownloadState.Failed
-            val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
-            ParaText(
-                standing(state, isRemoving),
-                Modifier
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .fadesInWith(isRemoving),
-                textStyle(ParaTextSizes.sm, color = color),
-            )
-            when {
-                state == null -> Unit
-                state.kept != null -> Removal(isRemoving, { isRemoving = it }, actions.onRemove)
-                else -> Downloading(state, actions)
-            }
+        Column(Modifier.glidesInHeight()) { OfflineMapRows(state, actions) }
+    }
+}
+
+@Composable
+private fun OfflineMapRows(
+    state: OfflineMapState?,
+    actions: OfflineMapActions,
+) {
+    // In sight for as long as a tap could still spend it.
+    val canCome = state != null && state.kept == null && !state.isGone
+    val size = (state?.offer as? Offer.Map)?.bytes?.takeIf { canCome }
+    // Asked once more before the map goes.
+    var isRemoving by rememberSaveable(state?.kept?.map?.sha256) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val name = stringResource(R.string.offline_map)
+        ParaText(
+            size?.let {
+                stringResource(
+                    R.string.offline_map_size,
+                    name,
+                    megabytes(it),
+                )
+            } ?: name,
+            Modifier.semantics { heading() },
+            textStyle(ParaTextSizes.base, FontWeight.Medium),
+        )
+        // One line that is always here, so that TalkBack reads each change of it. How much has
+        // come is left out of it, or TalkBack would never stop.
+        val isProblem = state?.kept == null && state?.download is DownloadState.Failed
+        val color = if (isProblem) ParaColors.contentError else ParaColors.contentQuaternary
+        ParaText(
+            standing(state, isRemoving),
+            Modifier
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .fadesInWith(isRemoving),
+            textStyle(ParaTextSizes.sm, color = color),
+        )
+        when {
+            state == null -> Unit
+            state.kept != null -> Removal(isRemoving, { isRemoving = it }, actions.onRemove)
+            else -> Downloading(state, actions)
         }
-        if (state != null && size != null) {
-            SwitchRow(
-                stringResource(R.string.offline_wifi_only),
-                isOn = state.isOnWifiOnly,
-                onToggle = { actions.onWifiOnly(!state.isOnWifiOnly) },
-            )
-        }
+    }
+    if (state != null && size != null) {
+        SwitchRow(
+            stringResource(R.string.offline_wifi_only),
+            isOn = state.isOnWifiOnly,
+            onToggle = { actions.onWifiOnly(!state.isOnWifiOnly) },
+        )
     }
 }
 
@@ -189,7 +191,7 @@ private fun Downloading(
 ) {
     when (val download = state.download) {
         is DownloadState.Running -> {
-            Progress(download.doneBytes, download.totalBytes)
+            DownloadProgress(download.doneBytes, download.totalBytes)
             CancelButton(actions.onRemove)
         }
 
@@ -214,35 +216,6 @@ private fun Downloading(
     }
 }
 
-/** How much has come, as a bar and in words. */
-@Composable
-private fun Progress(
-    doneBytes: Long,
-    totalBytes: Long,
-) {
-    // Its letters come first, and then the server says how large it is.
-    if (totalBytes <= 0) return
-    val part = doneBytes.toFloat() / totalBytes
-    val words =
-        stringResource(R.string.offline_progress, megabytes(doneBytes), megabytes(totalBytes))
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .clip(CircleShape)
-            .background(ParaColors.brandRingTrack)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f) },
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(part)
-                .fillMaxHeight()
-                .background(ParaColors.brandSurface, CircleShape),
-        )
-    }
-    ParaText(words, style = textStyle(ParaTextSizes.sm, color = ParaColors.contentQuaternary))
-}
-
 @Composable
 private fun CancelButton(onCancel: () -> Unit) =
     PillButton(stringResource(R.string.cancel), onCancel, isSmall = true)
@@ -250,7 +223,7 @@ private fun CancelButton(onCancel: () -> Unit) =
 private const val BYTES_PER_MB = 1_000_000.0
 
 /** As Android counts storage, a thousand to a thousand. */
-private fun megabytes(bytes: Long): Int = (bytes / BYTES_PER_MB).roundToInt()
+internal fun megabytes(bytes: Long): Int = (bytes / BYTES_PER_MB).roundToInt()
 
 private fun dayOf(builtAt: Instant): String =
     DateTimeFormatter
