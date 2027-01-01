@@ -55,8 +55,17 @@ internal class Refusals(
         retryAfter: String?,
     ) = until.update { it + (url to time.markNow() + waitAfterRefusal(retryAfter)) }
 
-    /** The address was asked and not refused, whatever came of it. */
-    fun remove(url: String) = until.update { it - url }
+    /** The refusal that stands, to be handed to [remove]. */
+    fun of(url: String): TimeMark? = until.value[url]
+
+    /**
+     * The address was asked and not refused, whatever came of it. Only the refusal that stood when
+     * it was asked is over: another asking at the same time may have been refused since.
+     */
+    fun remove(
+        url: String,
+        refusal: TimeMark?,
+    ) = until.update { if (it[url] == refusal) it - url else it }
 
     /**
      * How long there is still to wait, nought once the address may be asked again. Null when the

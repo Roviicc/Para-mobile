@@ -90,12 +90,13 @@ internal class MapFiles(
         kept: Kept<T>?,
         read: (JsonObject) -> T,
     ): Answer<T> {
+        val before = refusals.of(url)
         val wait = refusedFor(url)
         return if (wait != null && wait.isPositive()) {
             refused(url, wait)
         } else {
             attempt { request(url, kept?.etag) }
-                .also { refusals.remove(url) }
+                .also { refusals.remove(url, before) }
                 .map { answerFrom(it, url, kept, read) }
                 .getOrElse { Answer.None("$url did not answer", it) }
         }
