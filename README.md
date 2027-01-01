@@ -4,6 +4,68 @@
 
 The website, the studio where routes are drawn, and the nightly publish live in [ParaOrg/Para](https://github.com/ParaOrg/Para). The apps read only the published map and the tiles, from `para.ph` and `tiles.para.ph`. Once a day they send Para a few anonymous numbers about how the app was used, such as how many trips were looked up, and never a location, a route, a place or a typed word ([Para's ADR 0024](https://github.com/ParaOrg/Para/blob/staging/docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). A commuter's location stays on the phone. [ADR 0001](docs/adr/0001-the-apps-are-native-on-a-shared-kotlin-core.md) says why the apps are built this way.
 
+## What the first release does
+
+The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-release-is-the-commuter-map-only.md)). **Being built** marks what is part of it and not on `main` yet.
+
+### Finding your way
+
+- The map of Metro Manila's routes, coloured by mode, on Para's own tiles.
+- Search for a route, a hintuan or a station.
+- The routes near you, or near the middle of the map once you move it. Tap a line to list the routes there.
+- A filter by mode.
+- "Where am I": a live dot that breathes, looks about, has moods and feels taps. A ghost flies out of it when you move the map.
+- Your location never leaves the phone.
+
+### Trips
+
+- A trip card: where to ride, where to get off, and the route on the map with pins and the names of its ends.
+- Hintuans with their names.
+- Fares from Para's fares file: jeepneys and the EDSA Carousel by distance; LRT-1, LRT-2 and MRT-3 by station. The ferry is free. Other rides have no fare yet.
+- Signboard pictures.
+
+### With a weak signal or none
+
+- What you have looked at on the map is kept by itself, up to 100 MB.
+- All of Metro Manila can be downloaded, about 80 MB, on Wi-Fi unless you choose otherwise.
+- A daily check for new routes and fares, and a warning when the map is over two weeks old.
+- A message when Para's server is too busy.
+
+### Feel
+
+- The website's animations, still when the phone's animations are removed.
+- TalkBack.
+- Layouts for phones and tablets.
+- Touch feedback, which follows the phone's setting. **Being built.**
+- More motion, such as pulling Settings down to close it. **Being built.**
+
+### Settings and credits
+
+- The offline map, and whether it downloads on Wi-Fi only.
+- Credits for OpenStreetMap, OpenMapTiles and Para, on the map.
+- A switch for the usage counts. **Being built.**
+- The OpenStreetMap and Para licences in Settings. **Being built.**
+
+### Privacy
+
+- No account and no sign-in.
+- Only anonymous daily counts of how the app was used. The switch to turn them off is **being built**.
+
+### Later, not in the first release
+
+- Contribute in the app: accounts and ride recording, together.
+- Saved routes across phones, if people ask.
+- The compass: the dot's beam, and eyes that look the way you face.
+- The iPhone app.
+- A reminder to get off, and a countdown, for trips with more than one ride.
+
+### Never
+
+- Ads.
+- Tracking.
+- Google data.
+- Nothing you type or search leaves the phone.
+
 ## Where things are
 
 | Folder | What it holds |
