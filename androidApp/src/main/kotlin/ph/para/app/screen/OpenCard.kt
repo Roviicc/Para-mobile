@@ -10,18 +10,27 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
+import ph.para.app.design.ParaText
+import ph.para.app.design.ParaTextSizes
+import ph.para.app.design.textStyle
 import ph.para.app.explore.DonationCard
 import ph.para.app.explore.WaysToExplore
 import ph.para.app.near.NearRoutes
-import ph.para.app.placeholder.PlaceholderRoute
 import ph.para.app.sheet.CardSheet
 import ph.para.app.sheet.SheetState
 import ph.para.app.shell.Destination
 import ph.para.app.shell.ShellViewModel
+import ph.para.app.trip.OpenTrip
+import ph.para.app.trip.TripBody
 import ph.para.shared.domain.NearWayRow
 import ph.para.shared.model.Direction
 
@@ -29,6 +38,7 @@ import ph.para.shared.model.Direction
 @Composable
 internal fun OpenCard(
     opened: Opened,
+    trip: OpenTrip?,
     near: NearRoutes,
     sheets: Sheets,
     isDocked: Boolean,
@@ -52,14 +62,50 @@ internal fun OpenCard(
         }
 
         is Destination.Route -> {
-            CardSheet(stringResource(R.string.app_name), isDocked, sheets.route) { room ->
-                if (!opened.isMapHere) return@CardSheet
-                PlaceholderRoute(
-                    direction = opened.direction,
-                    line = opened.line,
-                    onBack = shell::back,
-                    onTryAgain = shell::retryLine,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(room.listEnd),
+            TripSheet(opened, trip, sheets.route, isDocked, shell)
+        }
+    }
+}
+
+@Composable
+private fun TripSheet(
+    opened: Opened,
+    trip: OpenTrip?,
+    sheet: SheetState,
+    isDocked: Boolean,
+    shell: ShellViewModel,
+) {
+    // The trip before stays until the next is worked out, and TalkBack's place on the card with it.
+    var last by remember { mutableStateOf<OpenTrip?>(null) }
+    if (trip != null) last = trip
+    val shown = last.takeIf { opened.direction != null }
+    var isDiscounted by rememberSaveable { mutableStateOf(false) }
+    val title =
+        shown?.card?.let { card ->
+            card.loopName?.let { stringResource(R.string.trip_loop_title, it) }
+                ?: stringResource(R.string.trip_title, card.from, card.to)
+        } ?: stringResource(R.string.trip_loading)
+    CardSheet(title, isDocked, sheet) { room ->
+        when {
+            shown != null -> {
+                TripBody(
+                    trip = shown.card,
+                    isDiscounted = isDiscounted,
+                    onDiscounted = { isDiscounted = it },
+                    listEnd = room.listEnd,
+                    onSwitch = {
+                        shown.card.otherWay?.let { shell.turnTo(Destination.Route(it.id)) }
+                    },
+                    onOther = { shell.open(Destination.Route(it.id)) },
+                )
+            }
+
+            opened.isMapHere -> {
+                val isGone = opened.direction == null
+                ParaText(
+                    stringResource(if (isGone) R.string.trip_gone else R.string.trip_loading),
+                    Modifier.padding(16.dp),
+                    textStyle(ParaTextSizes.base),
                 )
             }
         }

@@ -45,3 +45,22 @@ internal fun boundName(bound: Bound): String =
             Bound.Westbound -> R.string.westbound
         },
     )
+
+/** What is ridden, as a trip says it: a train's line in full. */
+@Composable
+internal fun transportMode(vehicle: Vehicle): String =
+    when (vehicle) {
+        Vehicle.Lrt1 -> stringResource(R.string.vehicle_lrt_line_1)
+
+        Vehicle.Lrt2 -> stringResource(R.string.vehicle_lrt_line_2)
+
+        Vehicle.Mrt3 -> stringResource(R.string.vehicle_mrt_line_3)
+
+        Vehicle.Jeepney,
+        Vehicle.EJeep,
+        Vehicle.Bus,
+        Vehicle.Ferry,
+        Vehicle.UvExpress,
+        Vehicle.EdsaCarousel,
+        -> badgeName(vehicle)
+    }

@@ -73,7 +73,7 @@ class LocationViewModelTest {
             assertEquals(LocationState.At(CUBAO, accuracyM = 8f), viewModel.state.value)
             assertTrue(viewModel.isFollowing.value)
 
-            viewModel.onMapMoveByHand()
+            viewModel.letGo()
             assertFalse(viewModel.isFollowing.value)
             assertEquals(LocationState.At(CUBAO, accuracyM = 8f), viewModel.state.value)
         }

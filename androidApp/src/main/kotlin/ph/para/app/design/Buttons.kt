@@ -4,8 +4,10 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,6 +37,7 @@ internal fun PillButton(
     voice: ButtonVoice = ButtonVoice.Secondary,
     isSmall: Boolean = false,
     isEnabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
 ) {
     val room =
         if (isSmall) {
@@ -44,11 +47,14 @@ internal fun PillButton(
         }
     val size = if (isSmall) ParaTextSizes.sm else ParaTextSizes.base
     Pressable(onClick, voice, modifier, isEnabled) {
-        ParaText(
-            text,
+        Row(
             Modifier.padding(room),
-            textStyle(size, FontWeight.Medium, color = voice.words),
-        )
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ParaText(text, style = textStyle(size, FontWeight.Medium, color = voice.words))
+            icon?.let { Icon(it, 20.dp, voice.words) }
+        }
     }
 }
 
@@ -59,12 +65,14 @@ internal fun RoundButton(
     size: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Pressable(
         onClick = onClick,
         voice = ButtonVoice.Secondary,
         modifier = modifier.semantics { contentDescription = name },
+        isEnabled = isEnabled,
     ) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) { content() }
     }
@@ -78,8 +86,11 @@ internal fun RoundIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
     iconSize: Dp = 28.dp,
+    isEnabled: Boolean = true,
 ) {
-    RoundButton(name, size, onClick, modifier) { Icon(icon, iconSize, ParaColors.contentPrimary) }
+    RoundButton(name, size, onClick, modifier, isEnabled) {
+        Icon(icon, iconSize, ParaColors.contentPrimary)
+    }
 }
 
 @Composable

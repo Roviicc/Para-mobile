@@ -13,6 +13,7 @@ import ph.para.app.location.LocationState
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
+import ph.para.app.map.Framing
 import ph.para.app.map.ListedLook
 import ph.para.app.map.LitRoute
 import ph.para.app.map.MapCamera
@@ -22,6 +23,8 @@ import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
 import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
+import ph.para.app.trip.OpenTrip
+import ph.para.app.trip.tripMarks
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.busiestHotspot
 import ph.para.shared.domain.compassWay
@@ -46,6 +49,8 @@ internal fun MapPane(
     camera: MapCameraViewModel,
     location: LocationViewModel,
     near: NearViewModel,
+    trip: OpenTrip?,
+    framing: Framing,
     onTap: (List<Direction>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -58,12 +63,23 @@ internal fun MapPane(
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
+    LaunchedEffect(framing.asked) {
+        // The map stays on what was framed when the commuter moves.
+        if (framing.asked > 0) location.letGo()
+    }
+    LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
         contents =
             mapContents(map, opened.direction, opened.listed, picks)
-                .copy(landmarks = landmarks, commuter = whereabouts.where()),
+                .copy(
+                    landmarks = landmarks,
+                    marks = tripMarks(trip),
+                    frame = trip?.line.orEmpty(),
+                    framed = framing.asked,
+                    commuter = whereabouts.where(),
+                ),
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
@@ -72,8 +88,9 @@ internal fun MapPane(
             near.onMapRest(middleInSight)
         },
         onMoveByHand = {
-            location.onMapMoveByHand()
+            location.letGo()
             near.onMapMoveByHand()
+            framing.leave()
         },
         // An open trip is alone on the map, so no tap there is on another route.
         onTap = { ids ->

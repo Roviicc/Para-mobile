@@ -202,3 +202,18 @@ internal fun lookOf(livery: Livery): LiveryLook =
         Livery.Ferry -> ferry
         Livery.EdsaCarousel -> carousel
     }
+
+/** A trip's rail: its card's fill, and near-black for the two liveries too light to read as one. */
+internal fun railOf(livery: Livery): Color =
+    when (livery) {
+        Livery.UvExpress, Livery.EJeep -> ParaColors.textPrimary
+
+        Livery.Jeep,
+        Livery.Bus,
+        Livery.LightRailWayOne,
+        Livery.LightRailWayTwo,
+        Livery.MetroRailWayThree,
+        Livery.Ferry,
+        Livery.EdsaCarousel,
+        -> lookOf(livery).list.rest
+    }
