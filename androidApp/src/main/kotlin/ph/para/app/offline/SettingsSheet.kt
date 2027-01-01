@@ -25,12 +25,13 @@ import ph.para.app.design.ParaColors
 import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.PillButton
-import ph.para.app.design.SwitchRow
+import ph.para.app.design.SwitchBox
 import ph.para.app.design.fadesInWith
 import ph.para.app.design.glidesInHeight
 import ph.para.app.design.textStyle
 import ph.para.app.sheet.OverSheet
 import ph.para.app.sheet.Rise
+import ph.para.app.usage.UsageSwitchBox
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -38,11 +39,20 @@ import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
-/** The app's settings: the map for use with no signal. */
+/** Where a grey box stands among the rows: 16 under what is over it, as in the owner's design. */
+private val BoxPlace = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+
+/**
+ * The app's settings: the map for use with no signal, and the usage counts.
+ *
+ * @param isCounting whether the usage counts are on. Null until that is known.
+ */
 @Composable
 internal fun SettingsSheet(
     state: OfflineMapState?,
     actions: OfflineMapActions,
+    isCounting: Boolean?,
+    onCounting: (Boolean) -> Unit,
     isWide: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -57,6 +67,7 @@ internal fun SettingsSheet(
         foot = { if (!isWide) Box(Modifier.navigationBarsPadding()) },
     ) {
         Column(Modifier.glidesInHeight()) { OfflineMapRows(state, actions) }
+        isCounting?.let { UsageSwitchBox(it, onCounting, BoxPlace) }
     }
 }
 
@@ -105,10 +116,11 @@ private fun OfflineMapRows(
         }
     }
     if (state != null && size != null) {
-        SwitchRow(
+        SwitchBox(
             stringResource(R.string.offline_wifi_only),
             isOn = state.isOnWifiOnly,
             onToggle = { actions.onWifiOnly(!state.isOnWifiOnly) },
+            BoxPlace,
         )
     }
 }
