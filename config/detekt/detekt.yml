@@ -4,6 +4,8 @@ complexity:
     # State comes into a composable as parameters, and events go out as callbacks.
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
+    # Counted where the interface declares them, and not again in each class that has to have them.
+    ignoreOverridden: true
     # detekt's own list of test folders, which doesn't know androidHostTest.
     excludes: ['**/*Test/**', '**/test/**']
 

@@ -34,12 +34,7 @@ public class BasemapSource(
      */
     public suspend fun style(style: BasemapStyle): JsonObject =
         withContext(dispatcher) {
-            files.latest(PublishedMapAddresses.styleUrl(style)) { file ->
-                if (file["layers"] !is JsonArray || file["sources"] !is JsonObject) {
-                    throw UnreadableFileException("The basemap's style can't be read")
-                }
-                file
-            }
+            files.latest(PublishedMapAddresses.styleUrl(style), ::readStyle)
         }
 
     /**
@@ -52,4 +47,11 @@ public class BasemapSource(
         withContext(dispatcher) {
             files.latest(PublishedMapAddresses.LANDMARKS_URL, ::readMapLandmarks)
         }
+}
+
+internal fun readStyle(file: JsonObject): JsonObject {
+    if (file["layers"] !is JsonArray || file["sources"] !is JsonObject) {
+        throw UnreadableFileException("The basemap's style can't be read")
+    }
+    return file
 }

@@ -28,6 +28,13 @@ public object PublishedMapAddresses {
     public fun lineUrl(directionId: String): String =
         "$SITE/data/lines/${directionId.encodeURLPathPart()}.json"
 
+    /** What the offline map is now: its file, how large that is, and its checksum. */
+    public const val OFFLINE_MAP_URL: String = "$TILES/offline/v1/metro-manila.json"
+
+    /** The offline map itself, by the name its description gives. */
+    public fun offlineMapFileUrl(file: String): String =
+        "$TILES/offline/v1/${file.encodeURLPathPart()}"
+
     /** One signboard's picture, by the file name a direction gives it. */
     public fun signboardUrl(name: String): String =
         "$SITE/data/signboards/${name.encodeURLPathPart()}"

@@ -44,11 +44,13 @@ internal sealed interface Answer<out T> {
      * No network, a server's error, a page in place of the file, or a server asked too often.
      *
      * @property askAgainIn how long a server that refused is left alone. Null when none did.
+     * @property isMissing the server says that it has no such file.
      */
     class None(
         val reason: String,
         val cause: Throwable? = null,
         val askAgainIn: Duration? = null,
+        val isMissing: Boolean = false,
     ) : Answer<Nothing> {
         /** Asking again can't help: only an update of the app reads the file. */
         val isForANewerApp: Boolean get() = cause is MapTooNewException
@@ -61,7 +63,8 @@ internal class MapFiles(
     private val store: MapFileStore,
     time: TimeSource,
 ) {
-    private val refusals = Refusals(time)
+    /** Shared with whoever asks the same servers for a file that is not kept here. */
+    val refusals = Refusals(time)
 
     /**
      * How long a file is not to be asked for, as its server refused the last asking: nought once
@@ -128,7 +131,10 @@ internal class MapFiles(
             }
 
             else -> {
-                Answer.None("$url answered ${response.status}")
+                Answer.None(
+                    "$url answered ${response.status}",
+                    isMissing = response.status == HttpStatusCode.NotFound,
+                )
             }
         }
 
@@ -262,4 +268,4 @@ internal suspend fun <T> attempt(block: suspend () -> T): Result<T> =
     }
 
 internal fun unavailable(answer: Answer.None) =
-    FileUnavailableException(answer.reason, answer.cause, answer.askAgainIn)
+    FileUnavailableException(answer.reason, answer.cause, answer.askAgainIn, answer.isMissing)

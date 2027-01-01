@@ -45,11 +45,13 @@ public data class LoadedMap(
  *
  * @property askAgainIn how long its server is to be left alone, as it was asked for too much. Asking
  *   sooner sends nothing. Null when the server did not say so.
+ * @property isMissing the server answered, and has no such file.
  */
 public class FileUnavailableException(
     message: String,
     cause: Throwable? = null,
     public val askAgainIn: Duration? = null,
+    public val isMissing: Boolean = false,
 ) : Exception(message, cause)
 
 /**
