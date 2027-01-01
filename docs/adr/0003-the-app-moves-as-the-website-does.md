@@ -1,0 +1,26 @@
+---
+status: accepted
+date: 2027-01-01
+---
+
+# The app moves as the website does
+
+The website's animations are the design for the app's: the same times and curves, from `design-tokens/` where the website has a token, and from its own CSS and code where it has none. The owner approved the answers below on 2027-01-01, for what the website doesn't have or the app does otherwise.
+
+## Where the app has something of its own
+
+- **The settings** rise and sink as the website's Map Data Source sheet does.
+- **The two-week warning** slides in and out as the website's messages do.
+- **The offline download's bar** jumps to each new amount, with no animation. The website has no progress bar to follow.
+- **The loader** stands in the middle of the part of the map in sight. The website's stands in the middle of the screen, where the app's first cards would cover it.
+
+## What follows
+
+- Something new in the app takes the motion of the nearest thing on the website. Where nothing is near, the owner is asked.
+- With the phone's animations turned off, everything goes to the same end with no way there, as the website does for `prefers-reduced-motion`.
+
+## Left for later
+
+- **The compass, a ticket of its own.** The website draws a beam from the commuter's dot the way the phone faces, and turns the dot's eyes that way (`src/features/locator/` in Para: `use-compass.ts`, `locator-indicator-overlay.tsx`, `dot-gaze.ts`). The app reads no compass, so its dot has no beam, and its eyes look about or at what was just picked. Like the commuter's place, the heading would stay on the phone.
+- **When the cards stand at the side.** The app puts them there from 768 dp wide, and the website from 1024 px. It stays so for now.
+- **A test on a cheap phone, before any release.** The motion has only run on an emulator too slow to show whether it is smooth, or what it costs the battery.

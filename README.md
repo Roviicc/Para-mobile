@@ -48,6 +48,7 @@ A debug build counts on the phone and sends nothing. To try the sending, give it
 
 - **The app ID, `ph.para.app`.** It is final only at the first upload to Google Play, and can never change after that.
 - **The oldest Android version, 8.0 (`minSdk` 26).** The owner has not chosen it yet.
+- **How smooth it is on a cheap phone.** It is tested on one before any release. [ADR 0003](docs/adr/0003-the-app-moves-as-the-website-does.md) says why, and what else is left for later.
 
 ## Working on it
 
