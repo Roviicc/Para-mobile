@@ -14,8 +14,10 @@ sealed interface LocationState {
 
     data object Looking : LocationState
 
+    /** @property accuracyM how far off the point may be, in metres: kilometres when told roughly. */
     data class At(
         val point: LngLat,
+        val accuracyM: Float,
     ) : LocationState {
         /** Without the point, so that no log or crash report carries it. */
         override fun toString(): String = "At"

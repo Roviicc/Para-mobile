@@ -19,11 +19,13 @@
     <string name="map_too_new">This map needs a newer Para. Update the app.</string>
     <string name="map_unreadable">The published map could not be read. Try again later.</string>
     <string name="try_again">Try again</string>
+    <string name="route_ends">%1$s → %2$s</string>
     <string name="back_to_routes">Back to all routes</string>
     <string name="route_gone">This route is no longer on the map.</string>
     <string name="line_loading">Loading the whole line…</string>
     <string name="line_none">This route has no line yet.</string>
-    <string name="line_failed">The whole line could not load. The map shows a simpler one.</string>
+    <string name="try_line_again">Try the line again</string>
+    <string name="line_failed">The whole line could not load.</string>
     <string name="where_am_i">Where am I</string>
     <string name="location_looking">Looking for where you are…</string>
     <string name="location_at">The dot on the map is where you are. It stays on this phone.</string>

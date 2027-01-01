@@ -1,13 +1,9 @@
 package ph.para.app.placeholder
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import ph.para.app.R
 import ph.para.app.location.LocationState
 
@@ -19,10 +15,7 @@ internal fun PlaceholderLocation(
 ) {
     Column(modifier) {
         PlaceholderButton(stringResource(R.string.where_am_i), onLocate)
-        // Read out when it changes, as nothing else tells TalkBack that it did.
-        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-            locationWords(state)?.let { BasicText(it) }
-        }
+        locationWords(state)?.let { AnnouncedText(it) }
     }
 }
 

@@ -68,14 +68,14 @@ class LocationViewModelTest {
             assertTrue(viewModel.locate())
             runCurrent()
             assertEquals(LocationState.Looking, viewModel.state.value)
-            phone.says.emit(LocationUpdate.At(CUBAO))
+            phone.says.emit(LocationUpdate.At(CUBAO, accuracyM = 8f))
             runCurrent()
-            assertEquals(LocationState.At(CUBAO), viewModel.state.value)
+            assertEquals(LocationState.At(CUBAO, accuracyM = 8f), viewModel.state.value)
             assertTrue(viewModel.isFollowing.value)
 
             viewModel.onMapMoveByHand()
             assertFalse(viewModel.isFollowing.value)
-            assertEquals(LocationState.At(CUBAO), viewModel.state.value)
+            assertEquals(LocationState.At(CUBAO, accuracyM = 8f), viewModel.state.value)
         }
 
     @Test
@@ -97,6 +97,22 @@ class LocationViewModelTest {
         }
 
     @Test
+    fun aYesInThePhonesSettingsTakesBackTheWordsOfTheNo() =
+        test {
+            val phone = FakePhone(hasPermission = false)
+            val viewModel = LocationViewModel(phone)
+            val screen = show(viewModel)
+            viewModel.onPermissionAnswer()
+            runCurrent()
+            screen.cancel()
+            runCurrent()
+            phone.hasPermission = true
+            show(viewModel)
+            assertEquals(LocationState.NotAsked, viewModel.state.value)
+            assertFalse(phone.isRead)
+        }
+
+    @Test
     fun aPhoneWithLocationOffSaysSo() =
         test {
             val phone = FakePhone(hasPermission = true)
@@ -107,6 +123,9 @@ class LocationViewModelTest {
             phone.says.emit(LocationUpdate.TurnedOff)
             runCurrent()
             assertEquals(LocationState.TurnedOff, viewModel.state.value)
+            phone.says.emit(LocationUpdate.TurnedOn)
+            runCurrent()
+            assertEquals(LocationState.Looking, viewModel.state.value)
         }
 
     @Test
@@ -125,7 +144,7 @@ class LocationViewModelTest {
 
     @Test
     fun aPointIsInNoText() {
-        assertFalse("121" in LocationState.At(CUBAO).toString())
-        assertFalse("121" in LocationUpdate.At(CUBAO).toString())
+        assertFalse("121" in LocationState.At(CUBAO, accuracyM = 8f).toString())
+        assertFalse("121" in LocationUpdate.At(CUBAO, accuracyM = 8f).toString())
     }
 }

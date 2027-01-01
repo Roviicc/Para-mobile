@@ -1,16 +1,19 @@
 package ph.para.app.location
 
-import android.Manifest
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.RequiresPermission
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -31,10 +34,9 @@ class PhoneLocationSource(
 ) : LocationSource {
     private val manager = context.getSystemService(LocationManager::class.java)
 
-    override fun isAllowed(): Boolean =
-        isGranted(Manifest.permission.ACCESS_COARSE_LOCATION) || isExactAllowed()
+    override fun isAllowed(): Boolean = isGranted(ACCESS_COARSE_LOCATION) || isExactAllowed()
 
-    private fun isExactAllowed() = isGranted(Manifest.permission.ACCESS_FINE_LOCATION)
+    private fun isExactAllowed() = isGranted(ACCESS_FINE_LOCATION)
 
     private fun isGranted(permission: String) =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -45,25 +47,33 @@ class PhoneLocationSource(
             check(isAllowed()) { "The commuter has not let the app read the location" }
             val providers = providers()
             var last: Fix? = null
+            var isTurnedOff = false
 
             fun tellIfTurnedOff() {
-                if (providers.any(manager::isProviderEnabled)) return
+                if (isTurnedOff || providers.any(manager::isProviderEnabled)) return
+                isTurnedOff = true
                 last = null
                 trySend(LocationUpdate.TurnedOff)
+            }
+
+            fun tellIfTurnedOn() {
+                if (!isTurnedOff) return
+                isTurnedOff = false
+                trySend(LocationUpdate.TurnedOn)
             }
 
             fun take(location: Location) {
                 val fix = location.toFix()
                 if (!fix.replaces(last)) return
                 last = fix
-                trySend(LocationUpdate.At(fix.point))
+                trySend(LocationUpdate.At(fix.point, fix.accuracyM))
             }
 
             val listener =
                 object : LocationListener {
                     override fun onLocationChanged(location: Location) = take(location)
 
-                    override fun onProviderEnabled(provider: String) = Unit
+                    override fun onProviderEnabled(provider: String) = tellIfTurnedOn()
 
                     override fun onProviderDisabled(provider: String) = tellIfTurnedOff()
 
@@ -82,16 +92,28 @@ class PhoneLocationSource(
                 .minByOrNull { it.accuracy }
                 ?.let(::take)
             for (provider in providers) {
-                manager.requestLocationUpdates(
-                    provider,
-                    EVERY_MS,
-                    0f,
-                    listener,
-                    Looper.getMainLooper(),
-                )
+                manager.ask(provider, listener)
             }
             awaitClose { manager.removeUpdates(listener) }
         }.conflate()
+
+    @RequiresPermission(anyOf = [ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION])
+    private fun LocationManager.ask(
+        provider: String,
+        listener: LocationListener,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Said outright: by default the joined provider saves power and may leave satellites off.
+            val request =
+                LocationRequest
+                    .Builder(EVERY_MS)
+                    .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                    .build()
+            requestLocationUpdates(provider, request, context.mainExecutor, listener)
+        } else {
+            requestLocationUpdates(provider, EVERY_MS, 0f, listener, Looper.getMainLooper())
+        }
+    }
 
     /** From Android 12 the phone joins them itself. Before that, satellites and towers apart. */
     private fun providers(): List<String> {
@@ -113,7 +135,9 @@ private fun sinceStart(): Duration = SystemClock.elapsedRealtimeNanos().nanoseco
 
 private fun Location.toFix() =
     Fix(
+        provider = provider.orEmpty(),
         point = LngLat(lng = longitude, lat = latitude),
-        accuracyM = accuracy,
+        // One that doesn't say may be anywhere, and reads as nought.
+        accuracyM = if (hasAccuracy()) accuracy else Float.MAX_VALUE,
         at = elapsedRealtimeNanos.nanoseconds,
     )

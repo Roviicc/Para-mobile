@@ -7,7 +7,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -28,4 +31,13 @@ internal fun PlaceholderButton(
     ) {
         BasicText(text, style = TextStyle(textDecoration = TextDecoration.Underline))
     }
+}
+
+/** Words that TalkBack reads out when they change, as nothing else tells it that they did. */
+@Composable
+internal fun AnnouncedText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    BasicText(text, modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

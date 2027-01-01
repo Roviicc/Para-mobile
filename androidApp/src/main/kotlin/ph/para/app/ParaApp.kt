@@ -4,7 +4,7 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,15 +20,13 @@ import ph.para.app.map.MapCameraViewModel
 import ph.para.app.map.ParaMap
 import ph.para.app.placeholder.PlaceholderLocation
 import ph.para.app.placeholder.PlaceholderRoute
+import ph.para.app.placeholder.PlaceholderRoutes
 import ph.para.app.placeholder.PlaceholderScreen
-import ph.para.app.placeholder.placeholderRoutes
 import ph.para.app.published.MapState
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.shell.Destination
-import ph.para.app.shell.LineState
 import ph.para.app.shell.ShellViewModel
-import ph.para.shared.model.Line
-import ph.para.shared.model.PublishedMap
+import ph.para.app.shell.litLine
 
 /** Both, so that Android 12 and newer let the commuter choose to say only roughly. */
 private val LOCATION_PERMISSIONS =
@@ -53,18 +51,18 @@ fun ParaApp(
     val whereabouts by location.state.collectAsStateWithLifecycle()
     val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
     var isBasemapMissing by remember { mutableStateOf(false) }
+    // Here and not in the list, so that Back finds it where the commuter left it.
+    val routesList = rememberLazyListState()
     val map = (state as? MapState.Ready)?.map
+    val openRoute = (destination as? Destination.Route)?.directionId
+    val openDirection = map?.directions?.find { it.id == openRoute }
 
     LifecycleStartEffect(published) {
         published.refresh()
         onStopOrDispose {}
     }
-    BackHandler(enabled = destination != Destination.Routes, onBack = shell::back)
-
-    val askPermission =
-        rememberLauncherForActivityResult(RequestMultiplePermissions()) {
-            location.onPermissionAnswer()
-        }
+    // With no map nothing is drawn over it, so there is nothing for Back to close.
+    BackHandler(enabled = map != null && openRoute != null, onBack = shell::back)
 
     PlaceholderScreen(
         state = state,
@@ -74,9 +72,9 @@ fun ParaApp(
         map = { mapModifier ->
             ParaMap(
                 routes = map?.directions.orEmpty(),
-                lit = litLine(map, destination, line),
                 commuterAt = (whereabouts as? LocationState.At)?.point,
                 isFollowing = isFollowing,
+                lit = litLine(openDirection, line),
                 opensAt = camera,
                 onCameraRest = mapCamera::onCameraRest,
                 onMoveByHand = location::onMapMoveByHand,
@@ -84,48 +82,43 @@ fun ParaApp(
                 modifier = mapModifier,
             )
         },
-        location = {
-            PlaceholderLocation(
-                state = whereabouts,
-                onLocate = { if (!location.locate()) askPermission.launch(LOCATION_PERMISSIONS) },
-            )
+        location = { WhereAmI(location) },
+        open = { loaded, openModifier ->
+            // One branch for each destination. Ticket 05's screens take their places here.
+            when (destination) {
+                Destination.Routes -> {
+                    PlaceholderRoutes(
+                        directions = loaded.directions,
+                        listState = routesList,
+                        onRouteOpen = { shell.open(Destination.Route(it.id)) },
+                        modifier = openModifier,
+                    )
+                }
+
+                is Destination.Route -> {
+                    PlaceholderRoute(
+                        direction = openDirection,
+                        line = line,
+                        onBack = shell::back,
+                        onTryAgain = shell::retryLine,
+                        modifier = openModifier,
+                    )
+                }
+            }
         },
-        open = { loaded -> placeholderOf(destination, loaded, line, shell) },
     )
 }
 
-/** One branch for each destination. Ticket 05's screens take their places here. */
-private fun LazyListScope.placeholderOf(
-    destination: Destination,
-    map: PublishedMap,
-    line: LineState,
-    shell: ShellViewModel,
-) {
-    when (destination) {
-        Destination.Routes -> {
-            placeholderRoutes(map.directions) { shell.open(Destination.Route(it.id)) }
+@Composable
+private fun WhereAmI(location: LocationViewModel) {
+    val state by location.state.collectAsStateWithLifecycle()
+    val askPermission =
+        rememberLauncherForActivityResult(RequestMultiplePermissions()) { answers ->
+            // None when Android cut the question short: the commuter has not said no.
+            if (answers.isNotEmpty()) location.onPermissionAnswer()
         }
-
-        is Destination.Route -> {
-            item {
-                PlaceholderRoute(
-                    direction = map.directions.find { it.id == destination.directionId },
-                    line = line,
-                    onBack = shell::back,
-                    onTryAgain = shell::retryLine,
-                )
-            }
-        }
-    }
-}
-
-/** The open route's full line once it is read, and its overview until then. */
-private fun litLine(
-    map: PublishedMap?,
-    destination: Destination,
-    line: LineState,
-): Line? {
-    if (destination !is Destination.Route) return null
-    val direction = map?.directions?.find { it.id == destination.directionId }
-    return (line as? LineState.Ready)?.line ?: direction?.line
+    PlaceholderLocation(
+        state = state,
+        onLocate = { if (!location.locate()) askPermission.launch(LOCATION_PERMISSIONS) },
+    )
 }

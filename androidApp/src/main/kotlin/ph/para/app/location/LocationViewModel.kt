@@ -54,6 +54,7 @@ class LocationViewModel(
         mutableIsFollowing.value = false
     }
 
+    /** Worked out again each time the app comes back to the screen. */
     private fun stateWhen(asked: Asked): Flow<LocationState> =
         when (asked) {
             Asked.NotYet -> {
@@ -61,17 +62,23 @@ class LocationViewModel(
             }
 
             Asked.Refused -> {
-                flowOf(LocationState.Refused)
+                // They may have allowed it in the phone's settings since, and come back.
+                flowOf(if (source.isAllowed()) LocationState.NotAsked else LocationState.Refused)
             }
 
             Asked.Allowed -> {
-                source.updates().map(::stateOf).onStart { emit(LocationState.Looking) }
+                if (source.isAllowed()) {
+                    source.updates().map(::stateOf).onStart { emit(LocationState.Looking) }
+                } else {
+                    flowOf(LocationState.Refused)
+                }
             }
         }
 
     private fun stateOf(update: LocationUpdate): LocationState =
         when (update) {
-            is LocationUpdate.At -> LocationState.At(update.point)
+            is LocationUpdate.At -> LocationState.At(update.point, update.accuracyM)
             LocationUpdate.TurnedOff -> LocationState.TurnedOff
+            LocationUpdate.TurnedOn -> LocationState.Looking
         }
 }
