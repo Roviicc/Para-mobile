@@ -43,13 +43,13 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 
 - The offline map, and whether it downloads on Wi-Fi only.
 - Credits for OpenStreetMap, OpenMapTiles and Para, on the map.
-- A switch for the usage counts. **Being built.**
+- A switch for the usage counts.
 - The OpenStreetMap and Para licences in Settings. **Being built.**
 
 ### Privacy
 
 - No account and no sign-in.
-- Only anonymous daily counts of how the app was used. The switch to turn them off is **being built**.
+- Only anonymous daily counts of how the app was used. A switch turns them off.
 
 ### Later, not in the first release
 
