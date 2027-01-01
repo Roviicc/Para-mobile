@@ -334,7 +334,8 @@ private fun KeptOn(
         mapView.getMapAsync {
             val kept = zoom ?: it.zoomToCommuter().also { chosen -> zoom = chosen }
             val roomPx = room.toPixels(density)
-            if (isOnWay && it.isOn(commuterAt, kept, roomPx)) return@getMapAsync
+            val isThere = !follow.isAppMoving && it.isOn(commuterAt, kept, roomPx)
+            if (isOnWay && isThere) return@getMapAsync
             // A sheet may take over from it, but not from the flight that was asked for, which a fix
             // on the way only turns.
             val onEnd = follow.onAppMove(isFlight = !isOnWay || follow.isInFlight)

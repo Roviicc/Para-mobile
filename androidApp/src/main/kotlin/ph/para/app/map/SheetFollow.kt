@@ -70,6 +70,11 @@ private class OpenedSheets {
     }
 }
 
+/** A move that the app makes, until it is over. */
+private class AppMove(
+    val isFlight: Boolean,
+)
+
 private class CatchUp(
     val sinceMs: Long,
     val gap: CameraGap,
@@ -107,7 +112,11 @@ internal class SheetFollow(
 
     /** The sheet waits for the map to get where the app takes it. */
     val isInFlight: Boolean
-        get() = flight != null
+        get() = appMove?.isFlight == true
+
+    /** The app moves the map, and no sheet has taken over. */
+    val isAppMoving: Boolean
+        get() = appMove != null
 
     /** The map goes with a sheet, or has yet to catch up with one. */
     var isMoving by mutableStateOf(false)
@@ -133,8 +142,7 @@ internal class SheetFollow(
     /** A sheet has moved the map since it last rested. */
     private var hasMovedMap = false
 
-    /** The flight the map is on. Null while it is on none. */
-    private var flight: Any? = null
+    private var appMove: AppMove? = null
 
     /** What is in sight now. Null for no sheet that covers the map. */
     fun show(next: SheetOnMap?) {
@@ -144,7 +152,7 @@ internal class SheetFollow(
             val openedAt = opened.turnTo(last, next)
             letGo()
             // A flight says itself where the map goes, whatever closed, and so does the commuter.
-            if (openedAt != null && flight == null && inView.commuterAt() == null) {
+            if (openedAt != null && !isInFlight && inView.commuterAt() == null) {
                 inView.closed = ClosedCard(openedAt, from = above, inView.trip, inView.ghostAt)
             }
             hasRested = false
@@ -169,7 +177,7 @@ internal class SheetFollow(
         if (isMoving) isHandOn = true
         if (isMoving || hasMoved) letGo()
         if (hasMoved) {
-            flight = null
+            appMove = null
             // Where that leaves the map is told as the map itself rests.
             hasMovedMap = false
             inView.isUnread = true
@@ -190,17 +198,18 @@ internal class SheetFollow(
         isFlight: Boolean,
         trip: FramedTrip? = null,
     ): () -> Unit {
-        val own = Any()
-        flight = own.takeIf { isFlight }
+        val own = AppMove(isFlight)
+        appMove = own
         letGo()
         inView.ghostAt = null
         inView.trip = trip
         map?.leave()
-        return { if (flight == own) land() }
+        return { if (appMove == own) end(own) }
     }
 
-    private fun land() {
-        flight = null
+    private fun end(move: AppMove) {
+        appMove = null
+        if (!move.isFlight) return
         val map = map ?: return
         above = map.roomBelow()
         inView.land(map.middleAbove(above))
@@ -239,7 +248,7 @@ internal class SheetFollow(
     ): Boolean {
         val to = inView.closed?.run { givenBack(openedAt, from, covered) } ?: covered
         return when {
-            flight != null || (isStill && !shown.state.isAtRest) -> false
+            isInFlight || (isStill && !shown.state.isAtRest) -> false
             catchUp == null && !isLate && abs(to - above) <= NEAR_ENOUGH_DP -> true
             else -> moveTo(to, map, shown)
         }
@@ -257,7 +266,9 @@ internal class SheetFollow(
             catchUp ?: run {
                 // A sheet that went on from there is gone along with, and not caught up with.
                 val due = if (inView.closed == null) seen else to
-                val from = SheetCamera(now, map.roomBelow())
+                // By the map's own projection: in the middle of a move the camera it tells of is older.
+                val below = map.roomBelow()
+                val from = SheetCamera(now.copy(middle = map.middleAbove(below)), below)
                 CatchUp(nowMs(), CameraGap(from, inView.cameraAbove(due, now, map.size)))
             }
         catchUp = started

@@ -317,6 +317,19 @@ class SheetFollowTest {
             assertTrue(phone.isInTheMiddle(place))
         }
 
+    /** One that has hardly set out may still show what it leaves in the middle. */
+    @Test
+    fun theAppMovesTheMapUntilItsLastMoveIsOver() =
+        test { phone ->
+            val onFirstEnd = phone.follow.onAppMove(isFlight = false)
+            val onEnd = phone.follow.onAppMove(isFlight = false)
+            onFirstEnd()
+            assertTrue(phone.follow.isAppMoving)
+            assertFalse(phone.follow.isInFlight)
+            onEnd()
+            assertFalse(phone.follow.isAppMoving)
+        }
+
     @Test
     fun theEndOfAFlightThatAnotherTookOverFromIsNotItsOwn() =
         test { phone ->

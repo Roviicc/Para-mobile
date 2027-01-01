@@ -21,6 +21,9 @@ internal class MovedBySheet(
 ) : SheetsMap {
     private var leftAt: CameraPosition? = null
 
+    /** What was asked for then, which the map gives back a little rounded. */
+    private var asked: CameraPosition? = null
+
     override val size: MapSize
         get() = map.sizeIn(room(), density)
 
@@ -35,9 +38,10 @@ internal class MovedBySheet(
 
     override fun moveTo(camera: SheetCamera) {
         val there = camera.camera.toCameraPosition(roomAbove(camera.above))
+        // Held still, it is where it was, and the map has nothing to draw again.
+        if (isWhereLeft() && there == asked) return
+        asked = there
         map.moveCamera(CameraUpdateFactory.newCameraPosition(there))
-        // Held still, it is where it was.
-        if (isWhereLeft()) return
         leftAt = map.cameraPosition
         watch.see()
     }
