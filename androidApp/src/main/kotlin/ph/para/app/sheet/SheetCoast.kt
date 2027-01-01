@@ -10,10 +10,13 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /** A thrown sheet goes as far as the finger would have in this long, so twice as fast is twice as far. */
-private const val COAST_REACH_MS = 250
+internal const val COAST_REACH_MS = 250
 
 /** A coast's curve is a cube, so it starts at three times its average speed. */
 private const val CUBE = 3
+
+/** How much faster a coast starts than it is on average. */
+internal const val COAST_STARTS_AT = CUBE
 
 /** How long a coast takes that stops by itself. */
 internal const val FREE_COAST_MS = CUBE * COAST_REACH_MS

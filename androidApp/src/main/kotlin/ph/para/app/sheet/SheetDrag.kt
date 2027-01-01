@@ -79,7 +79,8 @@ private suspend fun PointerInputScope.caught(
     onLifted()
 }
 
-private fun Density.upwards(velocityPx: Float): Float = -velocityPx.toDp().value / MS_PER_SECOND
+/** From pixels a second downwards, as a finger is measured, to dp a millisecond upwards. */
+internal fun Density.upwards(velocityPx: Float): Float = -velocityPx.toDp().value / MS_PER_SECOND
 
 /** A list's drag: up raises the sheet before the list scrolls, down lowers it once it is at its top. */
 private class SheetScroll(
