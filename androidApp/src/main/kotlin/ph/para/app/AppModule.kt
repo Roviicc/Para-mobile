@@ -11,6 +11,7 @@ import ph.para.app.map.BasemapAssets
 import ph.para.app.map.BasemapDressing
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.MapCameraViewModel
+import ph.para.app.near.NearViewModel
 import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.shell.ShellViewModel
 import ph.para.shared.data.BasemapSource
@@ -18,6 +19,7 @@ import ph.para.shared.data.FolderMapFileStore
 import ph.para.shared.data.MapFileStore
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.androidHttpClient
+import ph.para.shared.domain.Fares
 import java.io.File
 import kotlin.time.Clock
 
@@ -38,6 +40,7 @@ val appModule =
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
+        viewModel { NearViewModel(fares = Fares(), clock = Clock.System) }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), dressing = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }

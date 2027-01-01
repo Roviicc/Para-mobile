@@ -29,6 +29,7 @@ import ph.para.app.R
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
  * @param onCameraRest the camera came to rest, moved by the commuter or not.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
+ * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
  */
 @Composable
 internal fun ParaMap(
@@ -39,11 +40,13 @@ internal fun ParaMap(
     opensAt: MapCamera?,
     onCameraRest: (MapCamera) -> Unit,
     onMoveByHand: () -> Unit,
+    onTap: (directionIds: List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.map_description)
     val mapView = rememberMapView()
     val currentOnCameraRest by rememberUpdatedState(onCameraRest)
+    val currentOnTap by rememberUpdatedState(onTap)
     val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
     val currentIsOpen by rememberUpdatedState(opensAt != null)
     var hasMoved by remember(mapView) { mutableStateOf(false) }
@@ -65,6 +68,11 @@ internal fun ParaMap(
                     hasMoved = true
                     currentOnMoveByHand()
                 }
+            }
+            map.addOnMapClickListener { place ->
+                val finger = map.projection.toScreenLocation(place)
+                currentOnTap(map.routesUnder(finger, density.density))
+                true
             }
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false

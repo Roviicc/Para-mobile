@@ -2,12 +2,10 @@ package ph.para.app.sheet
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import ph.para.app.design.ParaMotion
 
@@ -74,9 +72,3 @@ internal class SheetState(
         shown.animateTo(restingDp, tween(ParaMotion.SHEET_MS, easing = ParaMotion.enter))
     }
 }
-
-@Composable
-internal fun rememberSheetState(
-    opensAt: SheetRest,
-    hasTwoRests: Boolean = false,
-): SheetState = remember { SheetState(opensAt, hasTwoRests) }

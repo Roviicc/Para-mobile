@@ -52,6 +52,29 @@
     <string name="mode_train">Train</string>
     <string name="mode_ferry">Ferry</string>
 
+    <!-- Kinds of ride on a card -->
+    <string name="vehicle_jeep">Jeep</string>
+    <string name="vehicle_lrt_1">LRT 1</string>
+    <string name="vehicle_lrt_2">LRT 2</string>
+    <string name="vehicle_mrt_3">MRT 3</string>
+    <string name="vehicle_carousel">EDSA Carousel</string>
+    <string name="northbound">Northbound</string>
+    <string name="southbound">Southbound</string>
+    <string name="eastbound">Eastbound</string>
+    <string name="westbound">Westbound</string>
+
+    <!-- Lists of routes -->
+    <string name="near_title">Routes near you</string>
+    <string name="near_title_middle">Routes near the middle of the map</string>
+    <string name="near_from_you">%1$s from you</string>
+    <string name="near_from_middle">%1$s from the middle</string>
+    <string name="near_no_fare">No fare yet</string>
+    <string name="near_goes_around">%1$s, goes around</string>
+    <string name="near_board_at">Board at %1$s</string>
+    <string name="route_via">Via %1$s</string>
+    <string name="fare_free">Free</string>
+    <string name="list_title">Routes here</string>
+
     <!-- Where the commuter is -->
     <string name="locate_turn_on">Turn on my location</string>
     <string name="locate_show">Show where I am</string>

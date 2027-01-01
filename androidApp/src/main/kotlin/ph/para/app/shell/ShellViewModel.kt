@@ -19,6 +19,7 @@ import kotlinx.serialization.json.Json
 import ph.para.shared.data.FileUnavailableException
 import ph.para.shared.data.PublishedMapSource
 import ph.para.shared.data.RefusedFileException
+import ph.para.shared.model.Direction
 
 private const val OPENED = "opened"
 
@@ -53,8 +54,22 @@ class ShellViewModel(
             .stateIn(viewModelScope, SharingStarted.Lazily, LineState.Loading)
 
     /** Opens it over the rest. Tapped twice, it is opened once. */
-    fun open(route: Destination.Route) {
-        if (opened.value.lastOrNull() != route) setOpened(opened.value + route)
+    fun open(destination: Destination) {
+        if (opened.value.lastOrNull() != destination) setOpened(opened.value + destination)
+    }
+
+    /** The routes under a finger on the map: the one there is, or a list of them to pick from. */
+    fun openTapped(directions: List<Direction>) {
+        if (directions.isEmpty()) {
+            setOpened(emptyList())
+            return
+        }
+        val ids = directions.map { it.id }
+        val isOneRoute = directions.distinctBy { it.routeId }.size == 1
+        val tapped =
+            if (isOneRoute) Destination.Route(ids.first()) else Destination.RoutesHere(ids)
+        // Another tap on the map starts over, in place of what the last one opened.
+        setOpened(listOf(tapped))
     }
 
     /** Closes the newest. With nothing opened there is nothing to close, and the app is left. */
@@ -66,7 +81,7 @@ class ShellViewModel(
 
     private fun lineOf(open: Destination): Flow<LineState> =
         when (open) {
-            Destination.Routes -> {
+            Destination.Routes, is Destination.RoutesHere -> {
                 flowOf(LineState.Loading)
             }
 
@@ -87,12 +102,12 @@ class ShellViewModel(
             LineState.Failed
         }
 
-    private fun setOpened(now: List<Destination.Route>) {
+    private fun setOpened(now: List<Destination>) {
         opened.value = now
         savedState[OPENED] = Json.encodeToString(now)
     }
 
-    private fun openedBefore(): List<Destination.Route> {
+    private fun openedBefore(): List<Destination> {
         val saved = savedState.get<String>(OPENED) ?: return emptyList()
         return try {
             Json.decodeFromString(saved)

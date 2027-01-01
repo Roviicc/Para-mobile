@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- circle-arrow-right, from Para's src/shared/ui/route-icons.svg, by design-tokens/icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FF000000" android:pathData="M12 0C18.6275 0 24 5.37258 24 12C24 18.6275 18.6275 24 12 24C5.37258 24 0 18.6275 0 12C0 5.37258 5.37258 0 12 0ZM13.2624 7.22747C12.8239 6.86989 12.1776 6.8951 11.7689 7.30378C11.3604 7.71247 11.335 8.35884 11.6926 8.79724L11.7689 8.88227L13.7703 10.8837H7.53488C6.9184 10.8837 6.41862 11.3835 6.4186 12C6.41873 12.6164 6.91846 13.1163 7.53488 13.1163H13.7703L11.7689 15.1178C11.3331 15.5537 11.333 16.2603 11.7689 16.6962C12.2048 17.132 12.9114 17.132 13.3473 16.6962L17.2543 12.7892L17.3307 12.7043C17.6882 12.2658 17.663 11.6195 17.2543 11.2108L13.3473 7.30378L13.2624 7.22747Z" />
+</vector>
