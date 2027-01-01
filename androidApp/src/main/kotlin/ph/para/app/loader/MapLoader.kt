@@ -59,23 +59,25 @@ internal fun MapLoader(
     Box(
         modifier
             .fillMaxSize()
-            .padding(start = room.left, top = room.top, bottom = room.bottom)
-            // Here before there are words, or TalkBack would not read them as they come.
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .padding(start = room.left, top = room.top, bottom = room.bottom),
         contentAlignment = Alignment.Center,
     ) {
-        AnimatedVisibility(
-            visible = isLoading,
-            enter = EnterTransition.None,
-            exit = fadeOut(tween(ParaMotion.BASE_MS, easing = CssEasings.easeIn)),
-        ) {
-            Column(
-                Modifier.widthIn(max = 320.dp).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        // Here before there are words, or TalkBack would not read them as they come. Only as large
+        // as they are, or it would hide the map under it from TalkBack.
+        Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            AnimatedVisibility(
+                visible = isLoading,
+                enter = EnterTransition.None,
+                exit = fadeOut(tween(ParaMotion.BASE_MS, easing = CssEasings.easeIn)),
             ) {
-                ArrivingJeepney()
-                Words()
+                Column(
+                    Modifier.widthIn(max = 320.dp).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ArrivingJeepney()
+                    Words()
+                }
             }
         }
     }
