@@ -72,14 +72,19 @@ class MapCameraViewModelTest {
             val goal = assertIs<CameraGoal.TakeIn>(viewModel.goal.value)
             assertEquals(listOf(start, board.point), goal.points)
             // Once: a phone that is turned goes there no second time.
-            viewModel.onSetOut()
+            viewModel.setOut()
             assertNull(viewModel.goal.value)
         }
+
+    private fun MapCameraViewModel.setOut() = goal.value?.let(::onSetOut)
+
+    /** Back where the list was measured from, as close as the map was. */
+    private val listed = quiapo.copy(middle = start)
 
     private fun TestScope.openFromTheMiddle(viewModel: MapCameraViewModel) {
         viewModel.openNear(near(isFromMiddle = true), way, listOf(board))
         runCurrent()
-        viewModel.onSetOut()
+        viewModel.setOut()
     }
 
     private fun MapCameraViewModel.backTo() = assertIs<CameraGoal.BackTo>(goal.value).camera
@@ -92,9 +97,10 @@ class MapCameraViewModelTest {
             runCurrent()
             viewModel.closeCards()
             assertEquals(CameraGoal.Commuter, viewModel.goal.value)
-            assertFalse(viewModel.isAway)
-            viewModel.closeCards()
+            assertTrue(viewModel.isAway)
+            viewModel.onTakenElsewhere()
             assertNull(viewModel.goal.value)
+            assertFalse(viewModel.isAway)
         }
 
     /** What is opened after the first, from any card, changes nothing of the way back. */
@@ -106,7 +112,7 @@ class MapCameraViewModelTest {
             viewModel.onCameraRest(cubao)
             openFromTheMiddle(viewModel)
             viewModel.closeCards()
-            assertEquals(quiapo, viewModel.backTo())
+            assertEquals(listed, viewModel.backTo())
         }
 
     @Test
@@ -116,10 +122,10 @@ class MapCameraViewModelTest {
             openFromTheMiddle(viewModel)
             viewModel.onCameraRest(cubao)
             viewModel.closeCards()
-            viewModel.onSetOut()
+            viewModel.setOut()
             openFromTheMiddle(viewModel)
             viewModel.closeCards()
-            assertEquals(quiapo, viewModel.backTo())
+            assertEquals(listed, viewModel.backTo())
         }
 
     @Test
@@ -130,11 +136,11 @@ class MapCameraViewModelTest {
             viewModel.onCameraRest(cubao)
             assertTrue(viewModel.isAway)
             viewModel.closeCards()
-            viewModel.onSetOut()
+            viewModel.setOut()
             // A move cut short rests too, and is not there yet.
             viewModel.onCameraRest(cubao)
             assertTrue(viewModel.isAway)
-            viewModel.onCameraRest(quiapo)
+            viewModel.onCameraRest(listed)
             assertFalse(viewModel.isAway)
         }
 
@@ -149,6 +155,24 @@ class MapCameraViewModelTest {
             viewModel.closeCards()
             viewModel.onTakenElsewhere()
             assertFalse(viewModel.isAway)
+            assertNull(viewModel.goal.value)
+        }
+
+    @Test
+    fun whoAskedWhereTheyAreMeanwhileIsGoneBackTo() =
+        test { viewModel ->
+            viewModel.onCameraRest(quiapo)
+            openFromTheMiddle(viewModel)
+            viewModel.onFollowing()
+            viewModel.closeCards()
+            assertEquals(CameraGoal.Commuter, viewModel.goal.value)
+        }
+
+    @Test
+    fun aMapKeptOnTheCommuterIsNotAway() =
+        test { viewModel ->
+            viewModel.onFollowing()
+            assertFalse(viewModel.isAway)
         }
 
     @Test
@@ -157,9 +181,9 @@ class MapCameraViewModelTest {
             viewModel.onCameraRest(quiapo)
             openFromTheMiddle(viewModel)
             viewModel.closeCards()
-            viewModel.onSetOut()
+            viewModel.setOut()
             viewModel.closeCards()
-            assertEquals(quiapo, viewModel.backTo())
+            assertEquals(listed, viewModel.backTo())
         }
 
     @Test

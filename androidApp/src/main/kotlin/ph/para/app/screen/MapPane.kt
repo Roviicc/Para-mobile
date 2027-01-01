@@ -103,8 +103,10 @@ internal fun MapPane(
         opensAt = opensAt,
         onDrawn = camera::onOpened,
         onCameraRest = { at, middleInSight ->
+            // Arriving is no news either: the list is still the one of this place.
+            val wasAway = camera.isAway
             camera.onCameraRest(at)
-            if (!camera.isAway) near.onMapRest(middleInSight)
+            if (!wasAway) near.onMapRest(middleInSight)
         },
         onMoveByHand = {
             location.letGo()

@@ -20,7 +20,7 @@ internal fun goalOf(
     val goal by camera.goal.collectAsStateWithLifecycle()
     val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
     LaunchedEffect(opened.isAnything) { if (!opened.isAnything) camera.closeCards() }
-    LaunchedEffect(isFollowing) { if (isFollowing) camera.onTakenElsewhere() }
+    LaunchedEffect(isFollowing) { if (isFollowing) camera.onFollowing() }
     LaunchedEffect(framing.asked) {
         // The map stays on what was framed when the commuter moves.
         if (framing.asked > 0) {
@@ -35,8 +35,8 @@ internal fun goalOf(
             }
 
             CameraGoal.Commuter -> {
-                camera.onSetOut()
                 location.locate()
+                camera.onTakenElsewhere()
             }
 
             // Kept on the commuter, the map would be pulled back to them.

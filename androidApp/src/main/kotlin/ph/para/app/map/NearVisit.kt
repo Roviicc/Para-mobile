@@ -11,7 +11,7 @@ private sealed interface WayBack {
     /** On the commuter, whose the list was. */
     data object Commuter : WayBack
 
-    /** Where they had moved it. */
+    /** Where they had moved it: the middle that the list was measured from. */
     class Camera(
         val camera: MapCamera,
     ) : WayBack
@@ -46,20 +46,15 @@ internal class NearVisit {
     fun close(): CameraGoal? {
         isOpen = false
         return when (val back = wayBack) {
-            null -> {
-                null
-            }
-
-            // Who keeps the map on them has it from here.
-            WayBack.Commuter -> {
-                wayBack = null
-                CameraGoal.Commuter
-            }
-
-            is WayBack.Camera -> {
-                CameraGoal.BackTo(back.camera)
-            }
+            null -> null
+            WayBack.Commuter -> CameraGoal.Commuter
+            is WayBack.Camera -> CameraGoal.BackTo(back.camera)
         }
+    }
+
+    /** The map is kept on the commuter. With a card open, they are what it goes back to. */
+    fun onFollowing() {
+        wayBack = WayBack.Commuter.takeIf { isOpen && isOn }
     }
 
     /** The map came to rest, which may also be short of where it was going. */

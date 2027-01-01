@@ -51,7 +51,7 @@ internal fun ParaMap(
     room: MapRoom,
     isFollowing: Boolean,
     goal: CameraGoal?,
-    onSetOut: () -> Unit,
+    onSetOut: (CameraGoal) -> Unit,
     opensAt: MapCamera?,
     onDrawn: () -> Unit,
     onCameraRest: (MapCamera, middleInSight: LngLat) -> Unit,
@@ -321,7 +321,7 @@ private fun TakenTo(
     mapView: MapView,
     goal: CameraGoal?,
     room: MapRoom,
-    onSetOut: () -> Unit,
+    onSetOut: (CameraGoal) -> Unit,
 ) {
     val density = LocalDensity.current
     val isStill = LocalIsStill.current
@@ -331,6 +331,6 @@ private fun TakenTo(
         // Until the card it came with is measured, which says how much of the map is covered.
         repeat(2) { withFrameNanos {} }
         mapView.getMapAsync { it.goTo(goal, currentRoom.toPixels(density), density, isStill) }
-        onSetOut()
+        onSetOut(goal)
     }
 }

@@ -44,9 +44,9 @@ class MapCameraViewModel(
     /** Where the app takes the map next. Null while it is left alone. */
     internal val goal: StateFlow<CameraGoal?> = mutableGoal.asStateFlow()
 
-    /** The map has set out for its goal. */
-    internal fun onSetOut() {
-        mutableGoal.value = null
+    /** The map has set out for that goal. */
+    internal fun onSetOut(goal: CameraGoal) {
+        mutableGoal.compareAndSet(expect = goal, update = null)
     }
 
     private val visit = NearVisit()
@@ -69,7 +69,8 @@ class MapCameraViewModel(
         hotspots: List<Hotspot>,
     ) {
         val start = near.at ?: return
-        visit.open(camera.value.takeIf { near.isFromMiddle })
+        // In the middle of what is in sight, whatever covers the rest of the map by then.
+        visit.open(camera.value?.copy(middle = start).takeIf { near.isFromMiddle })
         working?.cancel()
         working =
             viewModelScope.launch {
@@ -85,7 +86,13 @@ class MapCameraViewModel(
     }
 
     /** The commuter moved the map, or asked for something else on it. */
-    internal fun onTakenElsewhere() = visit.onTakenElsewhere()
+    internal fun onTakenElsewhere() {
+        visit.onTakenElsewhere()
+        if (!visit.isOn) mutableGoal.value = null
+    }
+
+    /** The map is kept on the commuter from now on. */
+    internal fun onFollowing() = visit.onFollowing()
 
     private val mutableHasOpened = MutableStateFlow(false)
 
