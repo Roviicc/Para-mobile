@@ -9,7 +9,7 @@ The website's animations are the design for the app's: the same times and curves
 
 ## Where the app has something of its own
 
-- **The settings** rise and sink as the website's Map Data Source sheet does.
+- **The settings** rise and sink as the website's Map Data Source sheet does. A finger can pull them down and off too, by the rule of a sheet with two rests. The filter has no motion on the website, and can't be pulled.
 - **The two-week warning** slides in and out as the website's messages do. The note of the map's age under it fades in and out as the website's does, and glides as the warning comes and goes. It stays for as long as it is true: unlike the website, the app can't yet tell no signal from a slow one.
 - **The offline download's bar** glides to each new amount, and the sheet to its new height as its rows change. Waiting for a signal stays still, with no spinner: nothing is going on. The website has no progress bar to follow.
 - **The end of a download** is said once, in the website's small message, and only with the app open. The row in the settings fades to its new words. The monthly refresh says nothing.

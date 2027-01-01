@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -50,7 +52,8 @@ private val CARD_WIDTH = 480.dp
  * The website's sheet over everything else, such as its filter: along the bottom on a phone, and a
  * card in the middle of a wide screen.
  *
- * @param rise how it comes and goes. Null for at once, as the website's filter does.
+ * @param rise how it comes and goes, and how a finger pulls it off. Null for at once, as the website's
+ *   filter does.
  * @param foot what stays in sight under the rows. It keeps clear of the gesture bar by itself.
  */
 @Composable
@@ -64,6 +67,7 @@ internal fun OverSheet(
     rows: @Composable ColumnScope.() -> Unit,
 ) {
     // At the bottom, its foot reaches under the gesture bar and keeps its buttons clear of it.
+    val density = LocalDensity.current
     val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Top
     val insets = WindowInsets.safeDrawing.run { if (isWide) this else only(sides) }
     val round = ParaRadii.xl4
@@ -89,12 +93,14 @@ internal fun OverSheet(
             Modifier
                 // From under the screen, and in the middle of a wide one too.
                 .graphicsLayer { translationY = (1 - (rise?.share() ?: 1f)) * size.height }
+                .onSizeChanged { rise?.measure(with(density) { it.height.toDp().value }) }
                 .then(if (isWide) Modifier.fillMaxHeight().wrapContentHeight() else Modifier)
                 .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)
                 .then(if (isWide) Modifier.widthIn(max = CARD_WIDTH) else Modifier)
                 .fillMaxWidth()
                 .surface(shape, ParaColors.bgSurface, ParaShadows.bottomSheetTopShadow)
+                .pullsOff(rise, onClose)
                 // A tap on the card is not one on what lies under it.
                 .pointerInput(Unit) {}
                 .semantics { paneTitle = title },
