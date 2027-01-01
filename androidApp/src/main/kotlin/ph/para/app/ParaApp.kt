@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,7 +58,13 @@ fun ParaApp(
     val firstSheet = rememberSheetState(SheetRest.Full, hasTwoRests = true)
     val routeSheet = rememberSheetState(SheetRest.Share(CARD_SHARE))
     var isFiltering by rememberSaveable { mutableStateOf(false) }
-    val locate = rememberLocate(location)
+    // Closed until the next time they ask where they are, which says it again.
+    var isLocationNoteClosed by rememberSaveable { mutableStateOf(false) }
+    val askWhere = rememberLocate(location)
+    val locate = {
+        isLocationNoteClosed = false
+        askWhere()
+    }
 
     LifecycleStartEffect(published) {
         published.refresh()
@@ -67,10 +72,11 @@ fun ParaApp(
     }
     BackHandler(enabled = openRoute != null, onBack = shell::back)
     // After the one before, so that Back closes the filter first.
-    BackHandler(enabled = isFiltering) { isFiltering = false }
+    BackHandler(enabled = isFiltering && map != null) { isFiltering = false }
 
     CommuterScreen(
         sheet = if (openRoute == null) firstSheet else routeSheet,
+        credit = map?.attribution,
         modifier = modifier,
         map = { room -> MapPane(map, open, picks, room, streets, mapCamera, location) },
         controls = {
@@ -80,21 +86,29 @@ fun ParaApp(
             val onFilter = { isFiltering = true }.takeIf { map != null && openRoute == null }
             MapControls(whereabouts, isFollowing, onLocate = locate, onFilter = onFilter)
         },
-        notes = { Notes(state, streets, location, published::tryAgain) },
+        notes = {
+            Notes(state, streets, published::tryAgain)
+            val whereabouts by location.state.collectAsStateWithLifecycle()
+            val note = locationMessage(whereabouts) { isLocationNoteClosed = true }
+            note?.takeIf { !isLocationNoteClosed }?.let { MessageCard(it) }
+        },
         card = { isDocked ->
             OpenCard(destination, map, firstSheet, routeSheet, isDocked, shell, onLocate = locate)
         },
-        over = { isWide ->
+        over =
             if (isFiltering && map != null) {
-                FilterSheet(
-                    picks = picks,
-                    routeCount = routesLeft(map.directions, picks),
-                    isWide = isWide,
-                    onPicks = filter::pick,
-                    onClose = { isFiltering = false },
-                )
-            }
-        },
+                { isWide ->
+                    FilterSheet(
+                        picks = picks,
+                        routeCount = routesLeft(map.directions, picks),
+                        isWide = isWide,
+                        onPicks = filter::pick,
+                        onClose = { isFiltering = false },
+                    )
+                }
+            } else {
+                null
+            },
     )
 }
 
@@ -103,14 +117,9 @@ fun ParaApp(
 private fun Notes(
     state: MapState,
     streets: BasemapViewModel,
-    location: LocationViewModel,
     onTryAgain: () -> Unit,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
-    val whereabouts by location.state.collectAsStateWithLifecycle()
-    // Closed until the next thing there is to say.
-    var isClosed by remember(whereabouts::class) { mutableStateOf(false) }
     mapMessage(state, basemap == BasemapState.Missing, onTryAgain)?.let { MessageCard(it) }
-    locationMessage(whereabouts) { isClosed = true }?.takeIf { !isClosed }?.let { MessageCard(it) }
     NotRefreshedPill(state)
 }

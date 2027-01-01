@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -42,43 +48,60 @@ internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM
  * @param sheet the card that is open, which the buttons stand on.
  * @param map draws the map under it all, told how much of it is covered.
  * @param notes what stands at the top: messages, and how old the map is.
- * @param over what covers everything else, such as the filter.
+ * @param credit the published map's own, or null while there is none.
+ * @param over what covers everything else, such as the filter. Null while nothing does.
  */
 @Composable
 internal fun CommuterScreen(
     sheet: SheetState,
+    credit: String?,
     modifier: Modifier = Modifier,
     map: @Composable (MapRoom) -> Unit,
     controls: @Composable () -> Unit,
     notes: @Composable () -> Unit,
     card: @Composable (isDocked: Boolean) -> Unit,
-    over: @Composable (isDocked: Boolean) -> Unit,
+    over: (@Composable (isDocked: Boolean) -> Unit)?,
 ) {
     BoxWithConstraints(modifier.fillMaxSize().background(ParaColors.surfaceSecondary)) {
         val isDocked = isDockedAt(maxWidth)
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val ridesTo = (maxHeight - ROOM_FOR_BUTTONS).coerceAtLeast(0.dp)
-        map(
-            MapRoom(
-                left = if (isDocked) PANEL_WIDTH else 0.dp,
-                top = statusBar,
-                bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, ridesTo),
+        // Covered, none of it is there for TalkBack.
+        Box(
+            Modifier.fillMaxSize().then(
+                if (over ==
+                    null
+                ) {
+                    Modifier
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                },
             ),
-        )
-        OnTheMap(sheet, isDocked, ridesTo, controls)
-        card(isDocked)
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
-                .safeDrawingPadding()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            notes()
+            map(
+                MapRoom(
+                    left = if (isDocked) PANEL_WIDTH else 0.dp,
+                    top = statusBar,
+                    bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, ridesTo),
+                ),
+            )
+            OnTheMap(sheet, credit, isDocked, ridesTo, controls)
+            card(isDocked)
+            Column(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
+                    .safeDrawingPadding()
+                    .padding(16.dp)
+                    // Here before there are words, or TalkBack would not read them as they come.
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                notes()
+            }
         }
-        over(isDocked)
+        over?.invoke(isDocked)
     }
 }
 
@@ -86,11 +109,13 @@ internal fun CommuterScreen(
 @Composable
 private fun BoxScope.OnTheMap(
     sheet: SheetState,
+    credit: String?,
     isDocked: Boolean,
     ridesTo: Dp,
     controls: @Composable () -> Unit,
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val side = insets.calculateEndPadding(LocalLayoutDirection.current)
     val ground = if (isDocked) insets.calculateBottomPadding() else 0.dp
     Box(
         Modifier
@@ -101,13 +126,16 @@ private fun BoxScope.OnTheMap(
             },
     ) {
         MapCredits(
+            credit,
             Modifier
                 .align(if (isDocked) Alignment.BottomEnd else Alignment.BottomStart)
                 // Clear of the panel, and of the buttons.
-                .padding(start = if (isDocked) PANEL_WIDTH + 16.dp else 16.dp, end = 76.dp)
+                .padding(start = if (isDocked) PANEL_WIDTH + 16.dp else 16.dp, end = 76.dp + side)
                 .padding(bottom = ground + if (isDocked) 16.dp else 8.dp),
         )
-        Box(Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(bottom = ground)) {
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(end = side, bottom = ground),
+        ) {
             controls()
         }
     }

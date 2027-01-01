@@ -10,10 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
@@ -43,7 +41,7 @@ internal data class Message(
     )
 }
 
-/** The website's card at the top of the map. TalkBack reads it as it comes and as it changes. */
+/** The website's card at the top of the map. */
 @Composable
 internal fun MessageCard(
     message: Message,
@@ -53,7 +51,8 @@ internal fun MessageCard(
         modifier
             .widthIn(max = 384.dp)
             .surface(RoundedCornerShape(ParaRadii.xl2), ParaColors.surface, ParaShadows.sm)
-            .semantics { liveRegion = LiveRegionMode.Polite }
+            // A finger on the card is not on the map under it.
+            .pointerInput(Unit) {}
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

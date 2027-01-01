@@ -28,7 +28,9 @@ internal fun Modifier.sheetDrag(state: SheetState): Modifier {
     val fromList = remember(state, density) { SheetScroll(state, density, scope) }
     val drag =
         rememberDraggableState { downPx ->
-            scope.launch { state.dragBy(with(density) { -downPx.toDp().value }) }
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                state.dragBy(with(density) { -downPx.toDp().value })
+            }
         }
     return nestedScroll(fromList).draggable(
         state = drag,
@@ -71,6 +73,11 @@ private class SheetScroll(
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (!isMoved) return Velocity.Zero
         isMoved = false
+        if (state.isFull) {
+            // Raised all the way: the rest of the throw is the list's.
+            state.goTo(SheetRest.Full)
+            return Velocity.Zero
+        }
         state.letGo(density.upwards(available.y))
         return available
     }

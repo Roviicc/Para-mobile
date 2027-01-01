@@ -43,8 +43,9 @@ internal fun OpenCard(
         is Destination.Route -> {
             CardSheet(stringResource(R.string.app_name), isDocked, routeSheet) { room ->
                 val line by shell.line.collectAsStateWithLifecycle()
+                if (map == null) return@CardSheet
                 PlaceholderRoute(
-                    direction = map?.directions?.find { it.id == destination.directionId },
+                    direction = map.directions.find { it.id == destination.directionId },
                     line = line,
                     onBack = shell::back,
                     onTryAgain = shell::retryLine,

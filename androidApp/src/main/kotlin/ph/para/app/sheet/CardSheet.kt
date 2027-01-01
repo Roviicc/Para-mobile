@@ -1,22 +1,28 @@
 package ph.para.app.sheet
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,9 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -63,24 +70,27 @@ internal fun CardSheet(
     isFitted: Boolean = false,
     body: @Composable (CardRoom) -> Unit,
 ) {
-    val named = modifier.semantics { paneTitle = title }
-    if (isDocked) Panel(named, body) else Sheet(state, isFitted, named, body)
+    // On the card itself. On all the room it may take, it would hide the map under it from TalkBack.
+    val named = Modifier.semantics { paneTitle = title }
+    if (isDocked) Panel(modifier, named, body) else Sheet(state, isFitted, modifier, named, body)
 }
 
 @Composable
 private fun Panel(
     modifier: Modifier,
+    card: Modifier,
     body: @Composable (CardRoom) -> Unit,
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     BoxWithConstraints(modifier.fillMaxSize()) {
         val tallest = maxHeight
+        val side = insets.calculateStartPadding(LocalLayoutDirection.current)
         Column(
-            Modifier
-                .width(PANEL_WIDTH)
+            card
+                .width(PANEL_WIDTH + side)
                 .heightIn(max = tallest)
                 .background(ParaColors.bgSurface)
-                .padding(top = insets.calculateTopPadding()),
+                .padding(start = side, top = insets.calculateTopPadding()),
         ) {
             val bottom = PaddingValues(bottom = insets.calculateBottomPadding())
             body(CardRoom(listEnd = bottom, atMost = tallest))
@@ -93,6 +103,7 @@ private fun Sheet(
     state: SheetState,
     isFitted: Boolean,
     modifier: Modifier,
+    card: Modifier,
     body: @Composable (CardRoom) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -109,20 +120,21 @@ private fun Sheet(
             }
         }
         Column(
-            Modifier
+            card
                 .offset {
                     IntOffset(x = 0, y = (tallest - state.shownDp.dp).roundToPx())
                 }.fillMaxWidth()
                 .then(if (isFitted) Modifier else Modifier.height(room))
                 .sheetDrag(state)
                 .surface(SheetShape, ParaColors.bgSurface, ParaShadows.bottomSheetTopShadow)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .onSizeChanged { contentDp = with(density) { it.height.toDp().value } },
         ) {
             Grabber(state)
             val hidden = (room.value - state.restingDp).coerceAtLeast(0f).dp
             val bottom = insets.calculateBottomPadding()
             val listEnd = PaddingValues(bottom = bottom + if (isFitted) 0.dp else hidden)
-            body(CardRoom(listEnd = listEnd, atMost = room))
+            body(CardRoom(listEnd = listEnd, atMost = room - GRABBER_HEIGHT))
         }
     }
 }
@@ -130,25 +142,27 @@ private fun Sheet(
 private val SheetShape =
     RoundedCornerShape(topStart = ParaRadii.xl2, topEnd = ParaRadii.xl2)
 
-/** Drawn for the eye, and TalkBack's way to raise and lower what a finger drags. */
+private val GRABBER_HEIGHT = 23.dp
+
+/** Raises and lowers the sheet with a tap, for whoever doesn't drag it. */
 @Composable
 private fun Grabber(state: SheetState) {
     val scope = rememberCoroutineScope()
+    val presses = remember { MutableInteractionSource() }
     val raises = state.rest != SheetRest.Full
     val name = stringResource(if (raises) R.string.sheet_raise else R.string.sheet_lower)
     Box(
-        Modifier.fillMaxWidth().semantics {
-            contentDescription = name
-            onClick(label = null) {
+        Modifier
+            .fillMaxWidth()
+            .height(GRABBER_HEIGHT)
+            .clickable(presses, indication = null, role = Role.Button) {
                 scope.launch { state.step() }
-                true
-            }
-        },
+            }.semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .padding(top = 8.dp, bottom = 10.dp)
+                .offset(y = (-1).dp)
                 .size(width = 36.dp, height = 5.dp)
                 .background(ParaColors.strokeSecondary, RoundedCornerShape(percent = 50)),
         )
