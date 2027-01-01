@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -78,7 +79,11 @@ public class FolderMapFileStore(
 
     override suspend fun markChecked(url: String) {
         withContext(dispatcher) {
-            writing.withLock { fileFor(url).setLastModified(System.currentTimeMillis()) }
+            writing.withLock {
+                val file = fileFor(url)
+                val isNoted = file.setLastModified(System.currentTimeMillis())
+                if (!isNoted && file.exists()) throw IOException("A copy's date can't be changed")
+            }
         }
     }
 
