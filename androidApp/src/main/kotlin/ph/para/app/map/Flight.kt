@@ -25,8 +25,11 @@ private const val LEAST_APART_DP = 1e-3
 /** Android's MapLibre wants to be told at least this. */
 private const val LEAST_MS = 1
 
+/** The longest a flight takes, as on the website (flight.ts). A farther one goes the same way, faster. */
+internal const val FLIGHT_LIMIT_MS = 2000
+
 /**
- * How long a flight takes, as MapLibre works it out on the web by van Wijk's optimal path. On
+ * How long a flight left to itself takes, as MapLibre works it out on the web by van Wijk's optimal path. On
  * Android it has to be told.
  *
  * @param screenDp the longer side of the map.
