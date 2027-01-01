@@ -1,14 +1,10 @@
 package ph.para.app.sheet
 
-import androidx.activity.BackEventCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -26,22 +22,26 @@ class BackPeekTest {
     private fun test(block: suspend CoroutineScope.() -> Unit) =
         TestScope().let { scope -> scope.runTest { launch(Frames(scope), block = block) } }
 
-    private fun at(progress: Float) =
-        BackEventCompat(touchX = 0f, touchY = 0f, progress, BackEventCompat.EDGE_LEFT)
+    private suspend fun follow(
+        swipe: suspend ((Float) -> Unit) -> Unit,
+        isStill: Boolean = false,
+    ) = peek.follow(isStill, onBack = { backs++ }, swipe)
 
     private fun swipeTo(
         progress: Float,
         letGo: CompletableDeferred<Unit>,
-    ) = flow {
-        emit(at(progress))
-        letGo.await()
-    }
+    ): suspend ((Float) -> Unit) -> Unit =
+        { onProgress ->
+            onProgress(progress)
+            letGo.await()
+        }
 
     @Test
     fun itGoesWithTheFingerAndClosesOnlyAsThatLetsGo() =
         test {
             val letGo = CompletableDeferred<Unit>()
-            val swipe = launch { peek.follow(swipeTo(1f, letGo), isStill = false) { backs++ } }
+            val swipe =
+                launch { follow(swipeTo(1f, letGo)) }
             delay(16.milliseconds)
             assertEquals(1f, peek.share())
             assertEquals(0, backs)
@@ -55,10 +55,7 @@ class BackPeekTest {
         test {
             val swipe =
                 launch {
-                    peek.follow(
-                        swipeTo(0.5f, CompletableDeferred()),
-                        isStill = false,
-                    ) { backs++ }
+                    follow(swipeTo(0.5f, CompletableDeferred()))
                 }
             delay(16.milliseconds)
             assertTrue(peek.share() > 0.5f)
@@ -72,20 +69,15 @@ class BackPeekTest {
         test {
             val first =
                 launch {
-                    peek.follow(
-                        swipeTo(0.5f, CompletableDeferred()),
-                        isStill = false,
-                    ) { backs++ }
+                    follow(swipeTo(0.5f, CompletableDeferred()))
                 }
             delay(16.milliseconds)
             first.cancel()
             delay(32.milliseconds)
-            val held =
-                flow {
-                    emit(at(1f))
-                    awaitCancellation()
+            val second =
+                launch {
+                    follow(swipeTo(1f, CompletableDeferred()))
                 }
-            val second = launch { peek.follow(held, isStill = false) { backs++ } }
             delay(500.milliseconds)
             assertEquals(1f, peek.share())
             second.cancelAndJoin()
@@ -95,7 +87,7 @@ class BackPeekTest {
     @Test
     fun aBackButtonClosesWithNoPeek() =
         test {
-            peek.follow(emptyFlow(), isStill = false) { backs++ }
+            follow({})
             assertEquals(0f, peek.share())
             assertEquals(1, backs)
         }
@@ -104,7 +96,8 @@ class BackPeekTest {
     fun withNoAnimationsNothingPeeks() =
         test {
             val letGo = CompletableDeferred<Unit>()
-            val swipe = launch { peek.follow(swipeTo(1f, letGo), isStill = true) { backs++ } }
+            val swipe =
+                launch { follow(swipeTo(1f, letGo), isStill = true) }
             delay(16.milliseconds)
             assertEquals(0f, peek.share())
             letGo.complete(Unit)

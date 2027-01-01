@@ -1,6 +1,5 @@
 package ph.para.app.sheet
 
-import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
@@ -14,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import ph.para.app.design.LocalIsStill
 import ph.para.app.design.ParaMotion
@@ -39,15 +37,16 @@ internal class BackPeek {
      * has no swipe, and only the end.
      *
      * @param isStill asked for no animations: nothing peeks.
+     * @param swipe tells how far it has come, from nought to one, until the finger lets go.
      */
     suspend fun follow(
-        swipe: Flow<BackEventCompat>,
         isStill: Boolean,
         onBack: () -> Unit,
+        swipe: suspend (onProgress: (Float) -> Unit) -> Unit,
     ) {
         try {
             mover.mutate {
-                swipe.collect { if (!isStill) peeked = PeekEasing.transform(it.progress) }
+                swipe { if (!isStill) peeked = PeekEasing.transform(it) }
             }
         } catch (givenUp: CancellationException) {
             withContext(NonCancellable) { putBack() }
@@ -71,6 +70,8 @@ internal fun rememberBackPeek(
 ): BackPeek {
     val peek = remember { BackPeek() }
     val isStill = LocalIsStill.current
-    PredictiveBackHandler(isEnabled) { swipe -> peek.follow(swipe, isStill, onBack) }
+    PredictiveBackHandler(isEnabled) { swipe ->
+        peek.follow(isStill, onBack) { onProgress -> swipe.collect { onProgress(it.progress) } }
+    }
     return peek
 }
