@@ -1,24 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Para</string>
-
-    <!-- Placeholder words, until the owner's Figma has the screens. -->
-    <string name="map_description">Map of Para’s routes</string>
-    <string name="basemap_credits">© OpenStreetMap contributors · © OpenMapTiles</string>
-    <string name="basemap_missing">The streets could not load. The map shows once there is a connection.</string>
-    <string name="map_loading">Loading the routes…</string>
-    <string name="map_empty">There are no routes on the map.</string>
-    <string name="map_updated_today">Map updated less than a day ago</string>
-    <plurals name="map_updated_days_ago">
-        <item quantity="one">Map updated %d day ago</item>
-        <item quantity="other">Map updated %d days ago</item>
-    </plurals>
-    <string name="map_checking">Checking for a newer map…</string>
-    <string name="map_not_refreshed">Not refreshed: this is the copy kept on the phone.</string>
-    <string name="map_unavailable">The routes could not load. Check your connection and try again.</string>
-    <string name="map_too_new">This map needs a newer Para. Update the app.</string>
-    <string name="map_unreadable">The published map could not be read. Try again later.</string>
+    <string name="close">Close</string>
     <string name="try_again">Try again</string>
+
+    <!-- The map -->
+    <string name="map_description">Map of Para’s routes</string>
+    <string name="map_credits">© OpenStreetMap contributors · © OpenMapTiles.org · © Para contributors</string>
+    <string name="basemap_missing">The streets could not load</string>
+    <string name="basemap_missing_why">The map shows once there is a connection.</string>
+    <string name="map_loading">Loading the routes…</string>
+    <string name="map_empty">There are no routes on the map</string>
+    <string name="map_empty_why">Try again in a little while.</string>
+    <string name="map_unavailable">The routes could not load</string>
+    <string name="map_unavailable_why">Check your connection and try again.</string>
+    <string name="map_too_new">This map needs a newer Para</string>
+    <string name="map_too_new_why">Update the app to see it.</string>
+    <string name="map_unreadable">The routes could not be read</string>
+    <string name="map_unreadable_why">Try again in a little while.</string>
+    <string name="map_not_refreshed">Not refreshed · %1$s</string>
+    <string name="map_age_unknown">a map kept from before</string>
+    <string name="map_from_today">map from today</string>
+    <string name="credits_more">Show every credit</string>
+    <string name="credits_less">Show less</string>
+    <plurals name="map_days_old">
+        <item quantity="one">map from %d day ago</item>
+        <item quantity="other">map from %d days ago</item>
+    </plurals>
+
+    <!-- The first cards -->
+    <string name="explore_title">Ways to explore</string>
+    <string name="explore_heading">Ways to explore our app</string>
+    <string name="explore_tap_a_line">Tap highlighted route line to show route lists</string>
+    <string name="explore_turn_on_location">Turn on location to see routes near you</string>
+    <string name="donate_heading">Help make Para better</string>
+    <string name="donate_why">Your donation helps us keep improving Para for every commuter.</string>
+    <string name="donate">Donate</string>
+    <string name="sheet_raise">Raise this card</string>
+    <string name="sheet_lower">Lower this card</string>
+
+    <!-- The filter -->
+    <string name="filter">Filter</string>
+    <string name="filter_clear">Clear all</string>
+    <plurals name="filter_show">
+        <item quantity="one">Show %d route</item>
+        <item quantity="other">Show %d routes</item>
+    </plurals>
+    <string name="mode_jeepney">Jeepney</string>
+    <string name="mode_e_jeep">E-Jeep</string>
+    <string name="mode_uv_express">UV Express</string>
+    <string name="mode_bus">Bus</string>
+    <string name="mode_p2p">Premium Bus / P2P</string>
+    <string name="mode_train">Train</string>
+    <string name="mode_ferry">Ferry</string>
+
+    <!-- Where the commuter is -->
+    <string name="locate_turn_on">Turn on my location</string>
+    <string name="locate_show">Show where I am</string>
+    <string name="locate_on_you">The map is on where you are</string>
+    <string name="location_looking">Looking for where you are…</string>
+    <string name="location_refused">Location is off for Para</string>
+    <string name="location_refused_why">Allow it in your phone’s settings, then try again.</string>
+    <string name="location_turned_off">Location is off</string>
+    <string name="location_turned_off_why">Turn it on in Quick Settings to see where you are.</string>
+
+    <!-- Placeholder words for an open route, until its card comes. -->
     <string name="route_ends">%1$s → %2$s</string>
     <string name="back_to_routes">Back to all routes</string>
     <string name="route_gone">This route is no longer on the map.</string>
@@ -26,9 +72,4 @@
     <string name="line_none">This route has no line yet.</string>
     <string name="try_line_again">Try the line again</string>
     <string name="line_failed">The whole line could not load.</string>
-    <string name="where_am_i">Where am I</string>
-    <string name="location_looking">Looking for where you are…</string>
-    <string name="location_at">The dot on the map is where you are. It stays on this phone.</string>
-    <string name="location_refused">Location is off for Para. The map works without it. To see where you are, allow it in the phone’s settings.</string>
-    <string name="location_turned_off">Location is off on this phone. Turn it on to see where you are.</string>
 </resources>

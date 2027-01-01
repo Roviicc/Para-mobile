@@ -6,6 +6,8 @@ The website's colours, type, spacing, corners, shadows and motion, copied from [
 | --- | --- |
 | `tokens.json` | The tokens with their values worked out. For any platform, the iPhone app included |
 | `generate.py` | Writes `tokens.json`, the Android app's copy in `androidApp/…/design/`, and the font files |
+| `icons.py` | Writes the website's icons as Android's drawables. Run it by hand with a checkout of Para |
+| `map/export.mjs` | Copies how the website draws its basemap. Run it by hand with the website running |
 
 To take a change from the website, with a checkout of Para that has had `npm ci`:
 

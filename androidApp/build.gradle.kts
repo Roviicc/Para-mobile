@@ -40,6 +40,8 @@ android {
         disable += "MissingApplicationIcon"
         // MapLibre brings Timber along, and its lint rule with it. The app logs with Android's Log.
         disable += "LogNotTimber"
+        // The vehicles are the owner's drawings, path for path. Thinning them would redraw them.
+        disable += "VectorPath"
     }
 }
 

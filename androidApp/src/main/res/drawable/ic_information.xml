@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- information, from Para's src/shared/ui/route-icons.svg, by design-tokens/icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:translateX="1.6" android:translateY="1.6">
+    <path android:fillColor="#FF000000" android:pathData="M19 10.4004C19 5.65074 15.15 1.80078 10.4004 1.80078C5.65074 1.80078 1.80078 5.65074 1.80078 10.4004C1.80078 15.15 5.65074 19 10.4004 19C15.15 19 19 15.15 19 10.4004ZM20.8008 10.4004C20.8008 16.1442 16.1442 20.8008 10.4004 20.8008C4.65663 20.8008 0 16.1442 0 10.4004C0 4.65663 4.65663 0 10.4004 0C16.1442 0 20.8008 4.65663 20.8008 10.4004Z" />
+    <path android:fillColor="#FF000000" android:pathData="M9.40039 14.4005V10.4005C9.40039 9.84821 9.84811 9.40049 10.4004 9.40049C10.9527 9.40049 11.4004 9.84821 11.4004 10.4005V14.4005C11.4004 14.9528 10.9527 15.4005 10.4004 15.4005C9.84811 15.4005 9.40039 14.9528 9.40039 14.4005Z" />
+    <path android:fillColor="#FF000000" android:pathData="M10.4004 5.40049C11.0909 5.40049 11.6504 5.96021 11.6504 6.65049C11.6504 7.34077 11.0909 7.90049 10.4004 7.90049C9.70993 7.90049 9.15039 7.34077 9.15039 6.65049C9.15039 5.96021 9.70993 5.40049 10.4004 5.40049Z" />
+    </group>
+</vector>

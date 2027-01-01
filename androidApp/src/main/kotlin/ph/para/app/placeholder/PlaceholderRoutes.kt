@@ -1,9 +1,6 @@
 package ph.para.app.placeholder
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -14,21 +11,6 @@ import ph.para.app.design.ParaText
 import ph.para.app.shell.LineState
 import ph.para.shared.domain.directionEnds
 import ph.para.shared.model.Direction
-
-/** Every direction by name: what the map draws, as words. */
-@Composable
-internal fun PlaceholderRoutes(
-    directions: List<Direction>,
-    listState: LazyListState,
-    onRouteOpen: (Direction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(modifier, listState) {
-        items(directions, key = { it.id }) { direction ->
-            PlaceholderButton(endsOf(direction), onClick = { onRouteOpen(direction) })
-        }
-    }
-}
 
 /** @param direction null when it is no longer on the map. */
 @Composable

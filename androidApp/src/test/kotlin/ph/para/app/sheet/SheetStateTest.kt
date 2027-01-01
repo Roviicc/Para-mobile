@@ -1,0 +1,88 @@
+package ph.para.app.sheet
+
+import androidx.compose.runtime.MonotonicFrameClock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val MAP = 800f
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SheetStateTest {
+    /** A frame each 16 ms of the test's own clock. */
+    private class Frames(
+        private val scope: TestScope,
+    ) : MonotonicFrameClock {
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+            delay(16.milliseconds)
+            return onFrame(scope.testScheduler.currentTime.milliseconds.inWholeNanoseconds)
+        }
+    }
+
+    private fun test(block: suspend TestScope.(SheetState) -> Unit) =
+        TestScope().let { scope ->
+            scope.runTest {
+                val state = SheetState(SheetRest.Share(0.5f))
+                launch(Frames(scope)) { block(state) }
+            }
+        }
+
+    @Test
+    fun itFirstStandsAtItsRestWithNoGlide() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            assertEquals(400f, state.shownDp)
+        }
+
+    @Test
+    fun itFollowsAFingerNoFartherThanItsEnds() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            assertEquals(100f, state.dragBy(100f))
+            assertEquals(300f, state.dragBy(1000f))
+            assertTrue(state.isFull)
+            state.dragBy(-2000f)
+            assertEquals(LOW_DP, state.shownDp)
+        }
+
+    @Test
+    fun letGoItRestsWhereItIsSaidTo() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            state.dragBy(200f)
+            state.letGo(velocity = 0f)
+            assertEquals(SheetRest.Share(0.75f), state.rest)
+            state.letGo(velocity = -3f)
+            assertEquals(SheetRest.Low, state.rest)
+            assertEquals(LOW_DP, state.shownDp)
+        }
+
+    @Test
+    fun aFingerCatchesItMidGlide() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            val glide = launch(Frames(this)) { state.goTo(SheetRest.Full) }
+            delay(64.milliseconds)
+            val caughtAt = state.shownDp
+            assertTrue(caughtAt > 400f && caughtAt < MAP, "$caughtAt")
+            state.dragBy(-10f)
+            glide.join()
+            assertEquals(caughtAt - 10f, state.shownDp, absoluteTolerance = 60f)
+            state.letGo(velocity = 0f)
+            assertEquals(state.restingDp, state.shownDp)
+        }
+
+    @Test
+    fun aMapThatGrowsKeepsItsShare() =
+        test { state ->
+            state.measured(MAP, contentDp = null)
+            state.measured(MAP * 2, contentDp = null)
+            assertEquals(MAP, state.shownDp)
+        }
+}

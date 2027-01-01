@@ -3,6 +3,7 @@ package ph.para.app
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import ph.para.app.filter.FilterViewModel
 import ph.para.app.location.LocationSource
 import ph.para.app.location.LocationViewModel
 import ph.para.app.location.PhoneLocationSource
@@ -37,6 +38,7 @@ val appModule =
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
         viewModel { LocationViewModel(source = get()) }
         viewModel { MapCameraViewModel() }
+        viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), dressing = get()) }
         viewModel { ShellViewModel(savedState = get(), source = get()) }
     }

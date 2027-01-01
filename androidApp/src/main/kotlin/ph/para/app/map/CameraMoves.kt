@@ -8,19 +8,26 @@ import ph.para.shared.model.LngLat
 
 private const val STREETS_ZOOM = 14.0
 
-/** Moves the camera onto a point. It comes closer only when the streets can't be told apart. */
-internal fun MapLibreMap.goTo(point: LngLat) {
-    val zoom = maxOf(cameraPosition.zoom, STREETS_ZOOM)
-    easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(point.lat, point.lng), zoom))
+/**
+ * Moves the camera onto a point, in the middle of what is not covered. It comes closer only when the
+ * streets can't be told apart.
+ */
+internal fun MapLibreMap.goTo(
+    point: LngLat,
+    roomPx: DoubleArray,
+) {
+    val there = camera().copy(middle = point, zoom = maxOf(cameraPosition.zoom, STREETS_ZOOM))
+    easeCamera(CameraUpdateFactory.newCameraPosition(there.toCameraPosition(roomPx)))
 }
 
-internal fun MapCamera.toCameraPosition(): CameraPosition =
+internal fun MapCamera.toCameraPosition(roomPx: DoubleArray): CameraPosition =
     CameraPosition
         .Builder()
         .target(LatLng(middle.lat, middle.lng))
         .zoom(zoom)
         .bearing(bearing)
         .tilt(tilt)
+        .padding(roomPx)
         .build()
 
 internal fun MapLibreMap.camera(): MapCamera {
