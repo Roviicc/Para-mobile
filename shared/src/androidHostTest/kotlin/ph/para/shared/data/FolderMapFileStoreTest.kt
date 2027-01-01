@@ -1,5 +1,6 @@
 package ph.para.shared.data
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.io.IOException
@@ -75,7 +76,7 @@ class FolderMapFileStoreTest {
         runTest {
             store.write(INDEX, KeptFile("old", etag = "1"))
             // A folder where the store writes first makes the write fail, as a full phone would.
-            File(folder, "unfinished").mkdir()
+            File(folder, UNFINISHED).mkdir()
             assertFailsWith<IOException> { store.write(INDEX, KeptFile("new", etag = "2")) }
             assertEquals("old", store.read(INDEX)?.text)
         }
@@ -84,9 +85,26 @@ class FolderMapFileStoreTest {
     fun aWriteCutShortBeforeIsWrittenOver() =
         runTest {
             store.write(INDEX, KeptFile("old", etag = "1"))
-            File(folder, "unfinished").writeText("half a fi")
+            File(folder, UNFINISHED).writeText("half a fi")
             assertEquals("old", store.read(INDEX)?.text)
             store.write(INDEX, KeptFile("new", etag = "2"))
             assertEquals("new", store.read(INDEX)?.text)
+        }
+
+    @Test
+    fun filesKeptAtTheSameTimeDoNotMix() =
+        runTest {
+            val files =
+                (1..50).associate { "address $it" to KeptFile("$it".repeat(20_000), etag = "$it") }
+            files.map { (url, file) -> launch { store.write(url, file) } }.forEach { it.join() }
+            assertEquals(files, files.keys.associateWith { store.read(it) })
+        }
+
+    @Test
+    fun aFileThatIsNotTheStoresOwnIsNoCopy() =
+        runTest {
+            store.write(INDEX, KeptFile("index", etag = "1"))
+            folder.listFiles()?.single()?.writeText("no first line")
+            assertNull(store.read(INDEX))
         }
 }
