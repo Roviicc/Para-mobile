@@ -2,13 +2,12 @@ package ph.para.app.map
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ChevronFlowTest {
     private fun ChevronFlow.stepsOf(gapMs: Double): Int {
         start()
-        return generateSequence { step(gapMs) }.takeWhile { it }.count() + 1
+        return generateSequence { step(gapMs) }.takeWhile { it == Flowed.On }.count() + 1
     }
 
     @Test
@@ -22,7 +21,7 @@ class ChevronFlowTest {
         flow.stepsOf(FLOW_STEP_MS)
         val restedAt = flow.flowedMs
         flow.start()
-        assertTrue(flow.step(FLOW_STEP_MS))
+        assertEquals(Flowed.On, flow.step(FLOW_STEP_MS))
         assertEquals(restedAt + FLOW_STEP_MS, flow.flowedMs, absoluteTolerance = 0.01)
     }
 
@@ -38,7 +37,7 @@ class ChevronFlowTest {
     fun onAPhoneThatCannotKeepUpTheyRest() {
         val flow = ChevronFlow()
         flow.start()
-        repeat(6) { assertTrue(flow.step(500.0), "step $it") }
-        assertFalse(flow.step(500.0))
+        repeat(6) { assertEquals(Flowed.On, flow.step(500.0), "step $it") }
+        assertEquals(Flowed.TooSlowly, flow.step(500.0))
     }
 }

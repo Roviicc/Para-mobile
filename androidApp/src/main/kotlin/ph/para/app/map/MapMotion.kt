@@ -13,19 +13,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.maplibre.android.maps.Style
 import ph.para.app.design.LocalIsStill
+import kotlin.math.abs
 
 private const val NANOS_PER_MS = 1_000_000.0
+private const val EARLY_MS = 4.0
 
 /** A trip's marks pop onto the map as it opens. With no animations they are there at once. */
 @Composable
 internal fun PoppingMarks(
     style: Style,
-    marks: List<TripMark>,
+    markedTrip: String?,
 ) {
     val isStill = LocalIsStill.current
-    // The same places a little moved, as the whole line comes, are no new marks.
-    LaunchedEffect(style, marks.map { it.words }) {
-        if (isStill || marks.isEmpty()) {
+    // By the trip: its marks may move a little as its whole line comes, and are no new ones.
+    LaunchedEffect(style, markedTrip) {
+        if (isStill || markedTrip == null) {
             style.showTripMarksPopping(POPPED_MS)
         } else {
             style.showTripMarksPopping(0f)
@@ -47,54 +49,109 @@ internal fun FlowingChevrons(
 ) {
     val isStill = LocalIsStill.current
     LaunchedEffect(style, lit, isStill) {
-        val tracks =
-            withContext(Dispatchers.Default) {
-                lit.zip(chevronTracks(lit.map { it.line })) { route, track ->
-                    track?.let { route.look to it }
-                }
-            }.filterNotNull()
-        val flow = ChevronFlow()
-        var drawnFor: ChevronView? = null
-
-        fun draw(view: ChevronView) {
-            val wide = view.widened()
-            val flowedMs = flow.flowedMs.takeUnless { isStill }
-            style.showChevrons(
-                tracks.flatMap { (look, track) ->
-                    track.chevronsIn(wide, flowedMs).map { look to it }
-                },
-            )
-            drawnFor = wide
-        }
-        draw(camera.view.filterNotNull().first())
+        // The ones of the lines before don't wait for these to be worked out.
+        style.showChevrons(emptyList())
+        val tracks = withContext(Dispatchers.Default) { tracksOf(lit) }
         if (tracks.isEmpty()) return@LaunchedEffect
+        val flow = ChevronFlow()
+        val drawing = ChevronDrawing(style, tracks, flow.takeUnless { isStill })
+        drawing.draw(camera.view.filterNotNull().first())
         launch {
+            val steps = Steps()
             camera.view.filterNotNull().collect { view ->
-                if (drawnFor?.holds(view) != true) {
-                    draw(view)
-                    passStep()
+                if (drawing.onMove(view)) {
+                    steps.restart()
+                    steps.next()
                 }
             }
         }
         while (!isStill) {
-            flow.start()
-            do {
-                val gapMs = passStep()
-                camera.isMoving.first { !it }
-                val flowsOn = flow.step(gapMs)
-                camera.view.value?.let(::draw)
-            } while (flowsOn)
-            camera.touches.first()
+            val flowed = flow.flowed(camera) { drawing.draw(it) }
+            when (flowed) {
+                Flowed.On, Flowed.ForItsWhile -> camera.touches.first()
+
+                // Another view may cost less. The same one, moved about, would not.
+                Flowed.TooSlowly -> camera.isZoomedFrom(camera.view.value?.zoom)
+            }
         }
     }
 }
 
-/** Waits for the frame after a step's time has passed, and returns how long that was. */
-private suspend fun passStep(): Double {
-    val from = withFrameNanos { it }
-    var passed: Double
-    do {
-        passed = (withFrameNanos { it } - from) / NANOS_PER_MS
-    } while (passed < FLOW_STEP_MS)
-    return passed
+private fun tracksOf(lit: List<LitRoute>): List<Pair<LineLook, ChevronTrack>> =
+    lit
+        .zip(chevronTracks(lit.map { it.line })) { route, track -> track?.let { route.look to it } }
+        .filterNotNull()
+
+/** One while of flowing, drawn step by step. It waits while the map moves. */
+private suspend fun ChevronFlow.flowed(
+    camera: CameraWatch,
+    draw: (ChevronView) -> Unit,
+): Flowed {
+    start()
+    val steps = Steps()
+    while (true) {
+        val gapMs = steps.next()
+        if (camera.isMoving.value) {
+            camera.isMoving.first { !it }
+            // The time it moved was no step, and no late one either.
+            steps.restart()
+            continue
+        }
+        val flowed = step(gapMs)
+        camera.view.value?.let(draw)
+        if (flowed != Flowed.On) return flowed
+    }
+}
+
+private suspend fun CameraWatch.isZoomedFrom(zoom: Double?) {
+    view.filterNotNull().first { zoom == null || abs(it.zoom - zoom) >= 1 }
+}
+
+/** Draws the chevrons of some lines where they are in the flow, or still where there is none. */
+private class ChevronDrawing(
+    private val style: Style,
+    private val tracks: List<Pair<LineLook, ChevronTrack>>,
+    private val flow: ChevronFlow?,
+) {
+    private var held: ChevronView? = null
+
+    fun draw(view: ChevronView) {
+        held = view
+        style.showChevrons(
+            tracks.flatMap { (look, track) ->
+                track.chevronsIn(view, flow?.flowedMs).map { look to it }
+            },
+        )
+    }
+
+    /** A pan finds them a screen wider each way, and so seldom has any drawn. */
+    fun onMove(view: ChevronView): Boolean {
+        val last = held
+        if (last?.holds(view) == true) return false
+        draw(if (last?.zoom == view.zoom) view.widened() else view)
+        return true
+    }
+}
+
+/** Waits from one step to the next. A step that came late leaves the next its own time. */
+private class Steps {
+    private var last: Long? = null
+
+    fun restart() {
+        last = null
+    }
+
+    /** Returns once a step's time has passed since the last one, and how long it was. */
+    suspend fun next(): Double {
+        val from = last ?: withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val passedMs = (now - from) / NANOS_PER_MS
+            // Half a frame early is nearer than half a frame late.
+            if (passedMs >= FLOW_STEP_MS - EARLY_MS) {
+                last = now
+                return passedMs
+            }
+        }
+    }
 }

@@ -18,6 +18,9 @@ private const val AWAY_MS = 2000.0
 /** The first steps after a change say little: the map is still reading its tiles. */
 private const val WARM_FOR_MS = 1500.0
 
+/** What the chevrons do after a step: flow on, or rest, with their time up or the phone too slow. */
+internal enum class Flowed { On, ForItsWhile, TooSlowly }
+
 /** How far the chevrons have flowed, and when they rest (direction-arrows.ts). */
 internal class ChevronFlow {
     var flowedMs = 0.0
@@ -36,13 +39,13 @@ internal class ChevronFlow {
 
     /**
      * Moves them on by the time since the last step, or by two steps at most: a step that came late
-     * is no leap. Returns whether they flow on after it.
+     * is no leap.
      */
-    fun step(gapMs: Double): Boolean {
+    fun step(gapMs: Double): Flowed {
         sinceStart = if (gapMs > AWAY_MS) 0.0 else sinceStart + gapMs
         lateMs = if (sinceStart > WARM_FOR_MS && gapMs > SLOW_STEP_MS) lateMs + gapMs else 0.0
-        if (lateMs >= SLOW_FOR_MS) return false
+        if (lateMs >= SLOW_FOR_MS) return Flowed.TooSlowly
         flowedMs += min(gapMs, 2 * FLOW_STEP_MS)
-        return flowedMs - startedAt < FLOWS_FOR_MS
+        return if (flowedMs - startedAt < FLOWS_FOR_MS) Flowed.On else Flowed.ForItsWhile
     }
 }

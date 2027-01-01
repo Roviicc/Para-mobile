@@ -89,6 +89,7 @@ internal fun MapPane(
                 .copy(
                     landmarks = landmarks,
                     marks = tripMarks(trip),
+                    markedTrip = trip?.direction?.id,
                     frame =
                         trip?.line ?: opened.place
                             ?.hotspot

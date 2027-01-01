@@ -74,6 +74,7 @@ internal class ChevronTrack(
         line.zipWithNext().runningFold(0.0) { metres, (from, to) -> metres + haversine(from, to) }
     private val degrees: List<Double> = line.zipWithNext { from, to -> degreesFrom(from, to) }
     private val latitude: Double = line[line.size / 2].lat
+    private val shrink: Double = cos(Math.toRadians(latitude))
 
     /** The stretches where a line before it has chevrons already. */
     private val isCovered: List<Boolean> =
@@ -87,7 +88,7 @@ internal class ChevronTrack(
         way: Double,
     ): Boolean =
         degrees.indices.any { at ->
-            isBeside(point, line[at], line[at + 1]) &&
+            isBeside(point, line[at], line[at + 1], shrink) &&
                 turnBetween(degrees[at], way) <= SAME_WAY_DEGREES
         }
 
@@ -173,8 +174,8 @@ private fun isBeside(
     point: LngLat,
     from: LngLat,
     to: LngLat,
+    shrink: Double,
 ): Boolean {
-    val shrink = cos(Math.toRadians(point.lat))
     val reach = SAME_ROAD_M / METRES_PER_DEGREE / shrink
     val isFar =
         max(from.lng, to.lng) < point.lng - reach ||

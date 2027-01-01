@@ -93,7 +93,7 @@ internal fun ParaMap(
     val style = rememberStyle(mapView, basemap)
     style?.let {
         Drawn(it, contents)
-        PoppingMarks(it, contents.marks)
+        PoppingMarks(it, contents.markedTrip)
         FlowingChevrons(it, contents.lit, camera)
     }
     LaunchedEffect(style) { if (style != null) onDrawn() }
@@ -190,16 +190,20 @@ private fun MovedTo(
     val isStill = LocalIsStill.current
     // The room it last went to them in. Null while it is elsewhere.
     var wentIn by remember(mapView) { mutableStateOf<MapRoom?>(null) }
+    // How close, chosen once as it sets out: a fix on the way would find the map only partly there.
+    var zoom by remember(mapView) { mutableStateOf<Double?>(null) }
     // Again as more of the map is covered, so that the card never hides the dot.
     LaunchedEffect(mapView, commuterAt, isFollowing, room) {
         val isThere = isFollowing && commuterAt != null
         if (isThere) {
             val ms = if (wentIn == room) FOLLOW_MS else TO_COMMUTER_MS
             mapView.getMapAsync {
-                it.goTo(commuterAt, room.toPixels(density), if (isStill) 0 else ms)
+                val kept = zoom ?: it.zoomToCommuter().also { chosen -> zoom = chosen }
+                it.goTo(commuterAt, kept, room.toPixels(density), if (isStill) 0 else ms)
             }
         }
         wentIn = room.takeIf { isThere }
+        if (!isFollowing) zoom = null
     }
 
     LaunchedEffect(mapView, contents.framed, contents.frame.isEmpty()) {

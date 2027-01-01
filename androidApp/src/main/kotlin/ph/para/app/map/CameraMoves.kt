@@ -23,18 +23,21 @@ internal const val FOLLOW_MS = 400
 /** How long it takes to bring a route into sight whole. */
 private const val OVERVIEW_MS = 700
 
+/** How close the map is once it goes to the commuter. It comes closer only from far out. */
+internal fun MapLibreMap.zoomToCommuter(): Double =
+    cameraPosition.zoom.takeIf { it >= FAR_ZOOM } ?: STREETS_ZOOM
+
 /**
- * Moves the camera onto a point, in the middle of what is not covered. It comes closer only from
- * far out.
+ * Moves the camera onto a point, in the middle of what is not covered.
  *
  * @param ms how long it takes. Nought is at once.
  */
 internal fun MapLibreMap.goTo(
     point: LngLat,
+    zoom: Double,
     roomPx: DoubleArray,
     ms: Int,
 ) {
-    val zoom = cameraPosition.zoom.takeIf { it >= FAR_ZOOM } ?: STREETS_ZOOM
     val there = camera().copy(middle = point, zoom = zoom)
     easeTo(there.toCameraPosition(roomPx), ms)
 }
