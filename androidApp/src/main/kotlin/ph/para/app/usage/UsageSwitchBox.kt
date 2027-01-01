@@ -23,15 +23,20 @@ import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.SwitchBox
 import ph.para.app.design.textStyle
 
-/** The website's page, which it doesn't have yet: it comes before the app's first release. */
-private const val PRIVACY_POLICY = "https://para.ph/privacy"
+/** TODO: "https://para.ph/privacy", once the website has that page. Null until then hides its row. */
+private val PRIVACY_POLICY: String? = null
 
-/** Turns the usage counts off and on, with the privacy policy a tap away. */
+/**
+ * Turns the usage counts off and on, with the privacy policy a tap away.
+ *
+ * @param privacyPolicy where it is. Null for none, and no row that leads to it.
+ */
 @Composable
 internal fun UsageSwitchBox(
     isOn: Boolean,
     onTurn: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    privacyPolicy: String? = PRIVACY_POLICY,
 ) {
     SwitchBox(
         stringResource(R.string.usage_counts),
@@ -39,17 +44,17 @@ internal fun UsageSwitchBox(
         onToggle = { onTurn(!isOn) },
         modifier,
         why = stringResource(R.string.usage_counts_why),
-        below = { PrivacyPolicyRow() },
+        below = { privacyPolicy?.let { PrivacyPolicyRow(it) } },
     )
 }
 
 @Composable
-private fun PrivacyPolicyRow() {
+private fun PrivacyPolicyRow(address: String) {
     val browser = LocalUriHandler.current
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button) { browser.openPrivacyPolicy() }
+            .clickable(role = Role.Button) { browser.open(address) }
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -63,9 +68,9 @@ private fun PrivacyPolicyRow() {
     }
 }
 
-private fun UriHandler.openPrivacyPolicy() {
+private fun UriHandler.open(address: String) {
     try {
-        openUri(PRIVACY_POLICY)
+        openUri(address)
     } catch (missing: IllegalArgumentException) {
         Log.w("PrivacyPolicy", "The phone has no browser to open it", missing)
     }
