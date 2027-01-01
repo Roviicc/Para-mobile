@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ph.para.app.design.ParaColors
 import ph.para.app.map.MapRoom
-import ph.para.app.notices.MapCredits
 import ph.para.app.sheet.PANEL_WIDTH
 import ph.para.app.sheet.SheetState
 import ph.para.app.sheet.rememberHeightOn
@@ -51,13 +50,13 @@ internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM
  * @param back the button at the top that closes what is open.
  * @param overview the button that shows the whole route again, over the card.
  * @param notes what stands at the top: messages, and how old the map is.
- * @param credit the published map's own, or null while there is none.
+ * @param credits whose the map is, which stands on the sheet too.
  * @param over what covers everything else, such as the filter. Null while nothing does.
  */
 @Composable
 internal fun CommuterScreen(
     sheet: SheetState,
-    credit: String?,
+    credits: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     map: @Composable (MapRoom) -> Unit,
     controls: @Composable () -> Unit,
@@ -90,7 +89,7 @@ internal fun CommuterScreen(
                     bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, ridesTo),
                 ),
             )
-            OnTheMap(sheet, credit, isDocked, ridesTo, controls, overview)
+            OnTheMap(sheet, credits, isDocked, ridesTo, controls, overview)
             back?.let {
                 Box(
                     Modifier
@@ -125,7 +124,7 @@ internal fun CommuterScreen(
 @Composable
 private fun BoxScope.OnTheMap(
     sheet: SheetState,
-    credit: String?,
+    credits: @Composable () -> Unit,
     isDocked: Boolean,
     ridesTo: Dp,
     controls: @Composable () -> Unit,
@@ -153,7 +152,7 @@ private fun BoxScope.OnTheMap(
             horizontalAlignment = if (isDocked) Alignment.End else Alignment.Start,
         ) {
             overview?.invoke()
-            MapCredits(credit)
+            credits()
         }
         Box(
             Modifier.align(Alignment.BottomEnd).padding(16.dp).padding(end = side, bottom = ground),

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ph.para.app.loader.MapLoader
 import ph.para.app.location.LocationState
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
@@ -26,6 +27,7 @@ import ph.para.app.map.MapRoom
 import ph.para.app.map.ParaMap
 import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
+import ph.para.app.published.MapState
 import ph.para.app.published.TodaysFares
 import ph.para.app.trip.OpenTrip
 import ph.para.app.trip.tripMarks
@@ -47,7 +49,7 @@ import ph.para.shared.model.PublishedMap
  */
 @Composable
 internal fun MapPane(
-    map: PublishedMap?,
+    state: MapState,
     fares: TodaysFares?,
     opened: Opened,
     picks: Set<ModePick>,
@@ -62,6 +64,7 @@ internal fun MapPane(
     onAllDrawn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val map = (state as? MapState.Ready)?.map
     val basemap by streets.state.collectAsStateWithLifecycle()
     val landmarks by streets.landmarks.collectAsStateWithLifecycle()
     val opensAt by camera.camera.collectAsStateWithLifecycle()
@@ -78,6 +81,8 @@ internal fun MapPane(
     }
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
+    val hasOpened by camera.hasOpened.collectAsStateWithLifecycle()
+    LaunchedEffect(basemap) { if (basemap == BasemapState.Missing) camera.onOpened() }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
         contents =
@@ -96,6 +101,7 @@ internal fun MapPane(
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
+        onDrawn = camera::onOpened,
         onCameraRest = { at, middleInSight ->
             camera.onCameraRest(at)
             near.onMapRest(middleInSight)
@@ -114,6 +120,9 @@ internal fun MapPane(
         onAllDrawn = onAllDrawn,
         modifier = modifier,
     )
+    // With an answer that is no map, the message that says so takes the loader's place.
+    val isOnItsWay = state is MapState.Ready && !hasOpened
+    MapLoader(isLoading = state == MapState.Loading || isOnItsWay, room)
 }
 
 /** A place found by a search may be anywhere, so the map goes to it. Opening a route moves nothing. */

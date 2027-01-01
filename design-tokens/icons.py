@@ -47,6 +47,9 @@ ICONS = {
     "ic_navigation_off": ("src/features/locator/locator-button.tsx", "NavigationOffIcon"),
 }
 
+# The map's loader, whose parts move on their own (map-loader.css), each with its own colours.
+LOADER = "src/features/routes/map/jeepney.svg"
+
 
 def drawing(source, name):
     """The markup of one icon: a whole file, a sprite's symbol, or what a component returns."""
@@ -115,6 +118,41 @@ def vector(markup):
     )
 
 
+def coloured(source, paths):
+    """Some of a drawing's paths in the colours they have there, on the whole drawing's canvas."""
+    svg = re.search(r"<svg\b[^>]*>", source, re.S)[0]
+    _, _, width, height = attribute(svg, "viewBox").split()
+    lines = [
+        f'<path android:fillColor="{attribute(tag, "fill")}" android:pathData="{attribute(tag, "d")}" />'
+        for tag in re.findall(r"<path[^>]*>", paths, re.S)
+    ]
+    return (
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        f'    android:width="{width}dp"\n    android:height="{height}dp"\n'
+        f'    android:viewportWidth="{width}"\n    android:viewportHeight="{height}">\n    '
+        + "\n    ".join(lines)
+        + "\n</vector>\n"
+    )
+
+
+def loader_parts(source):
+    """The jeepney's road, its dashes, the body's three cuts and the two wheels, back to front."""
+    source = re.sub(r"<!--.*?-->", "", source, flags=re.S)
+    road, dashes = re.findall(r"<path[^>]*>", source, re.S)[:2]
+    groups = re.findall(r'<g class="map-loader-(?:cut|wheel)">(.*?)</g>', source, re.S)
+    if "map-loader-dashes" not in dashes or len(groups) != 5:
+        sys.exit("The loader's jeepney has other parts than these")
+    names = ("road", "dashes", "body_1", "body_2", "body_3", "wheel_back", "wheel_front")
+    return {
+        f"loader_{name}": coloured(source, paths)
+        for name, paths in zip(names, (road, dashes, *groups))
+    }
+
+
+def write(name, xml):
+    (RES / f"{name}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + xml)
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -123,7 +161,9 @@ def main():
     for name, (path, symbol) in ICONS.items():
         header = f"<!-- {symbol or 'All of it'}, from Para's {path}, by design-tokens/icons.py. -->\n"
         xml = header + vector(drawing((para / path).read_text(), symbol))
-        (RES / f"{name}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + xml)
+        write(name, xml)
+    for name, xml in loader_parts((para / LOADER).read_text()).items():
+        write(name, f"<!-- From Para's {LOADER}, by design-tokens/icons.py. -->\n" + xml)
 
 
 if __name__ == "__main__":

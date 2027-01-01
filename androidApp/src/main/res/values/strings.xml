@@ -9,7 +9,8 @@
     <string name="map_credits">© OpenStreetMap contributors · © OpenMapTiles.org · © Para contributors</string>
     <string name="basemap_missing">The streets could not load</string>
     <string name="basemap_missing_why">Para keeps trying by itself.</string>
-    <string name="map_loading">Loading the routes…</string>
+    <string name="map_loading">Loading the map…</string>
+    <string name="map_loading_slow">Still loading — your connection seems slow</string>
     <string name="map_empty">There are no routes on the map</string>
     <string name="map_empty_why">Try again in a little while.</string>
     <string name="map_unavailable">The routes could not load</string>
