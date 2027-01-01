@@ -156,6 +156,28 @@ class BasemapViewModelTest {
         }
 
     @Test
+    fun aNewerMapIsTakenUpOnlyAtTheNextStart() =
+        runTest(dispatcher) {
+            offline.keep("first")
+            val viewModel = viewModel()
+            show(viewModel.state)
+            advanceTimeBy(1.seconds)
+            val first = viewModel.state.value
+            offline.offer =
+                """{"schema":1,"file":"second.pmtiles","bytes":1,"sha256":"${"0".repeat(64)}",
+                "built_at":"2027-01-18T12:00:00Z"}"""
+            offline.hasAllTiles = true
+            offline.source.download {}
+            advanceTimeBy(1.seconds)
+            assertEquals(
+                "/offline/second",
+                offline.source.kept.value
+                    ?.folder,
+            )
+            assertSame(first, viewModel.state.value)
+        }
+
+    @Test
     fun aMapThatIsRemovedGivesWayToTheServers() =
         runTest(dispatcher) {
             offline.keep("first")
