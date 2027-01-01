@@ -49,35 +49,35 @@ public class FareSource(
         flow {
             val held = held()
             emit(Fares(held?.value ?: shippedTables()))
-            // The same fares again when there is nothing newer, which changes nothing shown.
-            if (askSite(held)) fetched?.let { emit(Fares(it.value)) }
+            askSite(held)
+            fetched?.takeIf { it !== held }?.let { emit(Fares(it.value)) }
         }.flowOn(dispatcher)
 
     /**
      * Brings the copy kept of the fares up to date, with no one waiting to see it. Nothing that
      * goes wrong replaces the copy.
      *
-     * @return false when the site gave nothing, and asking again later may help.
+     * @return false when asking again later may help.
      */
     public suspend fun refreshCopy(): Boolean = withContext(dispatcher) { askSite(held()) }
 
     private suspend fun held(): Kept<FareTables>? = fetched ?: files.kept(URL, ::readFareFile)
 
-    /** Whether the site gave an answer, if only a file this build does not take. */
-    private suspend fun askSite(held: Kept<FareTables>?): Boolean {
-        val answer =
-            try {
-                files.ask(URL, held, ::readFareFile)
-            } catch (_: RefusedFileException) {
-                return true
+    /** False when asking again later may bring newer fares, or keep the ones that came. */
+    private suspend fun askSite(held: Kept<FareTables>?): Boolean =
+        when (val answer = files.askQuietly(URL, held, ::readFareFile)) {
+            is Answer.None -> {
+                answer.isForANewerApp
             }
-        if (answer is Answer.Fresh) {
-            fetched =
-                Kept(answer.value, answer.toKeep.let { if (it == null) held?.etag else it.etag })
-            files.keep(URL, answer)
+
+            is Answer.Fresh -> {
+                val isKept = files.keep(URL, answer)
+                val etag = answer.toKeep.let { if (it == null) held?.etag else it.etag }
+                // With no ETag the whole file is asked for next time, and can still be kept then.
+                fetched = Kept(answer.value, etag.takeIf { isKept })
+                isKept
+            }
         }
-        return answer is Answer.Fresh
-    }
 
     /** How long until the site may be asked again, as [PublishedMapSource.mapRefusedFor] has it. */
     public fun refusedFor(): Duration? = files.refusedFor(URL)

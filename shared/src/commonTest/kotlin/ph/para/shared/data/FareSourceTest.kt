@@ -146,9 +146,11 @@ class FareSourceTest {
                         answer(file(pesos = 14))
                     }
                 source.seen()
+                // Asked for whole again, as they are still to be kept.
+                assertFalse(source.refreshCopy())
+                assertNull(asked.last().headers[HttpHeaders.IfNoneMatch])
                 hasNetwork = false
-                assertEquals(listOf<String?>("₱14"), source.seen())
-                assertEquals("\"new\"", asked.last().headers[HttpHeaders.IfNoneMatch])
+                assertEquals(setOf<String?>("₱14"), source.seen().toSet())
             }
         }
 

@@ -8,6 +8,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -298,19 +299,33 @@ class PublishedMapViewModelTest {
             val old = index("2026-11-01T01:00:00Z")
             store.files[INDEX] = KeptFile(old, etag = null, checkedAt = now - 15.days)
             val viewModel = viewModel()
+            backgroundScope.launch { viewModel.isTooOld.collect {} }
             viewModel.refresh()
-            advanceUntilIdle()
-            assertEquals(true, viewModel.ready().isTooOld)
+            runCurrent()
+            // Not while the site is still being asked.
+            assertEquals(Freshness.Checking, viewModel.ready().freshness)
+            assertEquals(false, viewModel.isTooOld.value)
+            advanceTimeBy(5.seconds)
+            assertEquals(true, viewModel.isTooOld.value)
+
+            // Closed, it stays so until the commuter comes back.
+            viewModel.closeWarning()
+            runCurrent()
+            assertEquals(false, viewModel.isTooOld.value)
+            viewModel.leave()
+            viewModel.refresh()
+            advanceTimeBy(5.seconds)
+            assertEquals(true, viewModel.isTooOld.value)
 
             // Once the site says it is still the newest, it is as good as new.
             site = old
             viewModel.refresh()
-            advanceUntilIdle()
-            assertEquals(false, viewModel.ready().isTooOld)
+            advanceTimeBy(5.seconds)
+            assertEquals(false, viewModel.isTooOld.value)
             site = null
             viewModel.refresh()
-            advanceUntilIdle()
-            assertEquals(false, viewModel.ready().isTooOld)
+            advanceTimeBy(5.seconds)
+            assertEquals(false, viewModel.isTooOld.value)
         }
 
     @Test

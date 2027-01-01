@@ -184,7 +184,8 @@ class PublishedMapSourceTest {
                 assertFalse(sourceOf(store, site).refreshCopy(), what)
                 assertEquals(index("old"), store.files[INDEX]?.text, what)
             }
-            // Asking again can't make this app newer.
+            // One that can't be read may be mended, but asking again can't make this app newer.
+            assertFalse(sourceOf(storeWith(index("old"))) { file("{}") }.refreshCopy())
             val store = storeWith(index("old"))
             val newer = index("new").replace("\"schema\":6", "\"schema\":7")
             assertTrue(sourceOf(store) { file(newer) }.refreshCopy())
