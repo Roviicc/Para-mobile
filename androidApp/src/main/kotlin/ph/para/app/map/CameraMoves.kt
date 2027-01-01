@@ -11,7 +11,6 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import ph.para.shared.model.LngLat
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Farther out than this, 2 km to the website's scale bar, the map comes in to 200 m to it. */
@@ -117,8 +116,7 @@ internal fun MapLibreMap.frame(
         val to = whole.target?.let { LngLat(lng = it.longitude, lat = it.latitude) } ?: return
         val from = camera()
         val ms = flightMs(from.middle, from.zoom, to, whole.zoom, max(wide, tall).toDouble())
-        val update = CameraUpdateFactory.newCameraPosition(whole)
-        animateCamera(update, min(ms, FLIGHT_LIMIT_MS))
+        animateCamera(CameraUpdateFactory.newCameraPosition(whole), ms)
     } else {
         easeTo(whole, if (isStill) 0 else OVERVIEW_MS)
     }
