@@ -62,14 +62,19 @@ public class FileUnavailableException(
  * @param store where the copies are kept. A new map is shown once it is written, so write promptly.
  * @param dispatcher what files are read on. Never the main thread's.
  * @param time what a refused file's wait is measured by.
+ * @param onRefused a server answered that it is asked too much. Not told for what is asked in the
+ *   background.
+ * @param onUnanswered [map] asked the site, and nothing answered at all: not even with an error.
  */
 public class PublishedMapSource(
     client: HttpClient,
-    store: MapFileStore,
+    private val store: MapFileStore,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     time: TimeSource = TimeSource.Monotonic,
+    onRefused: () -> Unit = {},
+    private val onUnanswered: () -> Unit = {},
 ) {
-    private val files = MapFiles(client, store, time)
+    private val files = MapFiles(client, store, time, onRefused)
 
     /**
      * The map: the kept copy at once, when there is one, then how it stands with the site's. A slow
@@ -101,7 +106,7 @@ public class PublishedMapSource(
                         send(it)
                     }
                 }
-            val answer = files.ask(url, kept, ::readIndexFile)
+            val answer = files.ask(url, kept, read = ::readIndexFile)
             // Finished with before the answer is sent, so it can never come after it.
             late.cancelAndJoin()
             when (answer) {
@@ -112,6 +117,7 @@ public class PublishedMapSource(
                 }
 
                 is Answer.None -> {
+                    if (answer.status == null) onUnanswered()
                     val copy = notRefreshed ?: throw unavailable(answer)
                     if (!isCalledNotRefreshed) send(copy)
                 }
@@ -126,6 +132,13 @@ public class PublishedMapSource(
      */
     public suspend fun refreshCopy(): Boolean =
         withContext(dispatcher) { files.refresh(PublishedMapAddresses.INDEX_URL, ::readIndexFile) }
+
+    /**
+     * When the site last said that the copy kept is its newest, by the phone's clock. Null when that
+     * is not known.
+     */
+    public suspend fun confirmedAt(): Instant? =
+        store.read(PublishedMapAddresses.INDEX_URL)?.checkedAt
 
     /**
      * How long until the site may be asked for the map again, as it refused the last asking: nought

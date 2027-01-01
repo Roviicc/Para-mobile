@@ -44,24 +44,32 @@ internal sealed interface Answer<out T> {
      * No network, a server's error, a page in place of the file, or a server asked too often.
      *
      * @property askAgainIn how long a server that refused is left alone. Null when none did.
-     * @property isMissing the server says that it has no such file.
+     * @property status what the server answered. Null when nothing did.
      */
     class None(
         val reason: String,
         val cause: Throwable? = null,
         val askAgainIn: Duration? = null,
-        val isMissing: Boolean = false,
+        val status: HttpStatusCode? = null,
     ) : Answer<Nothing> {
+        /** The server says that it has no such file. */
+        val isMissing: Boolean get() = status == HttpStatusCode.NotFound
+
         /** Asking again can't help: only an update of the app reads the file. */
         val isForANewerApp: Boolean get() = cause is MapTooNewException
     }
 }
 
-/** Asks for one published file at a time, and keeps the last good copy of each. */
+/**
+ * Asks for one published file at a time, and keeps the last good copy of each.
+ *
+ * @param onRefused a server answered that it is asked too much, with someone waiting for the file.
+ */
 internal class MapFiles(
     private val client: HttpClient,
     private val store: MapFileStore,
     time: TimeSource,
+    val onRefused: () -> Unit,
 ) {
     /** Shared with whoever asks the same servers for a file that is not kept here. */
     val refusals = Refusals(time)
@@ -91,11 +99,13 @@ internal class MapFiles(
      * Asks whether the file changed since `kept`. One its server has refused is not asked for until
      * its wait is over, whoever wants it.
      *
+     * @param isAwaited someone is waiting for it, as no one is in the background.
      * @throws RefusedFileException when it is JSON, but not a file this build takes.
      */
     suspend fun <T> ask(
         url: String,
         kept: Kept<T>?,
+        isAwaited: Boolean = true,
         read: (JsonObject) -> T,
     ): Answer<T> {
         val before = refusals.of(url)
@@ -105,6 +115,7 @@ internal class MapFiles(
         } else {
             attempt { request(url, kept?.etag) }
                 .also { refusals.remove(url, before) }
+                .onSuccess { if (isAwaited && it.isRefusal) onRefused() }
                 .map { answerFrom(it, url, kept, read) }
                 .getOrElse { Answer.None("$url did not answer", it) }
         }
@@ -125,7 +136,7 @@ internal class MapFiles(
                 fresh(url, response, read)
             }
 
-            response.status == HttpStatusCode.TooManyRequests -> {
+            response.isRefusal -> {
                 refusals.add(url, response.retryAfter)
                 refused(url, refusedFor(url))
             }
@@ -133,7 +144,7 @@ internal class MapFiles(
             else -> {
                 Answer.None(
                     "$url answered ${response.status}",
-                    isMissing = response.status == HttpStatusCode.NotFound,
+                    status = response.status,
                 )
             }
         }
@@ -151,10 +162,10 @@ internal class MapFiles(
         val kept = kept(url, read)
         val answer =
             if (kept == null) {
-                ask(url, null, read)
+                ask(url, null, read = read)
             } else {
                 // A refusal slower than this is not heard, and the next to want the file asks.
-                withTimeoutOrNull(ANSWER_WITHIN) { ask(url, kept, read) }
+                withTimeoutOrNull(ANSWER_WITHIN) { ask(url, kept, read = read) }
             }
         return when (answer) {
             is Answer.Fresh -> {
@@ -195,7 +206,7 @@ internal class MapFiles(
         url: String,
         read: (JsonObject) -> T,
     ): Boolean =
-        when (val answer = askQuietly(url, kept(url, read), read)) {
+        when (val answer = askQuietly(url, kept(url, read), isAwaited = false, read)) {
             is Answer.Fresh -> keep(url, answer)
             is Answer.None -> answer.isForANewerApp
         }
@@ -204,19 +215,22 @@ internal class MapFiles(
     suspend fun <T> askQuietly(
         url: String,
         kept: Kept<T>?,
+        isAwaited: Boolean = true,
         read: (JsonObject) -> T,
     ): Answer<T> =
         try {
-            ask(url, kept, read)
+            ask(url, kept, isAwaited, read)
         } catch (refused: RefusedFileException) {
-            Answer.None("$url can't be taken", refused)
+            Answer.None("$url can't be taken", refused, status = HttpStatusCode.OK)
         }
 
     private class Response(
         val status: HttpStatusCode,
         val file: KeptFile,
         val retryAfter: String?,
-    )
+    ) {
+        val isRefusal: Boolean get() = status == HttpStatusCode.TooManyRequests
+    }
 
     private suspend fun request(
         url: String,
@@ -238,7 +252,8 @@ internal class MapFiles(
         read: (JsonObject) -> T,
     ): Answer<T> {
         val json =
-            jsonOrNull(response.file.text) ?: return Answer.None("$url answered with no JSON")
+            jsonOrNull(response.file.text)
+                ?: return Answer.None("$url answered with no JSON", status = response.status)
         if (json !is JsonObject) throw UnreadableFileException("$url is not a published file")
         return Answer.Fresh(read(json), toKeep = response.file)
     }
@@ -247,7 +262,11 @@ internal class MapFiles(
 private fun refused(
     url: String,
     askAgainIn: Duration?,
-) = Answer.None("$url is asked for too often", askAgainIn = askAgainIn)
+) = Answer.None(
+    "$url is asked for too often",
+    askAgainIn = askAgainIn,
+    status = HttpStatusCode.TooManyRequests,
+)
 
 /** Whether a header can hold the ETag. One it can't would fail each time, and never be replaced. */
 internal fun canBeSent(etag: String): Boolean = etag.all { it in ' '..'~' }

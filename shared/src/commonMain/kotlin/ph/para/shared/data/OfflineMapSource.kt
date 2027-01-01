@@ -58,7 +58,9 @@ public data class DownloadProgress(
  * @param files where the description's copy is kept.
  * @param store where the maps are kept.
  * @param fontStacks the letters the app's own map layers are set in, as a style names them.
+ * @param onRefused a server answered that it is asked too much.
  */
+@Suppress("LongParameterList") // Each is a part that the app supplies, and three have defaults.
 public class OfflineMapSource(
     client: HttpClient,
     files: MapFileStore,
@@ -66,8 +68,9 @@ public class OfflineMapSource(
     fontStacks: suspend () -> Set<List<String>>,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     time: TimeSource = TimeSource.Monotonic,
+    onRefused: () -> Unit = {},
 ) {
-    private val files = MapFiles(client, files, time)
+    private val files = MapFiles(client, files, time, onRefused)
     private val store = SaidStore(store)
     private val download = OfflineMapDownload(client, this.files, this.store, fontStacks)
 
@@ -170,7 +173,12 @@ public class OfflineMapSource(
     ): DownloadResult {
         val url = PublishedMapAddresses.OFFLINE_MAP_URL
         // What the server says now. Its copy on the phone is no answer: it may be the very map kept.
-        val answer = files.askQuietly(url, files.kept(url, ::readOfflineMap), ::readOfflineMap)
+        val answer =
+            files.askQuietly(
+                url,
+                files.kept(url, ::readOfflineMap),
+                read = ::readOfflineMap,
+            )
         return when {
             answer is Answer.Fresh -> {
                 download(answer.value, onProgress)
