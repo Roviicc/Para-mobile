@@ -59,14 +59,15 @@ internal fun SettingsSheet(
         modifier = modifier,
         foot = { if (!isWide) Box(Modifier.navigationBarsPadding()) },
     ) {
+        // In sight for as long as a tap could still spend it.
+        val canCome = state != null && state.kept == null && !state.isGone
+        val size = (state?.offer as? Offer.Map)?.bytes?.takeIf { canCome }
         // Asked once more before the map goes.
         var isRemoving by rememberSaveable(state?.kept?.map?.sha256) { mutableStateOf(false) }
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The size stays in sight for as long as a tap could still spend it.
-            val size = (state?.offer as? Offer.Map)?.bytes?.takeIf { state.kept == null }
             val name = stringResource(R.string.offline_map)
             ParaText(
                 size?.let {
@@ -94,7 +95,7 @@ internal fun SettingsSheet(
                 else -> Downloading(state, actions)
             }
         }
-        if (state != null && state.kept == null && state.offer is Offer.Map) {
+        if (state != null && size != null) {
             SwitchRow(
                 stringResource(R.string.offline_wifi_only),
                 isOn = state.isOnWifiOnly,
@@ -164,6 +165,10 @@ private fun standing(
         }
     }
 
+/** The server offered a map once, and had none when it was asked for. */
+private val OfflineMapState.isGone: Boolean
+    get() = download == DownloadState.Failed(DownloadFailure.NotOffered)
+
 private fun failure(why: DownloadFailure): Int =
     when (why) {
         DownloadFailure.NotOffered -> R.string.offline_none
@@ -188,9 +193,10 @@ private fun Downloading(
         }
 
         is DownloadState.Failed, DownloadState.None -> {
-            // What the server no longer has would only fail again.
-            val isGone = download == DownloadState.Failed(DownloadFailure.NotOffered)
-            if (state.offer is Offer.Map && !isGone) {
+            if (state.isGone) {
+                // Asks the server afresh, whatever the copy of its offer on the phone says.
+                PillButton(stringResource(R.string.try_again), actions.onDownload, isSmall = true)
+            } else if (state.offer is Offer.Map) {
                 PillButton(
                     stringResource(R.string.offline_download),
                     actions.onDownload,
