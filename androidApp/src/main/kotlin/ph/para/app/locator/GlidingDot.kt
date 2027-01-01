@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.MotionDurationScale
+import kotlinx.coroutines.withContext
 import ph.para.app.design.LocalIsStill
 import ph.para.app.map.FOLLOW_MS
 import ph.para.shared.domain.haversine
@@ -26,6 +28,11 @@ private const val GLIDE_AT_MOST_M = 200
  * what counts is that the dot and the camera that follows it move as one.
  */
 private val CameraEasing = CubicBezierEasing(0f, 0f, 0.25f, 1f)
+
+/** The map's camera takes its time whatever speed the phone gives its animations, and so does the dot. */
+private object CameraSpeed : MotionDurationScale {
+    override val scaleFactor = 1f
+}
 
 /** Where the commuter's dot is drawn: on its way from one fix to the next. */
 @Stable
@@ -50,8 +57,10 @@ internal class GlidingDot(
             at = fix
             return
         }
-        animate(0f, 1f, animationSpec = tween(FOLLOW_MS, easing = CameraEasing)) { share, _ ->
-            at = if (share == 1f) fix else from.towards(fix, share)
+        withContext(CameraSpeed) {
+            animate(0f, 1f, animationSpec = tween(FOLLOW_MS, easing = CameraEasing)) { share, _ ->
+                at = if (share == 1f) fix else from.towards(fix, share)
+            }
         }
     }
 }

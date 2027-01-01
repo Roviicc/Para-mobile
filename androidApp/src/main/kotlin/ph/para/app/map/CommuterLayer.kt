@@ -70,6 +70,8 @@ internal fun Style.showCommuter(
 
 /** @param at where the middle of the circle is now. Null for no circle. */
 internal fun Style.showCommuterAt(at: LngLat?) {
+    // Another style is on its way, and this one takes nothing any more.
+    if (!isFullyLoaded) return
     val middle = at?.let { Feature.fromGeometry(Point.fromLngLat(it.lng, it.lat)) }
     getSourceAs<GeoJsonSource>(COMMUTER)
         ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(middle)))

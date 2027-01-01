@@ -274,7 +274,7 @@ private fun Drawn(
     LaunchedEffect(style, contents.commuter?.where, isSpent) {
         style.showCommuter(contents.commuter?.where, isSpent)
     }
-    // The circle goes with the dot, and is no part of it.
+    // The map draws the circle and the app the dot over it, so the circle is told where that is.
     LaunchedEffect(style, dot) { snapshotFlow { dot.at }.collect(style::showCommuterAt) }
 }
 
