@@ -68,13 +68,14 @@ internal fun NotRefreshedPill(
     if (words != null) last = words
     AnimatedVisibility(
         visible = words != null,
-        modifier = modifier.glidesToItsPlace(),
+        modifier = modifier,
         enter = fadeIn(fades),
         exit = fadeOut(fades),
     ) {
         ParaText(
             last,
             Modifier
+                .glidesToItsPlace()
                 .background(ParaColors.contentSecondary, CircleShape)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             textStyle(ParaTextSizes.xs, color = ParaColors.contentInverse),
