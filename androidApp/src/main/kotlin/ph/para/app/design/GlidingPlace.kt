@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 
 /**
  * Glides up or down to its new place when what stands over it comes or goes. At once with no
@@ -33,6 +33,6 @@ internal fun Modifier.glidesToItsPlace(): Modifier {
             hasStood = true
         }
     }
-    return onPlaced { place = it.positionInParent().y }
+    return onPlaced { place = it.positionInRoot().y }
         .graphicsLayer { translationY = if (hasStood) drawnAt.value - (place ?: 0f) else 0f }
 }

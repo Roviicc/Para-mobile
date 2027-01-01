@@ -126,6 +126,7 @@ class OfflineMapViewModelTest {
 
     @Test
     fun theEndOfADownloadIsSaidOnce() {
+        // The source has the map before the work is over, so it is there by the time that is heard.
         maps.keep("first")
         test { viewModel ->
             val said = said(viewModel)
@@ -142,9 +143,14 @@ class OfflineMapViewModelTest {
     fun oneThatEndedWhileTheAppWasAwayIsNotSaid() {
         maps.keep("first")
         test { viewModel ->
-            val said = said(viewModel)
-            advanceUntilIdle()
-            assertEquals(0, said())
+            downloads.state.value = running
+            var said = 0
+            val inFront = launch { viewModel.finishes.collect { said++ } }
+            runCurrent()
+            inFront.cancel()
+            downloads.state.value = DownloadState.None
+            val saidNow = said(viewModel)
+            assertEquals(0, said + saidNow())
         }
     }
 

@@ -120,6 +120,7 @@ internal fun CommuterScreen(
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
+                    .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
                     .safeDrawingPadding()
                     .padding(16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
@@ -28,7 +28,7 @@ internal fun rememberFinishedNote(offline: OfflineMapViewModel = koinViewModel()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val accessibility = LocalAccessibilityManager.current
     // How many are being said: one more starts its time again.
-    var said by remember { mutableIntStateOf(0) }
+    var said by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(offline, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { offline.finishes.collect { said++ } }
     }
