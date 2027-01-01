@@ -59,13 +59,18 @@ internal class SheetState(
         get() = shown >= heights.full - 1
 
     /** Told how tall the map is, and what the sheet holds. The first time it stands there at once. */
-    suspend fun measured(
+    fun measure(
         mapDp: Float,
         contentDp: Float?,
     ) {
         this.mapDp = mapDp
         heights = sheetHeights(mapDp, contentDp)
-        if (shown == UNMEASURED) shown = restingDp else glideTo(restingDp)
+        if (shown == UNMEASURED) shown = restingDp
+    }
+
+    /** Glides to its rest, where it does not stand there yet. */
+    suspend fun settle() {
+        if (shown != restingDp) glideTo(restingDp)
     }
 
     /** Stands where another sheet stood, to glide from there once it is measured. */

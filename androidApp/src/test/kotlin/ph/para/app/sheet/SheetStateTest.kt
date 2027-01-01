@@ -38,14 +38,14 @@ class SheetStateTest {
     @Test
     fun itFirstStandsAtItsRestWithNoGlide() =
         test { state ->
-            state.measured(MAP, contentDp = null)
+            state.measure(MAP, contentDp = null)
             assertEquals(400f, state.shownDp)
         }
 
     @Test
     fun itFollowsAFingerNoFartherThanItsEnds() =
         test { state ->
-            state.measured(MAP, contentDp = null)
+            state.measure(MAP, contentDp = null)
             assertEquals(100f, state.dragBy(100f))
             assertEquals(300f, state.dragBy(1000f))
             assertTrue(state.isFull)
@@ -56,7 +56,7 @@ class SheetStateTest {
     @Test
     fun letGoItRestsWhereItIsSaidTo() =
         test { state ->
-            state.measured(MAP, contentDp = null)
+            state.measure(MAP, contentDp = null)
             state.dragBy(200f)
             state.letGo(Release(velocity = 0f))
             assertEquals(SheetRest.Share(0.75f), state.rest)
@@ -68,7 +68,7 @@ class SheetStateTest {
     @Test
     fun aFingerCatchesItMidGlide() =
         test { state ->
-            state.measured(MAP, contentDp = null)
+            state.measure(MAP, contentDp = null)
             val glide = launch(Frames(this)) { state.goTo(SheetRest.Full) }
             delay(64.milliseconds)
             val caughtAt = state.shownDp
@@ -83,7 +83,7 @@ class SheetStateTest {
     @Test
     fun aThrownSheetCoastsUntilAFingerComesDown() =
         test { state ->
-            state.measured(MAP, contentDp = null)
+            state.measure(MAP, contentDp = null)
             val throwing = launch(Frames(this)) { state.letGo(Release(velocity = 1f)) }
             delay(64.milliseconds)
             assertTrue(state.isCoasting)
@@ -98,7 +98,7 @@ class SheetStateTest {
     @Test
     fun aThrowPastTheTopLeavesSpeedForTheListUnlessItIsCaught() =
         test { state ->
-            state.measured(MAP, contentDp = null)
+            state.measure(MAP, contentDp = null)
             assertTrue(state.letGo(Release(velocity = 3f, hasList = true)) > 0f)
             assertTrue(state.isFull)
             state.goTo(SheetRest.Share(0.5f))
@@ -113,16 +113,18 @@ class SheetStateTest {
     fun aSheetInAnothersPlaceGlidesFromWhereThatOneStood() =
         test { state ->
             state.comeFrom(700f)
+            state.measure(MAP, contentDp = null)
             assertEquals(700f, state.shownDp)
-            state.measured(MAP, contentDp = null)
+            state.settle()
             assertEquals(400f, state.shownDp)
         }
 
     @Test
     fun aMapThatGrowsKeepsItsShare() =
         test { state ->
-            state.measured(MAP, contentDp = null)
-            state.measured(MAP * 2, contentDp = null)
+            state.measure(MAP, contentDp = null)
+            state.measure(MAP * 2, contentDp = null)
+            state.settle()
             assertEquals(MAP, state.shownDp)
         }
 }
