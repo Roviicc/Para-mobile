@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,7 +77,10 @@ internal fun ParaMap(
     var hasMoved by remember(mapView) { mutableStateOf(false) }
     // Until the map has opened, where it rests by itself is nobody's place.
     val onRest = { at: MapCamera, middle: LngLat? ->
-        if (middle != null && hasGhost) follow.inView.ghostAt = middle
+        if (middle != null) {
+            follow.inView.isUnread = false
+            if (hasGhost) follow.inView.ghostAt = middle
+        }
         if (opensAt != null || hasMoved) onCameraRest(at, middle)
     }
     Heard(
@@ -94,7 +98,8 @@ internal fun ParaMap(
         },
         onTap = onTap,
     )
-    WithSheet(camera, follow, onRest = { onRest(it, null) })
+    SideEffect { follow.onRest = onRest }
+    WithSheet(camera, follow)
     OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
     val ghost = rememberGhostRound(contents)
     val style = rememberStyle(mapView, basemap)
@@ -107,6 +112,7 @@ internal fun ParaMap(
     LaunchedEffect(style) { if (style != null) onDrawn() }
     KeptOn(mapView, commuterAt.takeIf { isFollowing }, room, follow)
     Framed(mapView, contents, room, follow)
+    StillWhole(mapView, contents, room, follow)
     TakenTo(mapView, goal, room, follow, onSetOut)
 
     Box(modifier.tapsOnDot(camera, dot, onDown = { follow.onHand(hasMoved = false) })) {
@@ -320,7 +326,7 @@ private fun KeptOn(
         }
         if (isOnWay && follow.isMoving && !isStill) {
             // The sheet has the map on the dot, wherever that glides. One that jumped is caught up with.
-            follow.startOver()
+            follow.isLate = true
             wentIn = room
             return@LaunchedEffect
         }
@@ -328,9 +334,10 @@ private fun KeptOn(
         mapView.getMapAsync {
             val kept = zoom ?: it.zoomToCommuter().also { chosen -> zoom = chosen }
             val roomPx = room.toPixels(density)
-            if (isOnWay && it.isOn(commuterAt, roomPx)) return@getMapAsync
-            // A sheet may take over from it, but not from the flight that was asked for.
-            val onEnd = follow.onAppMove(isFlight = !isOnWay)
+            if (isOnWay && it.isOn(commuterAt, kept, roomPx)) return@getMapAsync
+            // A sheet may take over from it, but not from the flight that was asked for, which a fix
+            // on the way only turns.
+            val onEnd = follow.onAppMove(isFlight = !isOnWay || follow.isInFlight)
             it.goTo(commuterAt, kept, roomPx, if (isStill) 0 else ms, onEnd)
         }
         wentIn = room
@@ -355,6 +362,25 @@ private fun Framed(
             } else {
                 it.takeIn(contents.frame, room, density, follow, isStill)
             }
+        }
+    }
+}
+
+/** A phone that is turned has the trip whole as before, and its sheet is to go on keeping it so. */
+@Composable
+private fun StillWhole(
+    mapView: MapView,
+    contents: MapContents,
+    room: MapRoom,
+    follow: SheetFollow,
+) {
+    val density = LocalDensity.current
+    val isKept = contents.isFrameWhole && contents.framed == 0 && !contents.isFrameFlownTo
+    LaunchedEffect(mapView, isKept, contents.frame) {
+        if (!isKept || contents.frame.size < 2) return@LaunchedEffect
+        mapView.getMapAsync {
+            val above = room.bottom.value.toDouble()
+            follow.inView.trip = framedTrip(contents.frame, it.sizeIn(room, density), above)
         }
     }
 }

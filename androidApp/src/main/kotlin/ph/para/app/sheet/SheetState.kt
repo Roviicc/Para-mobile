@@ -59,9 +59,8 @@ internal class SheetState(
     var isCaught = false
         private set
 
-    /** A finger has it, and has not let it go. */
+    /** A finger has it, and has not let it go. None has a sheet that left the screen. */
     var isHeld = false
-        private set
 
     /** On its way to a rest by itself. */
     val isGliding: Boolean

@@ -117,8 +117,58 @@ class SheetFollowTest {
             }
             // Held still, the map goes on with the dot.
             at = at.copy(lat = at.lat + 0.0001)
-            phone.frames(1)
+            phone.follow.isLate = true
+            repeat(5) {
+                phone.frames(1)
+                at = at.copy(lng = at.lng + 0.00001)
+            }
+            phone.frames(20)
             assertTrue(phone.isInTheMiddle(at))
+        }
+
+    @Test
+    fun aMapMovedByHandBetweenTwoDragsKeepsWhatIsInTheMiddleThen() =
+        test { phone ->
+            phone.drag(byDp = 100f)
+            phone.letGo()
+            phone.follow.onHand(hasMoved = true)
+            val there = LngLat(121.05, 14.62)
+            phone.map.put(MapCamera(there, zoom = 14.0), above = 500.0)
+            phone.drag(byDp = -100f) { assertTrue(phone.isInTheMiddle(there)) }
+        }
+
+    /** The sheet was taken before the map's own throw was over, so no rest of the map told of it. */
+    @Test
+    fun aMiddleNobodyWasToldOfIsToldAsTheSheetRestsAndNoOther() =
+        test { phone ->
+            val told = mutableListOf<LngLat?>()
+            phone.follow.onRest = { _, middle ->
+                told += middle
+                if (middle != null) phone.follow.inView.isUnread = false
+            }
+            phone.follow.onHand(hasMoved = true)
+            phone.drag(byDp = 100f)
+            phone.letGo()
+            assertTrue(phone.isInTheMiddle(requireNotNull(told.single())))
+            phone.drag(byDp = 50f)
+            phone.letGo()
+            assertEquals(2, told.size)
+            assertNull(told.last())
+        }
+
+    @Test
+    fun aPlaceFlownToAsItsCardWasCaughtOnItsWayInEndsInTheMiddle() =
+        test { phone ->
+            val card = phone.sheet()
+            card.comeFrom(700f)
+            phone.show(card, level = 1)
+            val onEnd = phone.follow.onAppMove(isFlight = true)
+            phone.drag(byDp = -50f)
+            val place = LngLat(121.05, 14.62)
+            phone.map.put(MapCamera(place, zoom = 15.0), above = 400.0)
+            onEnd()
+            phone.frames()
+            assertTrue(phone.isInTheMiddle(place))
         }
 
     @Test
@@ -272,7 +322,6 @@ class SheetFollowTest {
             phone.drag(byDp = 100f)
             val moves = phone.map.moves
             phone.follow.onHand(hasMoved = false)
-            assertFalse(phone.follow.isMoving && phone.map.moves > moves)
             phone.drag(byDp = 100f)
             phone.letGo()
             assertEquals(moves, phone.map.moves)
@@ -295,8 +344,11 @@ class SheetFollowTest {
             phone.drag(byDp = 200f)
             phone.frames()
             assertEquals(0, phone.map.moves)
+            val rests = mutableListOf<MapCamera>()
+            phone.follow.onRest = { camera, _ -> rests += camera }
             phone.letGo()
             assertEquals(1, phone.map.moves)
+            assertEquals(listOf(phone.map.camera()), rests)
             assertTrue(phone.isInTheMiddle(HERE))
         }
 

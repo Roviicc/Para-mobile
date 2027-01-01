@@ -8,6 +8,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import ph.para.shared.model.LngLat
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -100,12 +101,17 @@ internal fun MapLibreMap.sightIn(roomPx: DoubleArray): Rect {
 /** Nearer than this, in pixels, the camera is there. */
 private const val THERE_PX = 1f
 
-/** Whether the camera has this point in the middle of what is not covered. */
+/** Nearer than this, two zooms are one. */
+private const val THERE_ZOOM = 0.01
+
+/** Whether the camera has this point in the middle of what is not covered, and is as close. */
 internal fun MapLibreMap.isOn(
     point: LngLat,
+    zoom: Double,
     roomPx: DoubleArray,
 ): Boolean {
     val at = projection.toScreenLocation(LatLng(point.lat, point.lng))
     val middle = sightIn(roomPx).center
-    return hypot(at.x - middle.x, at.y - middle.y) < THERE_PX
+    val isAsClose = abs(cameraPosition.zoom - zoom) < THERE_ZOOM
+    return isAsClose && hypot(at.x - middle.x, at.y - middle.y) < THERE_PX
 }

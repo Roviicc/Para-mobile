@@ -97,7 +97,17 @@ internal class SheetFollow(
     /** Asked for no animations: the map moves once, as the sheet comes to rest. */
     var isStill = false
 
+    /**
+     * The map came to rest where a sheet took it. The point in the middle comes along only when it is
+     * news: a sheet that takes the map out of a finger's throw has nobody else tell of it.
+     */
+    var onRest: (MapCamera, middle: LngLat?) -> Unit = { _, _ -> }
+
     val inView = InView()
+
+    /** The sheet waits for the map to get where the app takes it. */
+    val isInFlight: Boolean
+        get() = flight != null
 
     /** The map goes with a sheet, or has yet to catch up with one. */
     var isMoving by mutableStateOf(false)
@@ -116,6 +126,12 @@ internal class SheetFollow(
     private var isHandOn = false
     private val opened = OpenedSheets()
     private var catchUp: CatchUp? = null
+
+    /** What is in the middle has gone elsewhere, and is to be caught up with from the camera's place. */
+    var isLate = false
+
+    /** A sheet has moved the map since it last rested. */
+    private var hasMovedMap = false
 
     /** The flight the map is on. Null while it is on none. */
     private var flight: Any? = null
@@ -150,11 +166,11 @@ internal class SheetFollow(
      * @param hasMoved and has moved it.
      */
     fun onHand(hasMoved: Boolean) {
-        if (isMoving) {
-            isHandOn = true
-            letGo()
-        }
+        if (isMoving) isHandOn = true
+        if (isMoving || hasMoved) letGo()
         if (hasMoved) {
+            flight = null
+            inView.isUnread = true
             inView.trip = null
             inView.ghostAt = null
             map?.leave()
@@ -178,16 +194,19 @@ internal class SheetFollow(
         inView.ghostAt = null
         inView.trip = trip
         map?.leave()
-        return { if (flight == own) flight = null }
+        return { if (flight == own) land() }
     }
 
-    /** What is in the middle is caught up with anew, from wherever the camera is. */
-    fun startOver() {
-        catchUp = null
+    private fun land() {
+        flight = null
+        val map = map ?: return
+        above = map.roomBelow()
+        inView.land(map.middleAbove(above))
     }
 
     private fun letGo() {
         catchUp = null
+        isLate = false
         inView.letGo()
     }
 
@@ -219,7 +238,7 @@ internal class SheetFollow(
         val to = inView.closed?.run { givenBack(openedAt, from, covered) } ?: covered
         return when {
             flight != null || (isStill && !shown.state.isAtRest) -> false
-            catchUp == null && abs(to - above) <= NEAR_ENOUGH_DP -> true
+            catchUp == null && !isLate && abs(to - above) <= NEAR_ENOUGH_DP -> true
             else -> moveTo(to, map, shown)
         }
     }
@@ -230,6 +249,7 @@ internal class SheetFollow(
         shown: SheetOnMap,
     ): Boolean {
         val now = map.camera()
+        if (isLate) catchUp = null
         inView.keep(map, shown.isCard, above)
         val started =
             catchUp ?: run {
@@ -239,6 +259,8 @@ internal class SheetFollow(
                 CatchUp(nowMs(), CameraGap(from, inView.cameraAbove(due, now, map.size)))
             }
         catchUp = started
+        isLate = false
+        hasMovedMap = true
         val left = if (isStill) 0.0 else leftToCatchUp(nowMs() - started.sinceMs)
         map.moveTo(started.gap.before(inView.cameraAbove(to, now, map.size), left))
         above = to
@@ -252,8 +274,12 @@ internal class SheetFollow(
             letGo()
         }
         catchUp = null
+        isLate = false
         isHandOn = false
         above = covered
         isMoving = false
+        if (!hasMovedMap) return
+        hasMovedMap = false
+        map?.let { onRest(it.camera(), if (inView.isUnread) it.middleAbove(above) else null) }
     }
 }

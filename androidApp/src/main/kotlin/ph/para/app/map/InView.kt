@@ -32,10 +32,18 @@ internal class InView {
     /** What stays in the middle, through one move of the sheet after another. */
     private var kept: LngLat? = null
 
+    /** The commuter moved the map, and nobody has been told yet what is in the middle now. */
+    var isUnread = false
+
     /** From now on it is whatever is in the middle then. */
     fun letGo() {
         closed = null
         kept = null
+    }
+
+    /** A flight has brought this to the middle, whatever the sheet has done meanwhile. */
+    fun land(at: LngLat) {
+        kept = at
     }
 
     /**

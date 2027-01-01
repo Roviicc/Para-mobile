@@ -5,9 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.filter
@@ -41,24 +39,17 @@ internal fun rememberSheetFollow(
     return follow
 }
 
-/**
- * Goes on for as long as the map moves with the sheet.
- *
- * @param onRest the map came to rest with it.
- */
+/** Goes on for as long as the map moves with the sheet. */
 @Composable
 internal fun WithSheet(
     camera: CameraWatch,
     follow: SheetFollow,
-    onRest: (MapCamera) -> Unit,
 ) {
-    val currentOnRest by rememberUpdatedState(onRest)
     LaunchedEffect(camera, follow) {
         snapshotFlow { follow.isMoving }.filter { it }.collect {
             camera.withSheet(true)
             while (follow.isMoving) withFrameNanos { follow.onFrame() }
             camera.withSheet(false)
-            follow.map?.let { currentOnRest(it.camera()) }
         }
     }
 }
