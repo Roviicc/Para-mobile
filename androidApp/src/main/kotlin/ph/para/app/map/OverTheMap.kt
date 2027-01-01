@@ -4,15 +4,13 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import ph.para.app.locator.DOT_RADIUS
+import ph.para.app.locator.GlidingDot
 import ph.para.app.locator.LocatorDot
 import ph.para.app.locator.MiddleGhost
-import ph.para.shared.model.LngLat
 
 /**
  * The commuter's dot, and the ghost of the middle in sight. They are drawn over the map and not by
@@ -22,6 +20,7 @@ import ph.para.shared.model.LngLat
 internal fun OverTheMap(
     camera: CameraWatch,
     contents: MapContents,
+    dot: GlidingDot,
     ghost: GhostRound,
     isFollowing: Boolean,
 ) {
@@ -33,7 +32,7 @@ internal fun OverTheMap(
             isSpent = ghost.isOut,
             pokes = camera.pokes,
             pick = contents.pick,
-            place = { camera.placeOf(commuter.where.at) },
+            place = { dot.at?.let(camera::placeOf) },
             onPoke = camera::onPoke,
         )
     }
@@ -43,7 +42,7 @@ internal fun OverTheMap(
             flight = ghost.flight,
             isMapMoving = camera.isMovingNow,
             sight = { camera.sight },
-            dotAt = { commuter?.let { camera.placeOf(it.where.at)?.middle } },
+            dotAt = { dot.at?.let(camera::placeOf)?.middle },
             onLanded = ghost::onLanded,
         )
     }
@@ -56,13 +55,12 @@ internal fun OverTheMap(
 @Composable
 internal fun Modifier.tapsOnDot(
     camera: CameraWatch,
-    commuterAt: LngLat?,
+    dot: GlidingDot,
 ): Modifier {
-    val currentAt by rememberUpdatedState(commuterAt)
-    return pointerInput(camera) {
+    return pointerInput(camera, dot) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
-            val isOnDot = camera.isOnDot(down.position, currentAt, DOT_RADIUS.toPx())
+            val isOnDot = camera.isOnDot(down.position, dot.at, DOT_RADIUS.toPx())
             camera.takesDoubleTaps(!isOnDot)
             if (!isOnDot) return@awaitEachGesture
             do {
