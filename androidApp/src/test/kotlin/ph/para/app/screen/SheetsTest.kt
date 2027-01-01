@@ -37,6 +37,6 @@ class SheetsTest {
         assertTrue(sheets.glidesIn(from = sheets.near, to = sheets.search))
         assertTrue(sheets.glidesIn(from = sheets.explore, to = sheets.search))
         assertTrue(sheets.glidesIn(from = sheets.search, to = sheets.near))
-        assertTrue(sheets.glidesIn(from = sheets.search, to = sheets.explore))
+        assertFalse(sheets.glidesIn(from = sheets.search, to = sheets.explore))
     }
 }

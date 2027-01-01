@@ -25,8 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -48,8 +50,7 @@ private val CARD_WIDTH = 480.dp
  * The website's sheet over everything else, such as its filter: along the bottom on a phone, and a
  * card in the middle of a wide screen.
  *
- * @param risen how much of its way up from under the screen it has come, from nought to one. Here
- *   at once by default, as the website's filter is.
+ * @param rise how it comes and goes. Null for at once, as the website's filter does.
  * @param foot what stays in sight under the rows. It keeps clear of the gesture bar by itself.
  */
 @Composable
@@ -58,7 +59,7 @@ internal fun OverSheet(
     isWide: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    risen: () -> Float = { 1f },
+    rise: Rise? = null,
     foot: @Composable () -> Unit = {},
     rows: @Composable ColumnScope.() -> Unit,
 ) {
@@ -73,21 +74,21 @@ internal fun OverSheet(
             RoundedCornerShape(topStart = round, topEnd = round)
         }
     Box(
-        modifier.fillMaxSize(),
+        modifier.fillMaxSize().then(if (rise?.isLeaving == true) OutOfUse else Modifier),
         contentAlignment = if (isWide) Alignment.Center else Alignment.BottomCenter,
     ) {
         // TalkBack has Back and Close for what a finger does here.
         Box(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = risen() }
+                .graphicsLayer { alpha = rise?.share() ?: 1f }
                 .background(ParaColors.surfaceTransparent)
                 .pointerInput(onClose) { detectTapGestures { onClose() } },
         )
         Column(
             Modifier
                 // From under the screen, and in the middle of a wide one too.
-                .graphicsLayer { translationY = (1 - risen()) * size.height }
+                .graphicsLayer { translationY = (1 - (rise?.share() ?: 1f)) * size.height }
                 .then(if (isWide) Modifier.fillMaxHeight().wrapContentHeight() else Modifier)
                 .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)
@@ -110,6 +111,16 @@ internal fun OverSheet(
         }
     }
 }
+
+/** Still seen, and there for neither a finger nor TalkBack. */
+private val OutOfUse =
+    Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }
 
 @Composable
 private fun Head(

@@ -22,9 +22,14 @@ internal class Rise(
     var isInSight by mutableStateOf(isOpen)
         private set
 
+    /** On its way down, when nothing on it can be used any more. */
+    var isLeaving by mutableStateOf(false)
+        private set
+
     fun share(): Float = risen.value
 
     suspend fun goTo(isOpen: Boolean) {
+        isLeaving = !isOpen
         if (isOpen) {
             isInSight = true
             risen.animateTo(1f, tween(ParaMotion.GENTLE_MS, easing = ParaMotion.enter))

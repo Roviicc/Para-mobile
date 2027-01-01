@@ -69,7 +69,8 @@ internal fun Sheets.shownFor(
 /**
  * Whether a sheet shown in another's place glides in from where that one stood, as on the website:
  * one opened over another, which stays behind it, and the search as it is raised and lowered. One
- * that comes back into sight stands where it was left.
+ * that comes back into sight stands where it was left. So do the first cards: they are no taller than
+ * what they hold, and coming down from the search's height would show the map under them.
  */
 internal fun Sheets.glidesIn(
     from: SheetState,
@@ -80,7 +81,8 @@ internal fun Sheets.glidesIn(
         search -> from == near || from == explore
         route -> from != explore
         list -> from == near || from == search
-        else -> from == search
+        near -> from == search
+        else -> false
     }
 
 /** The sheet in sight, started from where the last one stood, where it [glidesIn]. */
