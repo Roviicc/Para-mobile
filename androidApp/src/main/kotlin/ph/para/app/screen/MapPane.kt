@@ -3,8 +3,11 @@ package ph.para.app.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -65,13 +68,12 @@ internal fun MapPane(
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
     }
-    val shown = trip?.direction?.id ?: opened.place?.hotspot?.id
-    LaunchedEffect(shown) {
-        if (shown == null) return@LaunchedEffect
-        // The camera goes to the route, and stays there when the commuter moves.
-        location.letGo()
-        framing.ask()
+    FramePlace(opened, framing)
+    LaunchedEffect(framing.asked) {
+        // The map stays on what was framed when the commuter moves.
+        if (framing.asked > 0) location.letGo()
     }
+    LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
     LaunchedEffect(map) { map?.let { camera.openAt(openingCamera(it)) } }
     ParaMap(
         basemap = (basemap as? BasemapState.Ready)?.basemap,
@@ -98,7 +100,7 @@ internal fun MapPane(
         onMoveByHand = {
             location.letGo()
             near.onMapMoveByHand()
-            framing.onMoveByHand()
+            framing.leave()
         },
         // An open trip is alone on the map, so no tap there is on another route.
         onTap = { ids ->
@@ -108,6 +110,21 @@ internal fun MapPane(
         },
         modifier = modifier,
     )
+}
+
+/** A place found by a search may be anywhere, so the map goes to it. Opening a route moves nothing. */
+@Composable
+private fun FramePlace(
+    opened: Opened,
+    framing: Framing,
+) {
+    // Kept when the phone is turned and while a route is open over the place, so it goes there once.
+    var wentTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val placeId = opened.place?.hotspot?.id
+    LaunchedEffect(placeId, opened.isAnything) {
+        if (placeId != null && placeId != wentTo) framing.ask()
+        if (placeId != null || !opened.isAnything) wentTo = placeId
+    }
 }
 
 /** About 500 m to each side of a place: near enough to see its boxes and the roads to them. */

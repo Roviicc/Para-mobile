@@ -3,6 +3,7 @@ package ph.para.app.trip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
@@ -28,13 +29,16 @@ import kotlin.time.Clock
 /**
  * An open trip, worked out from its direction.
  *
- * @property stops the places between its ends, where the map marks them.
+ * @property stops every place on it but its ends, where the map marks them.
+ * @property endAt null on a loop, which comes back to where it starts.
  */
 internal class OpenTrip(
     val direction: Direction,
     val card: TripCard,
     val line: List<LngLat>,
     val stops: List<RowStop>,
+    val startAt: LngLat?,
+    val endAt: LngLat?,
 )
 
 /**
@@ -49,12 +53,22 @@ internal fun rememberTrip(
     map: PublishedMap?,
     where: CommuterWhere?,
 ): OpenTrip? {
+    // Each loop's start, chosen once as it opens, so that nothing moves under the rider.
+    val tips = remember { mutableMapOf<String, String?>() }
     val trip by produceState<OpenTrip?>(null, direction, map) {
         if (direction == null || map == null) {
             value = null
             return@produceState
         }
-        value = withContext(Dispatchers.Default) { openTrip(direction, map, where) }
+        value =
+            withContext(Dispatchers.Default) {
+                val isLoop = direction.route.isLoop
+                val tip =
+                    tips.getOrPut(direction.id) {
+                        if (isLoop) loopTip(direction, map, where, openedFrom = null) else null
+                    }
+                openTrip(direction, map, tip)
+            }
     }
     return trip?.takeIf { it.direction.id == direction?.id }
 }
@@ -62,25 +76,16 @@ internal fun rememberTrip(
 private fun openTrip(
     direction: Direction,
     map: PublishedMap,
-    where: CommuterWhere?,
+    tip: String?,
 ): OpenTrip {
-    val tip =
-        if (direction.route.isLoop) {
-            loopTip(
-                direction,
-                map,
-                where,
-                openedFrom = null,
-            )
-        } else {
-            null
-        }
     val trip = Trip(direction, map, tip)
     return OpenTrip(
         direction = direction,
         card = tripCard(trip, map, Fares(), manilaDate(Clock.System.now())),
         line = lineAsRidden(direction, map.hotspots),
-        stops = trip.rowStops,
+        stops = trip.rowStops + trip.stopsBeyond,
+        startAt = trip.startAt,
+        endAt = trip.endAt,
     )
 }
 
@@ -95,11 +100,11 @@ internal fun tripMarks(trip: OpenTrip?): List<TripMark> {
         trip.stops.map {
             TripMark(it.at, it.label, color = look.line, ink = look.arrow, isAnEnd = false)
         }
-    // A loop comes back to where it starts, so it has one end to mark.
-    if (trip.card.loopName != null) return stops
     return stops +
-        endMark(trip.line.first(), start, ParaColors.tripStart) +
-        endMark(trip.line.last(), end, ParaColors.tripEnd)
+        listOfNotNull(
+            trip.startAt?.let { endMark(it, start, ParaColors.tripStart) },
+            trip.endAt?.let { endMark(it, end, ParaColors.tripEnd) },
+        )
 }
 
 private fun endMark(

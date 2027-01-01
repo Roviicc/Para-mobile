@@ -192,4 +192,18 @@ class ShellViewModelTest {
             advanceUntilIdle()
             assertEquals(Destination.Routes, viewModel.destination.value)
         }
+
+    @Test
+    fun aTripTurnedRoundIsClosedToWhereItWasOpenedFrom() =
+        test {
+            val viewModel = viewModel()
+            viewModel.open(Destination.Route("120"))
+            viewModel.open(Destination.Route("119"))
+            viewModel.turnTo(Destination.Route("118"))
+            advanceUntilIdle()
+            assertEquals(Destination.Route("118"), viewModel.destination.value)
+            viewModel.back()
+            advanceUntilIdle()
+            assertEquals(Destination.Route("120"), viewModel.destination.value)
+        }
 }

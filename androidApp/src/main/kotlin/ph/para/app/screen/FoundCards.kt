@@ -78,9 +78,7 @@ internal fun PlaceCard(
             onSwitch = {
                 // The other way may leave from the box across the road.
                 val across = place.card.switchTo?.id
-                if (across ==
-                    place.hotspot.id
-                ) {
+                if (across == place.hotspot.id) {
                     place.onFlip()
                 } else {
                     across?.let { shell.turnTo(Destination.Place(it)) }

@@ -13,9 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -59,7 +65,10 @@ internal fun SearchField(
 ) {
     val focus = remember { FocusRequester() }
     val name = stringResource(R.string.search)
+    val field = rememberTextFieldState(typed)
+    val currentOnType by rememberUpdatedState(onType)
     LaunchedEffect(focus) { focus.requestFocus() }
+    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { currentOnType(it) } }
     Row(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -67,7 +76,7 @@ internal fun SearchField(
     ) {
         FieldRow(Modifier.weight(1f).border(2.dp, ParaColors.brandSurface, Shape)) {
             Box(Modifier.weight(1f)) {
-                if (typed.isEmpty()) {
+                if (field.text.isEmpty()) {
                     ParaText(
                         stringResource(R.string.search_hint),
                         style = Hint,
@@ -75,8 +84,7 @@ internal fun SearchField(
                     )
                 }
                 BasicTextField(
-                    value = typed,
-                    onValueChange = onType,
+                    state = field,
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -84,16 +92,16 @@ internal fun SearchField(
                             .semantics { contentDescription = name },
                     textStyle = textStyle(ParaTextSizes.baseLower),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     cursorBrush = SolidColor(ParaColors.brandSurface),
                 )
             }
-            if (typed.isNotEmpty()) {
+            if (field.text.isNotEmpty()) {
                 Icon(
                     R.drawable.ic_close,
                     20.dp,
                     ParaColors.textPrimary,
-                    Modifier.clickable(role = Role.Button) { onType("") },
+                    Modifier.clickable(role = Role.Button) { field.clearText() },
                     name = stringResource(R.string.search_clear),
                 )
             }

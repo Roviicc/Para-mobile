@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,8 @@ import ph.para.shared.model.Livery
 /** One place on a trip's line. */
 private class Stop(
     val name: String,
+    /** Said before its name, for a place the line passes outside the trip. */
+    val beyond: Int? = null,
     val sign: StopSignKind? = null,
     val code: String? = null,
 )
@@ -73,11 +76,11 @@ internal fun TripTimeline(
 
 private fun stopsOf(trip: TripCard): List<Stop> {
     val timeline = trip.timeline
-    val start = Stop(trip.from, StopSignKind.Start, trip.fromCode)
-    val end = Stop(trip.to, StopSignKind.End, trip.toCode)
-    return timeline.before.map { Stop(it.label) } + start +
+    val start = Stop(trip.from, sign = StopSignKind.Start, code = trip.fromCode)
+    val end = Stop(trip.to, sign = StopSignKind.End, code = trip.toCode)
+    return timeline.before.map { Stop(it.label, R.string.trip_before_start) } + start +
         timeline.between.map { Stop(it.label) } + end +
-        timeline.after.map { Stop(it.label) }
+        timeline.after.map { Stop(it.label, R.string.trip_past_end) }
 }
 
 @Composable
@@ -104,7 +107,14 @@ private fun StopRow(
                 }.padding(top = 10.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ParaText(stop.name, style = textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold))
+            val spoken = stop.beyond?.let { stringResource(it, stop.name) } ?: stop.name
+            ParaText(
+                stop.name,
+                Modifier.semantics {
+                    contentDescription = spoken
+                },
+                textStyle(ParaTextSizes.baseLower, FontWeight.SemiBold),
+            )
             if (stop.sign != null || stop.code != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

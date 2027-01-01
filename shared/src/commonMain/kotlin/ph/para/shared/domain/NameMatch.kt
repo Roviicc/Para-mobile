@@ -1,8 +1,5 @@
 package ph.para.shared.domain
 
-/** How well typed words match a name, the best first. */
-public enum class MatchQuality { Whole, Start, Word, Inside, Typo }
-
 /** Letters with a mark, by the plain letter people type for them. */
 private val PLAIN_LETTERS: Map<Char, Char> =
     listOf("aáàâäãå", "cç", "eéèêë", "iíìîï", "nñ", "oóòôöõ", "uúùûü", "yýÿ")

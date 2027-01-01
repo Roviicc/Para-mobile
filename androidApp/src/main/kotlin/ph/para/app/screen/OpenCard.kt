@@ -11,6 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -82,17 +86,26 @@ private fun TripSheet(
     isDocked: Boolean,
     shell: ShellViewModel,
 ) {
+    // The trip before stays until the next is worked out, and TalkBack's place on the card with it.
+    var last by remember { mutableStateOf<OpenTrip?>(null) }
+    if (trip != null) last = trip
+    val shown = last.takeIf { opened.direction != null }
+    var isDiscounted by rememberSaveable { mutableStateOf(false) }
     val title =
-        trip?.card?.let { stringResource(R.string.trip_title, it.from, it.to) }
-            ?: stringResource(R.string.trip_loading)
+        shown?.card?.let { card ->
+            card.loopName?.let { stringResource(R.string.trip_loop_title, it) }
+                ?: stringResource(R.string.trip_title, card.from, card.to)
+        } ?: stringResource(R.string.trip_loading)
     CardSheet(title, isDocked, sheet) { room ->
         when {
-            trip != null -> {
+            shown != null -> {
                 TripBody(
-                    trip = trip.card,
+                    trip = shown.card,
+                    isDiscounted = isDiscounted,
+                    onDiscounted = { isDiscounted = it },
                     listEnd = room.listEnd,
                     onSwitch = {
-                        trip.card.otherWay?.let { shell.turnTo(Destination.Route(it.id)) }
+                        shown.card.otherWay?.let { shell.turnTo(Destination.Route(it.id)) }
                     },
                     onOther = { shell.open(Destination.Route(it.id)) },
                 )

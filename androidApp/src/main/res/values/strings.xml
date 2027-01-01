@@ -117,6 +117,9 @@
     <string name="overview">Overview</string>
     <string name="vice_versa">Vice Versa</string>
     <string name="trip_title">%1$s → %2$s</string>
+    <string name="trip_loop_title">%1$s (Ikot)</string>
+    <string name="trip_before_start">Before the Start, %1$s</string>
+    <string name="trip_past_end">Past the End, %1$s</string>
     <string name="trip_loading">Opening the route…</string>
     <string name="trip_gone">This route is no longer on the map.</string>
     <string name="trip_start">Start</string>
@@ -141,6 +144,7 @@
     <string name="trip_stops">Route Stops</string>
     <string name="trip_stations">Trains Stations</string>
     <string name="trip_ferry_hours">Mon–Sat, daytime · Suspended in bad weather: check MMDA</string>
+    <string name="fare">Fare</string>
     <string name="fare_regular">Regular fare</string>
     <string name="fare_discounted">Discounted fare</string>
     <string name="fare_show_regular">Show the regular fare</string>

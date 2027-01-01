@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,8 +21,8 @@ import ph.para.app.filter.routesLeft
 import ph.para.app.location.LocationViewModel
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
-import ph.para.app.map.Framing
 import ph.para.app.map.MapCameraViewModel
+import ph.para.app.map.rememberFraming
 import ph.para.app.near.NearViewModel
 import ph.para.app.notices.Message
 import ph.para.app.notices.MessageCard
@@ -66,7 +65,7 @@ fun ParaApp(
     val opened = rememberOpened(shell, map)
     val where by location.state.collectAsStateWithLifecycle()
     val trip = rememberTrip(opened.direction, map, where.where())
-    val framing = remember { Framing() }
+    val framing = rememberFraming(opened.destination)
     val near by nearby.near.collectAsStateWithLifecycle()
     val isSearching by search.isOpen.collectAsStateWithLifecycle()
     val sheets = rememberSheets()
@@ -108,7 +107,7 @@ fun ParaApp(
             Controls(location, ask, onFilter = { isFiltering = true }.takeIf { canFilter })
         },
         back = if (opened.isAnything) ({ BackButton(shell::back) }) else null,
-        overview = if (trip != null && framing.isMovedOff) ({ Overview(framing::ask) }) else null,
+        overview = if (trip != null && !framing.isWhole) ({ Overview(framing::ask) }) else null,
         notes = { Notes(state, opened, streets, ask, published::tryAgain, shell::retryLine) },
         card = { isDocked ->
             OpenCard(opened, trip, near, sheets, isDocked, shell, search, onLocate = ask.locate)
