@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ph.para.shared.data.FileUnavailableException
 import ph.para.shared.data.Freshness
@@ -28,6 +31,20 @@ class PublishedMapViewModel(
     private val mutableState = MutableStateFlow<MapState>(MapState.Loading)
     val state: StateFlow<MapState> = mutableState.asStateFlow()
 
+    private val isWarningClosed = MutableStateFlow(false)
+
+    /**
+     * Whether to warn that the map on screen is a copy nobody has been able to check for two weeks.
+     * Closed, the warning is back the next time the app comes to the front.
+     */
+    val isTooOld: StateFlow<Boolean> =
+        combine(state, isWarningClosed) { shown, isClosed ->
+            val isOldCopy =
+                shown is MapState.Ready && shown.freshness == Freshness.NotRefreshed &&
+                    shown.isTooOld
+            isOldCopy && !isClosed
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
+
     private val patient = PatientAsking(source::mapRefusedFor)
     private var asking: Job? = null
 
@@ -43,6 +60,11 @@ class PublishedMapViewModel(
     /** The app is no longer in front. What was asked for still comes, and nothing more is asked. */
     fun leave() {
         patient.isInFront.value = false
+        isWarningClosed.value = false
+    }
+
+    fun closeWarning() {
+        isWarningClosed.value = true
     }
 
     /** Asks anew, as the commuter told it to, and gives up on an answer that is slow to come. */
