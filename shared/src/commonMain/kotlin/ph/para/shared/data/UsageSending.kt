@@ -8,6 +8,7 @@ import ph.para.shared.domain.waitAfterUnsettled
 import ph.para.shared.domain.waitBetweenNotes
 import ph.para.shared.model.ManilaDay
 import ph.para.shared.model.UsageLog
+import ph.para.shared.model.UsageNote
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -38,7 +39,7 @@ public class UsageSending(
      * @return null when the counts are turned off.
      */
     public suspend fun first(): NextSending? =
-        NextSending(sendsAt(manilaDay(clock.now()))).takeIf { counter.isCounting() }
+        NextSending(sendsAt(manilaDay(clock.now()))).takeUnless { counter.isTurnedOff() }
 
     /**
      * A phone that can't keep its notes now, such as a full one, may tomorrow.
@@ -47,11 +48,25 @@ public class UsageSending(
      *   turned off, which they may be while a note is on its way.
      */
     public suspend fun run(failed: FailedTries?): NextSending? =
-        attempt { sendOne(failed) }.getOrElse { first() }.takeIf { counter.isCounting() }
+        attempt { sendOne(failed) }.getOrElse { first() }.takeUnless { counter.isTurnedOff() }
 
     private suspend fun sendOne(failed: FailedTries?): NextSending? {
         val log = counter.closeDay()
-        val note = log.unsent.firstOrNull() ?: return nextDayOf(log)
+        val note = log.unsent.firstOrNull()
+        return when {
+            note == null -> nextDayOf(log)
+
+            // They may have been while the note was taken out, and it is deleted then.
+            counter.isTurnedOff() -> null
+
+            else -> send(note, failed)
+        }
+    }
+
+    private suspend fun send(
+        note: UsageNote,
+        failed: FailedTries?,
+    ): NextSending? {
         val answer = sender.send(note)
         return if (isSettledBy(answer.status)) {
             val left = counter.settle(note)

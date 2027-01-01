@@ -47,7 +47,7 @@ public fun UsageLog.after(
  * With the counts turned off, or on again. Neither leaves anything of the days before but the two
  * marks, so that counts turned on again have no second first day, nor a week's first twice.
  */
-public fun UsageLog.turned(isOn: Boolean): UsageLog {
+internal fun UsageLog.turned(isOn: Boolean): UsageLog {
     val isSoAlready = isOn == !isOff
     return if (isSoAlready) {
         this

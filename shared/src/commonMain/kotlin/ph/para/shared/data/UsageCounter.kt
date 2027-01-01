@@ -95,15 +95,16 @@ public class UsageCounter(
 
     /**
      * Off lets go of the day's counts and of the notes, and nothing more is counted. On begins anew.
-     * Either holds from here on, on a phone too full to keep it too.
+     * Either holds for as long as the app runs, on a phone that can't keep it too, and is kept once
+     * it can be.
      */
     public suspend fun turn(isOn: Boolean) {
         withContext(inOrder) { attempt { change(isTurn = true) { it.turned(isOn) } } }
     }
 
-    /** The same as [isOn], read first if it has to be. Not on where that fails: nothing counts then. */
-    internal suspend fun isCounting(): Boolean =
-        withContext(inOrder) { attempt { !change { it }.isOff }.getOrDefault(false) }
+    /** Reads what the phone keeps if it has to. What can't be read doesn't say that they are off. */
+    internal suspend fun isTurnedOff(): Boolean =
+        withContext(inOrder) { attempt { change { it }.isOff }.getOrDefault(false) }
 
     /** Lets go of a note that is finished with. */
     public suspend fun settle(note: UsageNote): UsageLog =
@@ -116,7 +117,7 @@ public class UsageCounter(
         step: suspend (UsageLog) -> UsageLog,
     ): UsageLog =
         changing.withLock {
-            val before = log ?: read().also(::hold)
+            val before = log ?: (if (isTurn) readOrStartOver() else read()).also(::hold)
             val next = step(before)
             val isChanged = next != before
             if (isTurn && isChanged) {
@@ -135,6 +136,10 @@ public class UsageCounter(
         log = next
         choice.value = !next.isOff
     }
+
+    /** A turn lets go of what was kept in any case, so it doesn't need it. */
+    private suspend fun readOrStartOver(): UsageLog =
+        attempt { read() }.getOrDefault(UsageLog(hasOpenedBefore = true))
 
     private suspend fun read(): UsageLog {
         val text = store.read() ?: return UsageLog()

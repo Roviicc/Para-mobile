@@ -58,7 +58,7 @@ val usageModule =
         factory { SearchWatch(counting()) }
         single {
             SendsNotes(
-                androidContext(),
+                WorkManagerNoteWork(androidContext()),
                 sending = countsAddress?.let { sendingTo(it) },
                 scope = get(),
             )
