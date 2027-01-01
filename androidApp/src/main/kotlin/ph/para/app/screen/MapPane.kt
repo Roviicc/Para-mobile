@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
 import ph.para.app.loader.MapLoader
 import ph.para.app.location.LocationState
 import ph.para.app.location.LocationViewModel
+import ph.para.app.locator.Commuter
+import ph.para.app.locator.Pick
 import ph.para.app.map.BasemapState
 import ph.para.app.map.BasemapViewModel
 import ph.para.app.map.Framing
@@ -97,8 +99,7 @@ internal fun MapPane(
                             .orEmpty(),
                     framed = framing.asked,
                     isFrameFlownTo = trip == null,
-                    commuter = whereabouts.where(),
-                ),
+                ).withCommuter(location, near, opened),
         room = room,
         isFollowing = isFollowing,
         opensAt = opensAt,
@@ -150,6 +151,51 @@ private fun around(place: Hotspot): List<LngLat> =
 
 internal fun LocationState.where(): CommuterWhere? =
     (this as? LocationState.At)?.let { CommuterWhere(it.point, it.accuracyM.toDouble()) }
+
+/** The commuter's dot, and all it goes by. */
+@Composable
+private fun MapContents.withCommuter(
+    location: LocationViewModel,
+    near: NearViewModel,
+    opened: Opened,
+): MapContents {
+    val state by location.state.collectAsStateWithLifecycle()
+    val asks by location.asks.collectAsStateWithLifecycle()
+    val isFromMiddle by near.isFromMiddle.collectAsStateWithLifecycle()
+    val commuter =
+        remember(state, asks) {
+            val speedMps = (state as? LocationState.At)?.speedMps ?: 0f
+            state.where()?.let { Commuter(it, speedMps, asks) }
+        }
+    return copy(
+        commuter = commuter,
+        pick = opened.pick(),
+        isFromMiddle = isFromMiddle,
+        isCardOpen = opened.isAnything,
+    )
+}
+
+/** What the commuter's dot looks at. A route's two ways round are one pick. */
+@Composable
+private fun Opened.pick(): Pick =
+    remember(this) {
+        val open = direction
+        val hotspot = place?.hotspot
+        when {
+            hotspot != null -> {
+                Pick(hotspot.id, listOf(listOf(hotspot.point)))
+            }
+
+            open != null -> {
+                Pick(open.route.id, listOfNotNull(open.line?.points))
+            }
+
+            else -> {
+                val routes = listed.map { it.route.id }.distinct().sorted()
+                Pick(routes.joinToString().ifEmpty { null }, listed.mapNotNull { it.line?.points })
+            }
+        }
+    }
 
 /** Round the hotspot the most routes stop at, as the website opens. */
 private fun openingCamera(map: PublishedMap): MapCamera =

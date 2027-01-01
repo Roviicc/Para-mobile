@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 
 /** What has come of asking where the commuter is. */
 private enum class Asked { NotYet, Allowed, Refused }
@@ -37,11 +38,17 @@ class LocationViewModel(
     /** Whether the map stays on the commuter. */
     val isFollowing: StateFlow<Boolean> = mutableIsFollowing.asStateFlow()
 
+    private val mutableAsks = MutableStateFlow(0)
+
+    /** How often they asked. */
+    val asks: StateFlow<Int> = mutableAsks.asStateFlow()
+
     /** The commuter asked where they are. False when they must be asked for permission first. */
     fun locate(): Boolean {
         if (!source.isAllowed()) return false
         asked.value = Asked.Allowed
         mutableIsFollowing.value = true
+        mutableAsks.update { it + 1 }
         return true
     }
 
@@ -78,8 +85,20 @@ class LocationViewModel(
 
     private fun stateOf(update: LocationUpdate): LocationState =
         when (update) {
-            is LocationUpdate.At -> LocationState.At(update.point, update.accuracyM)
-            LocationUpdate.TurnedOff -> LocationState.TurnedOff
-            LocationUpdate.TurnedOn -> LocationState.Looking
+            is LocationUpdate.At -> {
+                LocationState.At(
+                    update.point,
+                    update.accuracyM,
+                    update.speedMps,
+                )
+            }
+
+            LocationUpdate.TurnedOff -> {
+                LocationState.TurnedOff
+            }
+
+            LocationUpdate.TurnedOn -> {
+                LocationState.Looking
+            }
         }
 }

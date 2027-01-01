@@ -29,18 +29,12 @@ private const val CIRCLE_OPACITY = 0.15f
 private const val EDGE_OPACITY = 0.75f
 private const val EDGE_DP = 0.6f
 
-/** The dot is whole from street level in, and shrinks to this from there out. */
-private const val WHOLE_FROM_ZOOM = 16f
-private const val SMALLEST_TO_ZOOM = 12f
-private const val SMALLEST = 0.54f
-
 /** Metres to a dp at the equator with the whole world on one 512 dp tile. */
 private const val METRES_PER_DP_AT_ZOOM_0 = 78_271.517
 private const val CLOSEST_ZOOM = 22
 
-/** Adds the commuter's dot over everything, with no dot yet. */
+/** Adds the circle round the commuter's dot, with none yet. The dot itself is drawn over the map. */
 internal fun Style.addCommuterLayer() {
-    addImage(COMMUTER, locatorDot())
     addSource(GeoJsonSource(COMMUTER))
     addLayer(
         CircleLayer(ACCURACY, COMMUTER).withProperties(
@@ -51,27 +45,24 @@ internal fun Style.addCommuterLayer() {
             PropertyFactory.circleStrokeWidth(EDGE_DP),
         ),
     )
-    addLayer(
-        SymbolLayer(COMMUTER, COMMUTER).withProperties(
-            PropertyFactory.iconImage(COMMUTER),
-            PropertyFactory.iconAllowOverlap(true),
-            PropertyFactory.iconIgnorePlacement(true),
-            PropertyFactory.iconSize(
-                interpolate(
-                    linear(),
-                    zoom(),
-                    stop(SMALLEST_TO_ZOOM, SMALLEST),
-                    stop(WHOLE_FROM_ZOOM, 1f),
-                ),
-            ),
-        ),
-    )
 }
 
-internal fun Style.showCommuter(where: CommuterWhere?) {
+/** @param isSpent nothing is worked out from where they are, and the circle is as grey as the dot. */
+internal fun Style.showCommuter(
+    where: CommuterWhere?,
+    isSpent: Boolean,
+) {
     val dot = where?.let { Feature.fromGeometry(Point.fromLngLat(it.at.lng, it.at.lat)) }
     if (where != null) {
-        getLayer(ACCURACY)?.setProperties(PropertyFactory.circleRadius(radiusOf(where)))
+        val fill = ParaColors.mapLocatorIndicatorOverlaySurface
+        val edge = ParaColors.mapLocatorIndicatorOverlayBorder
+        getLayer(ACCURACY)?.setProperties(
+            PropertyFactory.circleRadius(radiusOf(where)),
+            PropertyFactory.circleColor(paint(if (isSpent) ParaColors.contentDisabled else fill)),
+            PropertyFactory.circleStrokeColor(
+                paint(if (isSpent) ParaColors.contentDisabled else edge),
+            ),
+        )
     }
     getSourceAs<GeoJsonSource>(COMMUTER)
         ?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(dot)))
