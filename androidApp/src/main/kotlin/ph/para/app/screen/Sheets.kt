@@ -22,6 +22,9 @@ internal class Sheets(
 /** How much of the map a list or a trip opens over, as on the website. */
 private const val CARD_SHARE = 0.45f
 
+/** The search leaves a strip of the map over it, as on the website. */
+private const val SEARCH_SHARE = 0.93f
+
 @Composable
 internal fun rememberSheets(): Sheets {
     val atShare = SheetRest.Share(CARD_SHARE)
@@ -29,7 +32,7 @@ internal fun rememberSheets(): Sheets {
     val near = rememberSheetState(atShare)
     val list = rememberSheetState(atShare)
     val route = rememberSheetState(atShare)
-    val search = rememberSheetState(SheetRest.Full)
+    val search = rememberSheetState(SheetRest.Share(SEARCH_SHARE))
     return remember(explore, near, list, route, search) {
         Sheets(explore, near, list, route, search)
     }
