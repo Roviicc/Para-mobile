@@ -159,10 +159,12 @@ private fun OpenedAt(
     room: MapRoom,
 ) {
     val density = LocalDensity.current
+    // As it is once the map is there: on a phone just turned, no card is measured before that.
+    val currentRoom by rememberUpdatedState(room)
     LaunchedEffect(mapView, camera != null) {
         if (camera == null || isElsewhere) return@LaunchedEffect
         mapView.getMapAsync {
-            it.cameraPosition = camera.toCameraPosition(room.toPixels(density))
+            it.cameraPosition = camera.toCameraPosition(currentRoom.toPixels(density))
         }
     }
 }
