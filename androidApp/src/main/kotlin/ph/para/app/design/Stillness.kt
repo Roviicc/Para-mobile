@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalContext
  * `prefers-reduced-motion`. What moves then only changes: the same end, with no way there.
  *
  * Compose's own animations already end at once. This is for what they don't cover: a move that
- * repeats, one the map makes, and a throw, which would carry a sheet on.
+ * repeats, and one the map makes.
  */
 internal val LocalIsStill = staticCompositionLocalOf { false }
 

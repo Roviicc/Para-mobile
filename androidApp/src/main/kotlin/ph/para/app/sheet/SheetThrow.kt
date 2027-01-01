@@ -2,6 +2,7 @@ package ph.para.app.sheet
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.withFrameNanos
@@ -19,6 +20,9 @@ import kotlin.math.pow
 
 private const val NANOS_PER_MS = 1_000_000f
 
+/** A speed that is the square of the time left, where the way left is its cube. */
+private const val SPEED_BY_WAY = 2f / 3
+
 /** A list that takes so much less than it was given is at its end. */
 private const val AT_END_PX = 0.5f
 
@@ -33,13 +37,14 @@ internal class SheetThrow(
     /** How far a finger on the sheet has taken the list, past the sheet's full height. */
     private var beyondPx = 0f
 
-    /** The list goes on by itself from a finger on the sheet. */
-    val isListCoasting: Boolean
-        get() = listCoast?.isActive == true
+    /** The list goes on by itself, from a finger on the sheet or from one on the list. */
+    val isListMoving: Boolean
+        get() = listCoast?.isActive == true || list?.isScrollInProgress == true
 
-    fun stopList() {
+    suspend fun stopList() {
         listCoast?.cancel()
         listCoast = null
+        list?.stopScroll()
     }
 
     /** Follows a finger on the sheet itself, in pixels. What it goes past full is the list's. */
@@ -51,15 +56,16 @@ internal class SheetThrow(
         }
         val up = with(density) { (upPx - backPx).toDp().value }
         val leftPx = with(density) { (up - state.dragBy(up)).dp.toPx() }
-        if (leftPx > 0) beyondPx += list?.dispatchRawDelta(leftPx) ?: 0f
+        // Below the full height it is only what the sums rounded off.
+        if (leftPx > 0 && state.isFull) beyondPx += list?.dispatchRawDelta(leftPx) ?: 0f
     }
 
     /** @param velocity the finger's, upwards, in dp a millisecond. */
     suspend fun letGo(velocity: Float) {
         stopList()
-        val isInList = beyondPx > 0
+        val isInList = beyondPx > AT_END_PX
         beyondPx = 0f
-        if (isInList && velocity < 0) backUpTheList(velocity) else onwards(velocity)
+        if (isInList && velocity <= -LEAST_THROW) backUpTheList(velocity) else onwards(velocity)
     }
 
     private suspend fun onwards(velocity: Float) =
@@ -102,29 +108,34 @@ internal class SheetThrow(
         val from = withFrameNanos { it }
         var ms = 0f
         while (ms < coast.afterMs * scale) ms = withFrameNanos { it - from } / NANOS_PER_MS
-        var share = 0f
+        var gone = 0f
         var isAtEnd = false
         scroll {
-            var gone = 0f
-            while (share < 1 && !isAtEnd) {
-                ms = withFrameNanos { it - from } / NANOS_PER_MS
+            while (true) {
                 val passedMs = ms - coast.afterMs * scale
-                share = if (scale == 0f) 1f else min(1f, passedMs / (FREE_COAST_MS * scale))
+                val share = if (scale == 0f) 1f else min(1f, passedMs / (FREE_COAST_MS * scale))
                 val step = px * CoastEasing.transform(share) - gone
                 val scrolled = scrollBy(step)
                 gone += scrolled
                 isAtEnd = abs(step - scrolled) > AT_END_PX
+                if (isAtEnd || share == 1f) break
+                // Only now, as its first step is in the frame that the sheet arrives in.
+                ms = withFrameNanos { it - from } / NANOS_PER_MS
             }
         }
-        return if (isAtEnd) (1 - share).pow(2) else 0f
+        // By how far it went: on this curve the way left is the cube of the time left.
+        return if (isAtEnd) (1 - gone / px).pow(SPEED_BY_WAY) else 0f
     }
 }
 
 /** How much farther down it can be scrolled. Rows not laid out yet are taken to be like the others. */
 internal fun ScrollableState.roomBelowPx(): Float =
     when (this) {
-        is ScrollState -> (maxValue - value).toFloat()
+        // That is what it says until it is measured.
+        is ScrollState -> if (maxValue == Int.MAX_VALUE) 0f else (maxValue - value).toFloat()
+
         is LazyListState -> layoutInfo.roomBelowPx()
+
         else -> 0f
     }
 

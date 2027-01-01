@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -150,9 +151,9 @@ private fun Sheet(
                 .onSizeChanged { contentDp = with(density) { it.height.toDp().value } },
         ) {
             Grabber(state)
-            val hidden = (room.value - state.restingDp).coerceAtLeast(0f).dp
+            val hidden by remember(state) { derivedStateOf { state.hiddenDp } }
             val bottom = insets.calculateBottomPadding()
-            val listEnd = PaddingValues(bottom = bottom + if (isFitted) 0.dp else hidden)
+            val listEnd = PaddingValues(bottom = bottom + if (isFitted) 0.dp else hidden.dp)
             body(CardRoom(listEnd = listEnd, atMost = room - GRABBER_HEIGHT))
         }
     }

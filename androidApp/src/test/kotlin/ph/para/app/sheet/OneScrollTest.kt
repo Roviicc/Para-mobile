@@ -40,9 +40,9 @@ class OneScrollTest {
 
     private fun show(rows: Int = 60) {
         rule.setContent {
-            CardSheet("Routes", isDocked = false, state, list = list) {
+            CardSheet("Routes", isDocked = false, state, list = list) { room ->
                 Box(Modifier.fillMaxWidth().height(40.dp).testTag("bar"))
-                LazyColumn(Modifier.testTag("rows"), list) {
+                LazyColumn(Modifier.testTag("rows"), list, room.listEnd) {
                     items(rows) { Box(Modifier.fillMaxWidth().height(ROW.dp)) }
                 }
             }
@@ -109,6 +109,57 @@ class OneScrollTest {
         // And as far on as so slow a throw goes.
         assertTrue(state.shownDp - from in 40f..120f, "${state.shownDp - from}")
         assertEquals(0, scrolled)
+    }
+
+    /** It eases to a stop, and trembles a little as it lifts. */
+    @Test
+    fun aSheetPutDownByItsBarStaysWhereItIsPut() {
+        show()
+        val from = state.shownDp
+        rule.onNodeWithTag("bar").performTouchInput {
+            down(Offset(centerX, 10f))
+            for (step in listOf(23f, 17f, 13f, 9f, 7f, 5f, 3f, 2f, 1f, 1f, -0.5f, -0.5f)) {
+                moveBy(Offset(0f, -step), delayMillis = STEP_MS)
+            }
+            up()
+        }
+        rule.waitForIdle()
+        assertTrue(state.rest is SheetRest.Share)
+        assertTrue(state.shownDp - from in 50f..90f, "${state.shownDp - from}")
+    }
+
+    /** At the top it all fits, and only under a lower sheet does it end with room to scroll. */
+    @Test
+    fun aListThatFitsAtTheTopIsNotTakenPastItsEnd() {
+        show(rows = 5)
+        flick(upPx = 60f, speed = 1f)
+        assertEquals(0, scrolled)
+        rule.onNodeWithTag("bar").performTouchInput {
+            down(Offset(centerX, 10f))
+            swipe(upPx = 300f, speed = 0.4f)
+        }
+        rule.waitForIdle()
+        assertEquals(0, scrolled)
+    }
+
+    @Test
+    fun aListWithLittleLeftIsTakenToItsEnd() {
+        show(rows = 9)
+        val full =
+            with(rule.density) {
+                rule
+                    .onNodeWithTag("rows")
+                    .fetchSemanticsNode()
+                    .size.height
+            }
+        println(
+            "ROOM ${list.roomBelowPx()} ${state.hiddenDp} ${list.layoutInfo.visibleItemsInfo.map{
+                it.offset
+            }} ${list.layoutInfo.viewportEndOffset} ${list.layoutInfo.afterContentPadding}",
+        )
+        flick(upPx = 60f, speed = 2f)
+        assertTrue(state.isFull)
+        assertEquals(9 * ROW - full, scrolled, "of $full")
     }
 
     private fun aSlowDragPastTheTopAndBackOn(tag: String) {
@@ -182,6 +233,27 @@ class OneScrollTest {
     }
 
     @Test
+    fun nothingStopsBetweenTheSheetAndItsList() {
+        show()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("rows").performTouchInput {
+            down(Offset(centerX, 10f))
+            swipe(upPx = 60f, speed = 1.5f)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(32)
+
+        fun gone() = state.shownDp + scrolled
+        var last = gone()
+        // At 1.5 dp a millisecond, 24 dp a frame, until the list is well on its way.
+        while (scrolled < 60) {
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue(gone() - last in 20f..26f, "${gone() - last} at $last")
+            last = gone()
+        }
+    }
+
+    @Test
     fun aFingerStopsTheListWhereItIs() {
         show()
         rule.mainClock.autoAdvance = false
@@ -200,6 +272,32 @@ class OneScrollTest {
         rule.waitForIdle()
         assertEquals(stopped, scrolled)
         assertTrue(state.isFull)
+    }
+
+    /** The list goes by itself here, and not by what the sheet handed it. */
+    @Test
+    fun aFingerOnTheBarStopsAListThrownBackAndTheSheetStaysUnderIt() {
+        show()
+        repeat(3) { flick(upPx = 100f, speed = 3f) }
+        val far = scrolled
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("rows").performTouchInput {
+            down(Offset(centerX, 10f))
+            swipe(upPx = -100f, speed = 3f)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(48)
+        rule.onNodeWithTag("bar").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(32)
+        val stopped = scrolled
+        assertTrue(stopped in 1..<far)
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(stopped, scrolled)
+        assertTrue(state.isFull)
+        rule.onNodeWithTag("bar").performTouchInput { up() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(stopped, scrolled)
     }
 
     @Test

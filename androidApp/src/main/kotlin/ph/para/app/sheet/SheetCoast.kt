@@ -20,7 +20,7 @@ internal const val COAST_STARTS_AT = CUBE
 internal const val FREE_COAST_MS = CUBE * COAST_REACH_MS
 
 /** Slower than this, in dp a millisecond, a sheet was put down and not thrown. */
-private const val LEAST_THROW = 0.1f
+internal const val LEAST_THROW = 0.1f
 
 private const val ONE_THIRD = 1f / CUBE
 

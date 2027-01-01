@@ -85,16 +85,16 @@ internal class SheetState(
     val restingDp: Float
         get() = rest.shownDp(mapDp, heights)
 
-    /** How much of it is below the screen once it rests, in dp. */
+    /** How much of it its list has to end clear of, in dp: what is below the screen once it rests. */
     val hiddenDp: Float
-        get() = (mapDp - restingDp).coerceAtLeast(0f)
+        get() = if (isFull) 0f else (mapDp - restingDp).coerceAtLeast(0f)
 
     /** It stands where it rests, and is not about to go elsewhere. */
     val isAtRest: Boolean
         get() = !isHeld && !isGliding && shown == restingDp
 
     val isFull: Boolean
-        get() = shown >= heights.full - 1
+        get() = shown >= heights.full
 
     /** Told how tall the map is, and what the sheet holds. The first time it stands there at once. */
     fun measure(

@@ -48,7 +48,7 @@ internal fun Modifier.sheetDrag(
         rememberDraggableState { downPx -> throws.dragBy(-downPx) }
     return watchedBy(fromList.finger)
         .pointerInput(throws) {
-            caught(state, throws) {
+            caught(state, throws, onCaught = { scope.launch { throws.stopList() } }) {
                 scope.launch {
                     // Time for a drag that this finger made to let the sheet go itself.
                     withFrameNanos {}
@@ -59,7 +59,7 @@ internal fun Modifier.sheetDrag(
         .draggable(
             state = drag,
             orientation = Orientation.Vertical,
-            onDragStopped = { velocityPx -> throws.letGo(density.upwards(velocityPx)) },
+            onDragStopped = { throws.letGo(fromList.upwards()) },
         )
 }
 
@@ -67,16 +67,18 @@ internal fun Modifier.sheetDrag(
  * A finger on a thrown sheet stops it and its list where they are, as one stops a list. If it only came to do that,
  * nothing under it takes it for a tap.
  *
+ * @param onCaught it is up to this to stop the list.
  * @param onLifted however the finger went, so that the sheet never stays between two rests.
  */
 private suspend fun PointerInputScope.caught(
     state: SheetState,
     throws: SheetThrow,
+    onCaught: () -> Unit,
     onLifted: () -> Unit,
 ) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-    if (!state.isCoasting && !throws.isListCoasting) return@awaitEachGesture
-    throws.stopList()
+    if (!state.isCoasting && !throws.isListMoving) return@awaitEachGesture
+    onCaught()
     if (state.isCoasting) state.catch()
     var hasMoved = false
     do {
@@ -127,6 +129,9 @@ private class SheetScroll(
             Offset.Zero
         }
 
+    /** The finger's speed as it lifted, in dp a millisecond. */
+    fun upwards(): Float = with(density) { finger.upwardsPxAMs().toDp().value }
+
     private fun isFinger(source: NestedScrollSource): Boolean =
         finger.isDown && source == NestedScrollSource.UserInput
 
@@ -147,7 +152,7 @@ private class SheetScroll(
             }
 
             else -> {
-                throws.letGo(density.upwards(available.y))
+                throws.letGo(upwards())
                 available
             }
         }
@@ -158,7 +163,9 @@ private class SheetScroll(
         consumed: Velocity,
         available: Velocity,
     ): Velocity {
-        val isCarried = isFlung && state.isFull && density.upwards(available.y) <= -CARRY_SPEED
+        val isFast = density.upwards(available.y) <= -CARRY_SPEED
+        // A finger that came down meanwhile keeps the sheet where it is.
+        val isCarried = isFlung && state.isFull && isFast && !finger.isDown
         isFlung = false
         if (!isCarried) return Velocity.Zero
         throws.letGo(density.upwards(available.y))
@@ -167,7 +174,10 @@ private class SheetScroll(
 
     private fun move(available: Offset): Offset {
         isMoved = true
-        state.dragBy(with(density) { -available.y.toDp().value })
-        return Offset(0f, available.y)
+        val upDp = with(density) { -available.y.toDp().value }
+        val leftDp = upDp - state.dragBy(upDp)
+        // What takes the sheet past its full height is the list's.
+        val left = if (upDp > 0) with(density) { -leftDp.dp.toPx() } else 0f
+        return Offset(0f, available.y - left)
     }
 }
