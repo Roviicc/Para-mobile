@@ -28,7 +28,7 @@ public object OfflineMapFiles {
  * was given up half way, is never the one that [kept] gives.
  */
 public interface OfflineMapStore {
-    /** The newest that is whole, or null. */
+    /** The last that was finished, or null while none is whole. */
     public suspend fun kept(): KeptOfflineMap?
 
     /** How much of one of a map's files has come, in bytes. Nought when none has. */
@@ -45,6 +45,13 @@ public interface OfflineMapStore {
         bytes: ByteArray,
     )
 
+    /** Keeps one of a map's small files. It is there whole or, cut short, not at all. */
+    public suspend fun writeWhole(
+        map: OfflineMap,
+        path: String,
+        bytes: ByteArray,
+    )
+
     /** What one of a map's files adds up to, in lower-case hex. */
     public suspend fun sha256(
         map: OfflineMap,
@@ -54,10 +61,13 @@ public interface OfflineMapStore {
     /** How much more the phone can hold, in bytes. */
     public suspend fun freeBytes(): Long
 
-    /** Calls a map whole. The one before it stays, as it may be on screen: [removeReplaced]. */
+    /**
+     * Calls a map whole, and the one that is kept from now on, whatever its date: the server may go
+     * back to an earlier build. The one before it stays, as it may be on screen: [removeReplaced].
+     */
     public suspend fun finish(map: OfflineMap)
 
-    /** Removes every whole map but the newest. */
+    /** Removes every whole map but the one that is [kept]. */
     public suspend fun removeReplaced()
 
     /** Removes what came of every map that is not whole, but for this one. */

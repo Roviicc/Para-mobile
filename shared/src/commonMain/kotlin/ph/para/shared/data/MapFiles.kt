@@ -63,7 +63,8 @@ internal class MapFiles(
     private val store: MapFileStore,
     time: TimeSource,
 ) {
-    private val refusals = Refusals(time)
+    /** Shared with whoever asks the same servers for a file that is not kept here. */
+    val refusals = Refusals(time)
 
     /**
      * How long a file is not to be asked for, as its server refused the last asking: nought once

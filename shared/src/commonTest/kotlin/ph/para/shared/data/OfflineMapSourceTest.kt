@@ -10,9 +10,16 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -29,8 +36,10 @@ private const val CHUNK = 512 * 1024
 private const val STYLE = """{"layers":[],"sources":{},"sprite":"https://tiles.para.ph/s/ofm",
     "glyphs":"https://tiles.para.ph/f/{fontstack}/{range}.pbf"}"""
 
+@OptIn(ExperimentalCoroutinesApi::class) // For the test's clock.
 class OfflineMapSourceTest {
     private val asked = mutableListOf<HttpRequestData>()
+    private val kept = MemoryFileStore()
 
     /** What the server holds. */
     private var tiles = ByteArray(CHUNK * 3 + 100) { (it % 251).toByte() }
@@ -39,6 +48,9 @@ class OfflineMapSourceTest {
     /** Answers the next asking for the tiles in place of the server. */
     private var tilesAnswer: (MockRequestHandleScope.(HttpRequestData) -> HttpResponseData)? = null
     private var isOffered = true
+
+    /** Answers every asking for the description in place of the server. */
+    private var descriptionAnswer: (MockRequestHandleScope.() -> HttpResponseData)? = null
 
     private val asksForTiles get() =
         asked.filter {
@@ -53,7 +65,9 @@ class OfflineMapSourceTest {
 
     private fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
         val path = request.url.toString().removePrefix("https://tiles.para.ph/")
+        val inPlace = descriptionAnswer
         return when {
+            path == "offline/v1/metro-manila.json" && inPlace != null -> inPlace()
             path == "offline/v1/metro-manila.json" && isOffered -> respond(description())
             path.startsWith("offline/v1/parapo-") -> tilesFrom(request)
             path == "styles/positron" -> respond(STYLE)
@@ -88,7 +102,7 @@ class OfflineMapSourceTest {
             }
         val fonts = setOf(listOf("Livvic Medium", "Noto Sans Regular"))
         val client = HttpClient(MockEngine(config))
-        return OfflineMapSource(client, MemoryFileStore(), store, { fonts }, clock)
+        return OfflineMapSource(client, kept, store, { fonts }, clock, testTimeSource)
     }
 
     private fun MemoryOfflineMapStore.tiles() = files.values.single()[OfflineMapFiles.TILES]
@@ -203,6 +217,85 @@ class OfflineMapSourceTest {
             val refused = assertIs<DownloadResult.Stopped>(source.download {})
             assertContains(60.seconds..75.seconds, assertNotNull(refused.askAgainIn))
             assertEquals(CHUNK, store.tiles()?.size)
+
+            // Started again too soon, it sends the server nothing more.
+            val count = asksForTiles.size
+            assertIs<DownloadResult.Stopped>(source.download {})
+            assertEquals(count, asksForTiles.size)
+            delay(75.seconds)
+            assertEquals(DownloadResult.Done, source.download {})
+        }
+
+    @Test
+    fun aCheckThatLearnsNothingIsNotCalledDone() =
+        runTest {
+            val source = sourceOf(MemoryOfflineMapStore())
+            source.download {}
+            descriptionAnswer = { throw IOException("No network") }
+            assertEquals(DownloadResult.Stopped(), source.download {})
+            descriptionAnswer = { respond("", HttpStatusCode.NotFound) }
+            assertEquals(DownloadResult.NotOffered, source.download {})
+            descriptionAnswer = { respond("", HttpStatusCode.TooManyRequests) }
+            assertNotNull(assertIs<DownloadResult.Stopped>(source.download {}).askAgainIn)
+            assertNotNull(source.kept.value)
+        }
+
+    @Test
+    fun aServerThatGoesBackToAnEarlierBuildIsFollowedOnce() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            val source = sourceOf(store)
+            source.download {}
+            builtOn = "2026-11-18"
+            tiles = ByteArray(CHUNK) { 3 }
+            source.download {}
+            val next = sourceOf(store)
+            next.load()
+            assertEquals(
+                "parapo-2026-11-18.pmtiles",
+                next.kept.value
+                    ?.map
+                    ?.file,
+            )
+            val count = asksForTiles.size
+            assertEquals(DownloadResult.Done, next.download {})
+            assertEquals(count, asksForTiles.size)
+        }
+
+    @Test
+    fun aWrongAnswerDoesNotCostWhatHasCome() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            val source = sourceOf(store)
+            tilesAnswer = { respond(tiles.copyOf(CHUNK), HttpStatusCode.PartialContent) }
+            source.download {}
+            val wrong: List<MockRequestHandleScope.(HttpRequestData) -> HttpResponseData> =
+                listOf(
+                    { respond("Down", headers = headersOf(HttpHeaders.ContentLength, "4")) },
+                    {
+                        val part = headersOf(HttpHeaders.ContentRange, "bytes 0-9/10")
+                        respond("0123456789", HttpStatusCode.PartialContent, part)
+                    },
+                    { respond("", HttpStatusCode.NotFound) },
+                    { throw IOException("No network") },
+                )
+            for (answer in wrong) {
+                tilesAnswer = answer
+                assertEquals(DownloadResult.Stopped(), source.download {})
+                assertEquals(CHUNK, store.tiles()?.size)
+            }
+            // The server's file ends before this. So what came was of another.
+            tilesAnswer = { respond("", HttpStatusCode.RequestedRangeNotSatisfiable) }
+            source.download {}
+            assertEquals(0, store.tiles()?.size)
+            assertEquals(DownloadResult.Done, source.download {})
+        }
+
+    @Test
+    fun theStyleTheMapDrawsFromIsLeftAlone() =
+        runTest {
+            sourceOf(MemoryOfflineMapStore()).download {}
+            assertEquals(emptySet(), kept.files.keys.toSet())
         }
 
     @Test
@@ -247,8 +340,39 @@ class OfflineMapSourceTest {
             )
             // The old one may still be on the screen, so it goes the next time the app starts.
             assertEquals(2, store.whole.size)
-            source.load()
+            sourceOf(store).load()
             assertEquals(listOf("parapo-2027-01-18.pmtiles"), store.whole.map { it.file })
+        }
+
+    @Test
+    fun theKeptMapIsReadWhileAnotherIsStillComing() =
+        runTest {
+            val store = MemoryOfflineMapStore()
+            sourceOf(store).download {}
+            val source = sourceOf(store)
+            source.load()
+            builtOn = "2027-01-18"
+            tiles = ByteArray(CHUNK) { 3 }
+            val isStarted = CompletableDeferred<Unit>()
+            val coming =
+                launch {
+                    source.download {
+                        isStarted.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+            isStarted.await()
+            source.load()
+            assertEquals(
+                "parapo-2026-12-18.pmtiles",
+                source.kept.value
+                    ?.map
+                    ?.file,
+            )
+            // Given up half way, it holds up nothing after it.
+            coming.cancelAndJoin()
+            source.remove()
+            assertNull(source.kept.value)
         }
 
     @Test
@@ -260,6 +384,11 @@ class OfflineMapSourceTest {
             store.free = Long.MAX_VALUE
             store.isFull = true
             assertEquals(DownloadResult.NoRoom, sourceOf(store).download {})
+            store.isFull = false
+            store.canFinish = false
+            val source = sourceOf(store)
+            assertEquals(DownloadResult.NoRoom, source.download {})
+            assertNull(source.kept.value)
         }
 
     @Test
@@ -293,6 +422,7 @@ class OfflineMapSourceTest {
             "parapo-2026-12-18.pmtiles" to "../parapo.pmtiles",
             "parapo-2026-12-18.pmtiles" to "parapo.zip",
             "\"bytes\":" to "\"bytes\":-",
+            "\"bytes\":" to "\"bytes\":999999",
             "T12:00:00Z" to "",
             "\"sha256\":\"0" to "\"sha256\":\"/",
         )) {

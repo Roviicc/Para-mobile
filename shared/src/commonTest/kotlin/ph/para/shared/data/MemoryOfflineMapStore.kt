@@ -9,9 +9,10 @@ internal class MemoryOfflineMapStore(
     val files = mutableMapOf<OfflineMap, MutableMap<String, ByteArray>>()
     val whole = mutableListOf<OfflineMap>()
     var isFull = false
+    var canFinish = true
 
     override suspend fun kept(): KeptOfflineMap? =
-        whole.maxByOrNull { it.builtAt }?.let { KeptOfflineMap(it, "/${it.file}", it.bytes) }
+        whole.lastOrNull()?.let { KeptOfflineMap(it, "/${it.file}", it.bytes) }
 
     override suspend fun length(
         map: OfflineMap,
@@ -29,6 +30,12 @@ internal class MemoryOfflineMapStore(
         its[path] = (its[path] ?: ByteArray(0)).copyOf(at.toInt()) + bytes
     }
 
+    override suspend fun writeWhole(
+        map: OfflineMap,
+        path: String,
+        bytes: ByteArray,
+    ) = write(map, path, at = 0, bytes)
+
     override suspend fun sha256(
         map: OfflineMap,
         path: String,
@@ -37,6 +44,8 @@ internal class MemoryOfflineMapStore(
     override suspend fun freeBytes(): Long = free
 
     override suspend fun finish(map: OfflineMap) {
+        if (!canFinish) throw IOException("No room")
+        whole -= map
         whole += map
     }
 

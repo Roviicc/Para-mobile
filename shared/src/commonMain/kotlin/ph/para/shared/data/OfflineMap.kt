@@ -11,6 +11,10 @@ private const val SCHEMA = 1.0
 
 /** A build's own name. Nothing else may become part of an address or of a path on the phone. */
 private val FILE_NAME = Regex("[0-9A-Za-z][0-9A-Za-z._-]*[.]pmtiles")
+
+/** Far more than the map will ever be, and not so much that a sum with it overflows. */
+private const val MOST_BYTES = 1e9
+
 private val SHA_256 = Regex("[0-9a-f]{64}")
 
 /**
@@ -50,7 +54,7 @@ private data class OfflineMapRow(
         require(schema == SCHEMA) { "Another shape than this app's." }
         require(FILE_NAME.matches(file)) { "Not the name of a build." }
         require(SHA_256.matches(sha256)) { "Not a checksum." }
-        require(bytes >= 1 && bytes % 1 == 0.0) { "Not a number of bytes." }
+        require(bytes in 1.0..MOST_BYTES && bytes % 1 == 0.0) { "Not a number of bytes." }
     }
 
     // A date it can't read is an IllegalArgumentException.

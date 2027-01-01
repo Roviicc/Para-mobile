@@ -11,6 +11,9 @@ import java.security.MessageDigest
 
 /** A map's description, written last: a folder without one holds a map that is not whole. */
 private const val DESCRIPTION = "map.json"
+
+/** Names the folder of the map that is kept: the last that was finished. */
+private const val CURRENT = "current"
 private const val READ_BYTES = 256 * 1024
 
 /**
@@ -24,7 +27,7 @@ public class FolderOfflineMapStore(
 ) : OfflineMapStore {
     override suspend fun kept(): KeptOfflineMap? =
         withContext(dispatcher) {
-            val (map, itsFolder) = folder.wholeMaps().firstOrNull() ?: return@withContext null
+            val (map, itsFolder) = folder.currentMap() ?: return@withContext null
             val stored = itsFolder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
             KeptOfflineMap(map, itsFolder.path, stored)
         }
@@ -49,6 +52,14 @@ public class FolderOfflineMapStore(
                 it.write(bytes)
             }
         }
+    }
+
+    override suspend fun writeWhole(
+        map: OfflineMap,
+        path: String,
+        bytes: ByteArray,
+    ) {
+        withContext(dispatcher) { fileOf(map, path).writeWhole(bytes) }
     }
 
     override suspend fun sha256(
@@ -76,24 +87,15 @@ public class FolderOfflineMapStore(
             // On the disk before it is called whole, or a phone that loses power could be left
             // with the word and not the map.
             RandomAccessFile(fileOf(map, OfflineMapFiles.TILES), "rw").use { it.fd.sync() }
-            val unfinished = fileOf(map, UNFINISHED)
-            unfinished.outputStream().use {
-                it.write(map.toJson().toByteArray())
-                it.fd.sync()
-            }
-            Files.move(
-                unfinished.toPath(),
-                fileOf(map, DESCRIPTION).toPath(),
-                StandardCopyOption.ATOMIC_MOVE,
-            )
+            fileOf(map, DESCRIPTION).writeWhole(map.toJson().toByteArray())
+            File(folder, CURRENT).writeWhole(map.sha256.toByteArray())
         }
     }
 
     override suspend fun removeReplaced() {
         withContext(dispatcher) {
-            folder.wholeMaps().drop(1).forEach { (_, old) ->
-                old.removeMap()
-            }
+            val current = folder.currentMap() ?: return@withContext
+            (folder.wholeMaps() - current).forEach { (_, replaced) -> replaced.removeMap() }
         }
     }
 
@@ -116,7 +118,7 @@ public class FolderOfflineMapStore(
 
 private fun File.folders(): List<File> = listFiles { it.isDirectory }.orEmpty().toList()
 
-/** The whole maps in a store's folder, each with the folder of its own, the newest first. */
+/** The whole maps in a store's folder, each with the folder of its own. */
 private fun File.wholeMaps(): List<Pair<OfflineMap, File>> =
     folders()
         .mapNotNull { its ->
@@ -126,7 +128,26 @@ private fun File.wholeMaps(): List<Pair<OfflineMap, File>> =
                 // One whose file is not as long as it was has lost a part of it since.
                 ?.takeIf { File(its, OfflineMapFiles.TILES).length() == it.bytes }
                 ?.let { it to its }
-        }.sortedByDescending { (map, _) -> map.builtAt }
+        }
+
+private fun File.currentMap(): Pair<OfflineMap, File>? {
+    val named = File(this, CURRENT).takeIf { it.isFile }?.readText()
+    return wholeMaps().find { (_, its) -> its.name == named }
+}
+
+/** Under another name until it is on the disk, so that a file by this name is never half of one. */
+private fun File.writeWhole(bytes: ByteArray) {
+    Files.createDirectories(
+        requireNotNull(parentFile) { "A file of a map is in a folder" }.toPath(),
+    )
+    val unfinished = File(parentFile, "$name.$UNFINISHED")
+    unfinished.outputStream().use {
+        it.write(bytes)
+        // Nothing of an empty one can be lost, and there are hundreds.
+        if (bytes.isNotEmpty()) it.fd.sync()
+    }
+    Files.move(unfinished.toPath(), toPath(), StandardCopyOption.ATOMIC_MOVE)
+}
 
 /** Removes a map's folder, its description first, so that one half removed is not called whole. */
 private fun File.removeMap() {

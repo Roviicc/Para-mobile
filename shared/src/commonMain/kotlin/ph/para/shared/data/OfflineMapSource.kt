@@ -3,12 +3,14 @@ package ph.para.shared.data
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -33,7 +35,11 @@ public sealed interface DownloadResult {
     /** The phone hasn't the room. */
     public data object NoRoom : DownloadResult
 
-    /** All of it came, and it is not what the server said it would be. None of it is kept. */
+    /**
+     * All of it came, and it is not what the server said it would be. None of it is kept. Not to be
+     * downloaded again by itself: that would be all of it each time, for as long as the server is
+     * wrong.
+     */
     public data object Broken : DownloadResult
 }
 
@@ -56,13 +62,14 @@ public data class DownloadProgress(
 public class OfflineMapSource(
     client: HttpClient,
     files: MapFileStore,
-    private val store: OfflineMapStore,
+    store: OfflineMapStore,
     fontStacks: suspend () -> Set<List<String>>,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     time: TimeSource = TimeSource.Monotonic,
 ) {
     private val files = MapFiles(client, files, time)
-    private val download = OfflineMapDownload(client, this.files, store, fontStacks)
+    private val store = SaidStore(store)
+    private val download = OfflineMapDownload(client, this.files, this.store, fontStacks)
 
     /** One at a time: the commuter's own, or the monthly one. */
     private val changing = Mutex()
@@ -71,15 +78,21 @@ public class OfflineMapSource(
     /** The map to draw with no signal, or null while there is none. [load] reads it at first. */
     public val kept: StateFlow<KeptOfflineMap?> = mutableKept.asStateFlow()
 
+    @Volatile
+    private var isLoaded = false
+
     /**
-     * Reads what the phone holds. For as the app starts: no map is drawn yet, so it is also when a
-     * map that a newer one replaced can go.
+     * Reads what the phone holds, before any map is drawn. So it is also when a map that a newer
+     * one replaced can go. Again does nothing, and waits for no download.
      */
     public suspend fun load() {
+        if (isLoaded) return
         withContext(dispatcher) {
             changing.withLock {
+                if (isLoaded) return@withLock
                 attempt { store.removeReplaced() }
                 mutableKept.value = attempt { store.kept() }.getOrNull()
+                isLoaded = true
             }
         }
     }
@@ -106,39 +119,56 @@ public class OfflineMapSource(
         withContext(dispatcher) {
             changing.withLock {
                 try {
-                    val map = files.latest(PublishedMapAddresses.OFFLINE_MAP_URL, ::readOfflineMap)
-                    when {
-                        kept.value?.map?.sha256 == map.sha256 -> {
-                            DownloadResult.Done
-                        }
-
-                        download.isWhole(map, onProgress) -> {
-                            store.finish(map)
-                            mutableKept.value = store.kept()
-                            DownloadResult.Done
-                        }
-
-                        else -> {
-                            DownloadResult.Broken
-                        }
-                    }
+                    downloadOffered(onProgress)
                 } catch (stopped: StoppedException) {
                     DownloadResult.Stopped(stopped.askAgainIn)
-                } catch (none: FileUnavailableException) {
-                    if (none.isMissing) {
-                        DownloadResult.NotOffered
-                    } else {
-                        DownloadResult.Stopped(none.askAgainIn)
-                    }
-                } catch (_: RefusedFileException) {
-                    DownloadResult.NotOffered
-                } catch (_: NoRoomException) {
+                } catch (_: StorageException) {
                     DownloadResult.NoRoom
                 }
             }
         }
 
-    /** Takes every offline map off the phone, and any part of one. */
+    private suspend fun downloadOffered(
+        onProgress: suspend (DownloadProgress) -> Unit,
+    ): DownloadResult {
+        val url = PublishedMapAddresses.OFFLINE_MAP_URL
+        // What the server says now. Its copy on the phone is no answer: it may be the very map kept.
+        val answer = files.askQuietly(url, files.kept(url, ::readOfflineMap), ::readOfflineMap)
+        return when {
+            answer is Answer.Fresh -> {
+                download(answer.value, onProgress)
+            }
+
+            answer is Answer.None && answer.canBeAskedAgain -> {
+                DownloadResult.Stopped(
+                    answer.askAgainIn,
+                )
+            }
+
+            else -> {
+                DownloadResult.NotOffered
+            }
+        }
+    }
+
+    private suspend fun download(
+        map: OfflineMap,
+        onProgress: suspend (DownloadProgress) -> Unit,
+    ): DownloadResult {
+        if (kept.value?.map?.sha256 == map.sha256) return DownloadResult.Done
+        if (!download.isWhole(map, onProgress)) return DownloadResult.Broken
+        // Both or neither, or the phone would hold a map that the app knows nothing of.
+        withContext(NonCancellable) {
+            store.finish(map)
+            mutableKept.value = store.kept()
+        }
+        return DownloadResult.Done
+    }
+
+    /**
+     * Takes every offline map off the phone, and any part of one. It waits for a download to end, so
+     * stop that first.
+     */
     public suspend fun remove() {
         withContext(dispatcher) {
             changing.withLock {
@@ -149,3 +179,6 @@ public class OfflineMapSource(
         }
     }
 }
+
+private val Answer.None.canBeAskedAgain: Boolean
+    get() = !isMissing && cause !is RefusedFileException

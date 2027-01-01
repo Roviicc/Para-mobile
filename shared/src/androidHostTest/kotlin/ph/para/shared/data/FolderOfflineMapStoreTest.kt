@@ -2,11 +2,13 @@ package ph.para.shared.data
 
 import kotlinx.coroutines.test.runTest
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -82,15 +84,29 @@ class FolderOfflineMapStoreTest {
         }
 
     @Test
-    fun theNewestIsUsedAndTheOneBeforeGoesWhenItMay() =
+    fun theLastFinishedIsUsedWhateverItsDateAndTheOneBeforeGoesWhenItMay() =
         runTest {
             keepWhole(january)
             keepWhole(december)
-            assertEquals(january, store.kept()?.map)
-            assertEquals(2, folder.list()?.size)
+            assertEquals(december, store.kept()?.map)
+            assertEquals(2, folder.listFiles { it.isDirectory }?.size)
             store.removeReplaced()
-            assertEquals(january, store.kept()?.map)
-            assertEquals(1, folder.list()?.size)
+            assertEquals(december, store.kept()?.map)
+            assertEquals(1, folder.listFiles { it.isDirectory }?.size)
+        }
+
+    @Test
+    fun aSmallFileCutShortIsNotThere() =
+        runTest {
+            val path = "letters/A,B/0-255.pbf"
+            store.writeWhole(december, path, ByteArray(10))
+            assertEquals(10, store.length(december, path))
+            // A folder where it is written first makes the next write fail, as a full phone would.
+            File(folder, "${december.sha256}/sprite/markers.json.$UNFINISHED").mkdirs()
+            assertFailsWith<IOException> {
+                store.writeWhole(december, "sprite/markers.json", ByteArray(10))
+            }
+            assertEquals(0, store.length(december, "sprite/markers.json"))
         }
 
     @Test
@@ -105,7 +121,8 @@ class FolderOfflineMapStoreTest {
             assertEquals(0, store.length(january, TILES))
             assertEquals(10, store.length(february, TILES))
             store.removeAll()
-            assertEquals(0, folder.list()?.size)
+            assertNull(store.kept())
+            assertEquals(0, folder.listFiles { it.isDirectory }?.size)
         }
 
     @Test
