@@ -29,8 +29,8 @@ import ph.para.app.sheet.SheetState
 /** Wide enough that the panel takes no more than half of it. */
 private val DOCKED_FROM = PANEL_WIDTH * 2
 
-/** The buttons ride on the sheet up to this share of the map, and go under it from there. */
-private const val RIDES_TO_SHARE = 0.55f
+/** The buttons ride on the sheet until only this much of the map shows, and go under it then. */
+private val ROOM_FOR_BUTTONS = 200.dp
 
 /** How a screen this wide lays out what is over its map. */
 internal fun isDockedAt(width: Dp): Boolean = width >= DOCKED_FROM
@@ -57,7 +57,7 @@ internal fun CommuterScreen(
     BoxWithConstraints(modifier.fillMaxSize().background(ParaColors.surfaceSecondary)) {
         val isDocked = isDockedAt(maxWidth)
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val ridesTo = maxHeight * RIDES_TO_SHARE
+        val ridesTo = (maxHeight - ROOM_FOR_BUTTONS).coerceAtLeast(0.dp)
         map(
             MapRoom(
                 left = if (isDocked) PANEL_WIDTH else 0.dp,
