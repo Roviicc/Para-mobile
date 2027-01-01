@@ -7,11 +7,14 @@ import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import ph.para.app.MemoryStore
@@ -23,11 +26,14 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShellViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private var isOnline = true
+    private val slow = mutableSetOf<String>()
 
     @BeforeTest
     fun useTheTestsClock() = Dispatchers.setMain(dispatcher)
@@ -46,6 +52,7 @@ class ShellViewModelTest {
                         request.url.segments
                             .last()
                             .removeSuffix(".json")
+                    if (id in slow) delay(5.seconds)
                     respond(
                         """{"schema":2,"id":"$id",""" +
                             """"shape":{"type":"LineString","coordinates":[[$id,14],[121,15]]}}""",
@@ -57,7 +64,7 @@ class ShellViewModelTest {
     }
 
     private fun lineFrom(lng: Double) =
-        LineState.Ready(Line(listOf(LngLat(lng, 14.0), LngLat(121.0, 15.0))))
+        LineState.Ready("${lng.toInt()}", Line(listOf(LngLat(lng, 14.0), LngLat(121.0, 15.0))))
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
 
@@ -117,6 +124,35 @@ class ShellViewModelTest {
             viewModel.open(Destination.Route("119"))
             advanceUntilIdle()
             assertEquals(lineFrom(119.0), viewModel.line.value)
+            viewModel.back()
+            viewModel.back()
+            advanceUntilIdle()
+            assertEquals(LineState.Loading, viewModel.line.value)
+        }
+
+    @Test
+    fun aSlowLineOfARouteLeftBehindNeverShows() =
+        test {
+            slow += "120"
+            val viewModel = viewModel()
+            val seen = mutableListOf<LineState>()
+            backgroundScope.launch { viewModel.line.collect { seen += it } }
+            viewModel.open(Destination.Route("120"))
+            runCurrent()
+            viewModel.open(Destination.Route("119"))
+            advanceTimeBy(10.seconds)
+            assertEquals(lineFrom(119.0), viewModel.line.value)
+            assertFalse(lineFrom(120.0) in seen)
+        }
+
+    @Test
+    fun aRouteTappedTwiceIsClosedOnce() =
+        test {
+            val viewModel = viewModel()
+            viewModel.open(Destination.Route("120"))
+            viewModel.open(Destination.Route("120"))
+            viewModel.back()
+            assertEquals(Destination.Routes, viewModel.destination.value)
         }
 
     @Test

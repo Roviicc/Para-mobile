@@ -6,17 +6,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
 import ph.para.app.published.MapFailure
@@ -38,21 +35,24 @@ internal fun PlaceholderScreen(
     onTryAgain: () -> Unit,
     modifier: Modifier = Modifier,
     map: @Composable (Modifier) -> Unit,
-    open: LazyListScope.(PublishedMap) -> Unit,
+    open: @Composable (PublishedMap, Modifier) -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
         map(Modifier.fillMaxWidth().weight(1f))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
-            item {
-                (state as? MapState.Ready)?.map?.attribution?.let { BasicText(it) }
-                BasicText(stringResource(R.string.basemap_credits))
-                if (isBasemapMissing) BasicText(stringResource(R.string.basemap_missing))
-                // Read out when it changes, as nothing else tells TalkBack that it did.
-                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                    MapStateWords(state, onTryAgain)
-                }
-            }
-            if (state is MapState.Ready) open(state.map)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            (state as? MapState.Ready)?.map?.attribution?.let { BasicText(it) }
+            BasicText(stringResource(R.string.basemap_credits))
+            if (isBasemapMissing) AnnouncedText(stringResource(R.string.basemap_missing))
+            MapStateWords(state, onTryAgain)
+        }
+        if (state is MapState.Ready) {
+            open(state.map, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp))
         }
     }
 }
@@ -64,24 +64,24 @@ private fun MapStateWords(
 ) {
     when (state) {
         MapState.Loading -> {
-            BasicText(stringResource(R.string.map_loading))
+            AnnouncedText(stringResource(R.string.map_loading))
         }
 
         MapState.Empty -> {
-            BasicText(stringResource(R.string.map_empty))
+            AnnouncedText(stringResource(R.string.map_empty))
             PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
         }
 
         is MapState.Ready -> {
             state.daysOld?.let { BasicText(mapAge(it)) }
-            freshnessWords(state.freshness)?.let { BasicText(it) }
+            freshnessWords(state.freshness)?.let { AnnouncedText(it) }
             if (state.freshness == Freshness.NotRefreshed) {
                 PlaceholderButton(stringResource(R.string.try_again), onTryAgain)
             }
         }
 
         is MapState.Failed -> {
-            BasicText(failureWords(state.why))
+            AnnouncedText(failureWords(state.why))
             // Asking again can't make this app newer.
             if (state.why != MapFailure.TooNew) {
                 PlaceholderButton(stringResource(R.string.try_again), onTryAgain)

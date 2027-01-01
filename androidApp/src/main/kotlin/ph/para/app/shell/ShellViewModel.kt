@@ -52,7 +52,10 @@ class ShellViewModel(
             .flatMapLatest(::lineOf)
             .stateIn(viewModelScope, SharingStarted.Lazily, LineState.Loading)
 
-    fun open(destination: Destination) = setOpened(opened.value + destination)
+    /** Opens it over the rest. Tapped twice, it is opened once. */
+    fun open(route: Destination.Route) {
+        if (opened.value.lastOrNull() != route) setOpened(opened.value + route)
+    }
 
     /** Closes the newest. With nothing opened there is nothing to close, and the app is left. */
     fun back() = setOpened(opened.value.dropLast(1))
@@ -77,19 +80,19 @@ class ShellViewModel(
 
     private suspend fun readLine(directionId: String): LineState =
         try {
-            LineState.Ready(source.lineFile(directionId).line)
+            LineState.Ready(directionId, source.lineFile(directionId).line)
         } catch (_: FileUnavailableException) {
             LineState.Failed
         } catch (_: RefusedFileException) {
             LineState.Failed
         }
 
-    private fun setOpened(now: List<Destination>) {
+    private fun setOpened(now: List<Destination.Route>) {
         opened.value = now
         savedState[OPENED] = Json.encodeToString(now)
     }
 
-    private fun openedBefore(): List<Destination> {
+    private fun openedBefore(): List<Destination.Route> {
         val saved = savedState.get<String>(OPENED) ?: return emptyList()
         return try {
             Json.decodeFromString(saved)
