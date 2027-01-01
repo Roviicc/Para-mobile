@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -16,14 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +50,7 @@ private val CARD_WIDTH = 480.dp
  * The website's sheet over everything else, such as its filter: along the bottom on a phone, and a
  * card in the middle of a wide screen.
  *
+ * @param rise how it comes and goes. Null for at once, as the website's filter does.
  * @param foot what stays in sight under the rows. It keeps clear of the gesture bar by itself.
  */
 @Composable
@@ -53,6 +59,7 @@ internal fun OverSheet(
     isWide: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    rise: Rise? = null,
     foot: @Composable () -> Unit = {},
     rows: @Composable ColumnScope.() -> Unit,
 ) {
@@ -67,18 +74,22 @@ internal fun OverSheet(
             RoundedCornerShape(topStart = round, topEnd = round)
         }
     Box(
-        modifier.fillMaxSize(),
+        modifier.fillMaxSize().then(if (rise?.isLeaving == true) OutOfUse else Modifier),
         contentAlignment = if (isWide) Alignment.Center else Alignment.BottomCenter,
     ) {
         // TalkBack has Back and Close for what a finger does here.
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = rise?.share() ?: 1f }
                 .background(ParaColors.surfaceTransparent)
                 .pointerInput(onClose) { detectTapGestures { onClose() } },
         )
         Column(
             Modifier
+                // From under the screen, and in the middle of a wide one too.
+                .graphicsLayer { translationY = (1 - (rise?.share() ?: 1f)) * size.height }
+                .then(if (isWide) Modifier.fillMaxHeight().wrapContentHeight() else Modifier)
                 .windowInsetsPadding(insets)
                 .padding(if (isWide) 16.dp else 0.dp)
                 .then(if (isWide) Modifier.widthIn(max = CARD_WIDTH) else Modifier)
@@ -100,6 +111,16 @@ internal fun OverSheet(
         }
     }
 }
+
+/** Still seen, and there for neither a finger nor TalkBack. */
+private val OutOfUse =
+    Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
+    }
 
 @Composable
 private fun Head(

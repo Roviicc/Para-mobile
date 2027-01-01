@@ -12,18 +12,19 @@ import ph.para.app.filter.routesLeft
 import ph.para.app.offline.OfflineMapActions
 import ph.para.app.offline.OfflineMapViewModel
 import ph.para.app.offline.SettingsSheet
+import ph.para.app.sheet.Rise
 import ph.para.shared.model.PublishedMap
 
-/** The sheet that lies over everything else, joined to what it shows. */
+/** The sheet that lies over everything else, joined to what it shows. The filter is there at once. */
 @Composable
 internal fun OverCard(
-    over: Over,
+    cover: Cover,
     filter: FilterViewModel,
     map: PublishedMap?,
     isWide: Boolean,
     onClose: () -> Unit,
 ) {
-    when (over) {
+    when (cover.over) {
         Over.Filter -> {
             val picks by filter.picks.collectAsStateWithLifecycle()
             val left = routesLeft(map?.directions.orEmpty(), picks)
@@ -31,7 +32,7 @@ internal fun OverCard(
         }
 
         Over.Settings -> {
-            Settings(isWide, onClose)
+            Settings(isWide, cover.rise, onClose)
         }
     }
 }
@@ -39,6 +40,7 @@ internal fun OverCard(
 @Composable
 private fun Settings(
     isWide: Boolean,
+    rise: Rise,
     onClose: () -> Unit,
     offline: OfflineMapViewModel = koinViewModel(),
 ) {
@@ -53,5 +55,5 @@ private fun Settings(
                 onWifiOnly = offline::setOnWifiOnly,
             )
         }
-    SettingsSheet(state, actions, isWide, onClose)
+    SettingsSheet(state, actions, isWide, onClose, rise = rise)
 }
