@@ -121,6 +121,8 @@ class OfflineMapSourceTest {
             .removeSuffix("-")
             .toInt()
 
+    private var refusals = 0
+
     private fun TestScope.sourceOf(store: OfflineMapStore): OfflineMapSource {
         val clock = StandardTestDispatcher(testScheduler)
         val config =
@@ -132,7 +134,14 @@ class OfflineMapSourceTest {
                 }
             }
         val client = HttpClient(MockEngine(config))
-        return OfflineMapSource(client, kept, store, { fonts }, clock, testTimeSource)
+        return OfflineMapSource(
+            client,
+            kept,
+            store,
+            { fonts },
+            clock,
+            testTimeSource,
+        ) { refusals++ }
     }
 
     private fun MemoryOfflineMapStore.tiles() = files.values.single()[OfflineMapFiles.TILES]
@@ -250,6 +259,7 @@ class OfflineMapSourceTest {
             val refused = assertIs<DownloadResult.Stopped>(source.download {})
             assertContains(60.seconds..75.seconds, assertNotNull(refused.askAgainIn))
             assertEquals(CHUNK, store.tiles()?.size)
+            assertEquals(1, refusals)
 
             // Started again too soon, it sends the server nothing more.
             val count = asksForTiles.size

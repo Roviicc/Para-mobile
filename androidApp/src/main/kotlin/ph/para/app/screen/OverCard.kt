@@ -15,21 +15,16 @@ import ph.para.app.offline.SettingsSheet
 import ph.para.app.sheet.Rise
 import ph.para.shared.model.PublishedMap
 
-/**
- * The sheet that lies over everything else, joined to what it shows.
- *
- * @param rise how the settings come and go. The filter is there at once.
- */
+/** The sheet that lies over everything else, joined to what it shows. The filter is there at once. */
 @Composable
 internal fun OverCard(
-    over: Over,
+    cover: Cover,
     filter: FilterViewModel,
     map: PublishedMap?,
     isWide: Boolean,
-    rise: Rise,
     onClose: () -> Unit,
 ) {
-    when (over) {
+    when (cover.over) {
         Over.Filter -> {
             val picks by filter.picks.collectAsStateWithLifecycle()
             val left = routesLeft(map?.directions.orEmpty(), picks)
@@ -37,7 +32,7 @@ internal fun OverCard(
         }
 
         Over.Settings -> {
-            Settings(isWide, rise, onClose)
+            Settings(isWide, cover.rise, onClose)
         }
     }
 }

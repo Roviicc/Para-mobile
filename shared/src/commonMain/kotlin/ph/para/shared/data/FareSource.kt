@@ -26,6 +26,7 @@ private const val URL = PublishedMapAddresses.FARES_URL
  *   yet. Any good copy that was fetched wins over it, after an update of the app too.
  * @param dispatcher what files are read on. Never the main thread's.
  * @param time what a refused file's wait is measured by.
+ * @param onRefused a server answered that it is asked too much. Not told by [refreshCopy].
  */
 public class FareSource(
     client: HttpClient,
@@ -33,8 +34,9 @@ public class FareSource(
     private val shipped: suspend () -> String,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     time: TimeSource = TimeSource.Monotonic,
+    onRefused: () -> Unit = {},
 ) {
-    private val files = MapFiles(client, store, time)
+    private val files = MapFiles(client, store, time, onRefused)
 
     /** The newest the site gave, for a phone too full to keep it: its copy may be older than this. */
     @Volatile
@@ -49,7 +51,7 @@ public class FareSource(
         flow {
             val held = held()
             emit(Fares(held?.value ?: shippedTables()))
-            askSite(held)
+            askSite(held, isAwaited = true)
             fetched?.takeIf { it !== held }?.let { emit(Fares(it.value)) }
         }.flowOn(dispatcher)
 
@@ -59,13 +61,19 @@ public class FareSource(
      *
      * @return false when asking again later may help.
      */
-    public suspend fun refreshCopy(): Boolean = withContext(dispatcher) { askSite(held()) }
+    public suspend fun refreshCopy(): Boolean =
+        withContext(dispatcher) {
+            askSite(held(), isAwaited = false)
+        }
 
     private suspend fun held(): Kept<FareTables>? = fetched ?: files.kept(URL, ::readFareFile)
 
     /** False when asking again later may bring newer fares, or keep the ones that came. */
-    private suspend fun askSite(held: Kept<FareTables>?): Boolean =
-        when (val answer = files.askQuietly(URL, held, ::readFareFile)) {
+    private suspend fun askSite(
+        held: Kept<FareTables>?,
+        isAwaited: Boolean,
+    ): Boolean =
+        when (val answer = files.askQuietly(URL, held, isAwaited, ::readFareFile)) {
             is Answer.None -> {
                 answer.isForANewerApp
             }
