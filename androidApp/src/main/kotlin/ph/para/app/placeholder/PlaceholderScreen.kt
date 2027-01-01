@@ -29,6 +29,7 @@ import ph.para.shared.model.PublishedMap
  * state it can be in. Nothing here is a design, and ticket 05 replaces all of it.
  *
  * @param map draws the map, in the room it is given.
+ * @param location asks where the commuter is, and says what came of it.
  * @param open what is open over the map, drawn once there is a map.
  */
 @Composable
@@ -38,6 +39,7 @@ internal fun PlaceholderScreen(
     onTryAgain: () -> Unit,
     modifier: Modifier = Modifier,
     map: @Composable (Modifier) -> Unit,
+    location: @Composable () -> Unit,
     open: LazyListScope.(PublishedMap) -> Unit,
 ) {
     Column(modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
@@ -52,6 +54,7 @@ internal fun PlaceholderScreen(
                     MapStateWords(state, onTryAgain)
                 }
             }
+            item { location() }
             if (state is MapState.Ready) open(state.map)
         }
     }

@@ -17,8 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
@@ -28,14 +30,19 @@ import ph.para.shared.model.Direction
 import ph.para.shared.model.Line
 import ph.para.shared.model.LngLat
 
+private const val STREETS_ZOOM = 14.0
+
 /**
  * The map: Para's basemap with every route on it. The only part of the app that touches MapLibre.
  *
  * It shows no credits of its own, as Para's style file carries none. Whoever places it shows them.
  *
  * @param lit the line of the route that is open, drawn over the others.
+ * @param commuterAt where their dot is. Null draws none.
+ * @param isFollowing keeps the camera on the dot.
  * @param opensAt where the camera is when the map is made. A later change moves nothing.
  * @param onCameraRest the camera came to rest, moved by the commuter or not.
+ * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
  * @param onBasemapChange whether the streets under the routes could be had. Without them nothing is
  *   drawn, and MapLibre goes on asking by itself.
  */
@@ -43,14 +50,18 @@ import ph.para.shared.model.LngLat
 fun ParaMap(
     routes: List<Direction>,
     lit: Line?,
+    commuterAt: LngLat?,
+    isFollowing: Boolean,
     opensAt: MapCamera,
     onCameraRest: (MapCamera) -> Unit,
+    onMoveByHand: () -> Unit,
     onBasemapChange: (isLoaded: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = stringResource(R.string.map_description)
     val mapView = rememberMapView()
     val currentOnCameraRest by rememberUpdatedState(onCameraRest)
+    val currentOnMoveByHand by rememberUpdatedState(onMoveByHand)
     val currentOnBasemapChange by rememberUpdatedState(onBasemapChange)
     var style by remember(mapView) { mutableStateOf<Style?>(null) }
 
@@ -60,6 +71,9 @@ fun ParaMap(
         mapView.getMapAsync { map ->
             map.cameraPosition = opensAt.toCameraPosition()
             map.addOnCameraIdleListener { currentOnCameraRest(map.camera()) }
+            map.addOnCameraMoveStartedListener { reason ->
+                if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
+            }
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false
             map.setStyle(PublishedMapAddresses.styleUrl(BasemapStyle.Liberty))
@@ -67,6 +81,7 @@ fun ParaMap(
             // would say nothing when it asks again and gets it.
             map.getStyle { loaded ->
                 loaded.addRouteLayers()
+                loaded.addCommuterLayer()
                 style = loaded
                 currentOnBasemapChange(true)
             }
@@ -80,6 +95,11 @@ fun ParaMap(
     }
 
     LaunchedEffect(style, lit) { style?.showLit(lit) }
+
+    LaunchedEffect(style, commuterAt) { style?.showCommuter(commuterAt) }
+    LaunchedEffect(mapView, commuterAt, isFollowing) {
+        if (isFollowing && commuterAt != null) mapView.getMapAsync { it.goTo(commuterAt) }
+    }
 
     AndroidView(
         factory = { mapView },
@@ -111,6 +131,12 @@ private fun rememberMapView(): MapView {
         }
     }
     return mapView
+}
+
+/** Moves the camera onto a point. It comes closer only when the streets can't be told apart. */
+private fun MapLibreMap.goTo(point: LngLat) {
+    val zoom = maxOf(cameraPosition.zoom, STREETS_ZOOM)
+    easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(point.lat, point.lng), zoom))
 }
 
 private fun MapCamera.toCameraPosition(): CameraPosition =
