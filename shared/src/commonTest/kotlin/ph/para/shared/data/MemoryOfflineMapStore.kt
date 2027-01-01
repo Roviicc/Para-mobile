@@ -55,7 +55,7 @@ internal class MemoryOfflineMapStore(
         files.keys.retainAll { it == newest || it !in whole }
     }
 
-    override suspend fun removeUnfinished(except: OfflineMap) {
+    override suspend fun removeUnfinished(except: OfflineMap?) {
         files.keys.retainAll { it in whole || it == except }
     }
 

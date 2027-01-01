@@ -38,13 +38,16 @@ class WorkManagerDownloads(
     private val work = WorkManager.getInstance(context)
 
     override val state: Flow<DownloadState> =
-        work.getWorkInfosForUniqueWorkFlow(DOWNLOAD).map { infos -> stateOf(infos.lastOrNull()) }
+        work.getWorkInfosForUniqueWorkFlow(DOWNLOAD).map { infos ->
+            infos.lastOrNull()?.let(::stateOf) ?: DownloadState.None
+        }
 
     override fun start(isOnWifiOnly: Boolean) {
+        val signal = if (isOnWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
         val request =
             OneTimeWorkRequestBuilder<OfflineMapWorker>()
                 .setConstraints(
-                    needs(if (isOnWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED),
+                    Constraints.Builder().setRequiredNetworkType(signal).build(),
                 ).setBackoffCriteria(BackoffPolicy.LINEAR, AGAIN_AFTER_SECONDS, TimeUnit.SECONDS)
                 .build()
         // In place of the one before, which goes on from where it was.
@@ -55,54 +58,52 @@ class WorkManagerDownloads(
         work.cancelUniqueWork(DOWNLOAD)
         work.cancelUniqueWork(REFRESH)
     }
+}
 
-    private fun stateOf(info: WorkInfo?): DownloadState {
-        if (info == null) return DownloadState.None
-        val isOnWifiOnly = info.constraints.requiredNetworkType == NetworkType.UNMETERED
-        return when (info.state) {
-            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
-                DownloadState.Waiting(isOnWifiOnly)
-            }
+internal fun stateOf(info: WorkInfo): DownloadState {
+    val isOnWifiOnly = info.constraints.requiredNetworkType == NetworkType.UNMETERED
+    return when (info.state) {
+        WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
+            DownloadState.Waiting(isOnWifiOnly, hasStopped = info.runAttemptCount > 0)
+        }
 
-            WorkInfo.State.RUNNING -> {
-                DownloadState.Running(
-                    isOnWifiOnly,
-                    doneBytes = info.progress.getLong(DONE_BYTES, 0),
-                    totalBytes = info.progress.getLong(TOTAL_BYTES, 0),
-                )
-            }
+        WorkInfo.State.RUNNING -> {
+            DownloadState.Running(
+                isOnWifiOnly,
+                doneBytes = info.progress.getLong(DONE_BYTES, 0),
+                totalBytes = info.progress.getLong(TOTAL_BYTES, 0),
+            )
+        }
 
-            WorkInfo.State.FAILED -> {
-                val why = info.outputData.getString(WHY)
-                DownloadFailure.entries
-                    .find { it.name == why }
-                    ?.let(DownloadState::Failed)
-                    ?: DownloadState.None
-            }
+        WorkInfo.State.FAILED -> {
+            val why = info.outputData.getString(WHY)
+            DownloadState.Failed(
+                // One with no word of why broke in a way nobody foresaw.
+                DownloadFailure.entries.find { it.name == why } ?: DownloadFailure.Broken,
+            )
+        }
 
-            WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> {
-                DownloadState.None
-            }
+        WorkInfo.State.SUCCEEDED, WorkInfo.State.CANCELLED -> {
+            DownloadState.None
         }
     }
 }
 
 /** The tiles are built anew each month. Only on Wi-Fi, whatever the first download came over. */
 internal fun scheduleMonthlyRefresh(context: Context) {
+    val whenItIsCheap =
+        Constraints
+            .Builder()
+            .setRequiredNetworkType(NetworkType.UNMETERED)
+            .setRequiresBatteryNotLow(true)
+            .build()
     val request =
         PeriodicWorkRequestBuilder<OfflineMapWorker>(REFRESH_EVERY_DAYS, TimeUnit.DAYS)
             .setInitialDelay(REFRESH_EVERY_DAYS, TimeUnit.DAYS)
             .setInputData(workDataOf(IS_REFRESH to true))
-            .setConstraints(needs(NetworkType.UNMETERED))
+            .setConstraints(whenItIsCheap)
             .build()
     WorkManager
         .getInstance(context)
         .enqueueUniquePeriodicWork(REFRESH, ExistingPeriodicWorkPolicy.UPDATE, request)
 }
-
-private fun needs(signal: NetworkType): Constraints =
-    Constraints
-        .Builder()
-        .setRequiredNetworkType(signal)
-        .setRequiresBatteryNotLow(true)
-        .build()

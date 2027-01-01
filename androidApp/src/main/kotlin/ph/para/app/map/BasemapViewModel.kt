@@ -54,8 +54,13 @@ class BasemapViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     private suspend fun FlowCollector<BasemapState>.drawFrom(kept: KeptOfflineMap?) {
-        if (kept != loadedFrom) loaded = null
-        loadedFrom = kept
+        // The monthly map waits for the next start, and doesn't redraw this one under a finger. The
+        // files of the one before it stay until then.
+        val isOnlyNewer = kept != null && loadedFrom != null
+        if (kept != loadedFrom && !isOnlyNewer) {
+            loaded = null
+            loadedFrom = kept
+        }
         loaded?.let { emit(it) } ?: askUntilItComes(kept)
     }
 

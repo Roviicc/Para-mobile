@@ -32,7 +32,7 @@ public sealed interface DownloadResult {
     /** The server has no offline map, or none that this app reads. */
     public data object NotOffered : DownloadResult
 
-    /** The phone hasn't the room. */
+    /** The phone hasn't the room. What had come is given up, to leave it some. */
     public data object NoRoom : DownloadResult
 
     /**
@@ -123,6 +123,8 @@ public class OfflineMapSource(
                 } catch (stopped: StoppedException) {
                     DownloadResult.Stopped(stopped.askAgainIn)
                 } catch (_: StorageException) {
+                    // A full phone is not left fuller, with a part that nobody can see.
+                    attempt { store.removeUnfinished(except = null) }
                     DownloadResult.NoRoom
                 }
             }
@@ -155,8 +157,9 @@ public class OfflineMapSource(
         map: OfflineMap,
         onProgress: suspend (DownloadProgress) -> Unit,
     ): DownloadResult {
-        if (kept.value?.map?.sha256 == map.sha256) return DownloadResult.Done
-        if (!download.isWhole(map, onProgress)) return DownloadResult.Broken
+        val isHere = kept.value?.map?.sha256 == map.sha256
+        if (isHere) download.fetchNewLetters(map)
+        if (!isHere && !download.isWhole(map, onProgress)) return DownloadResult.Broken
         // Both or neither, or the phone would hold a map that the app knows nothing of.
         withContext(NonCancellable) {
             store.finish(map)
