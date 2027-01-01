@@ -9,6 +9,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import kotlin.time.Instant
 
 /** The name of a copy still being written. */
 internal const val UNFINISHED = "unfinished"
@@ -17,7 +18,7 @@ internal const val UNFINISHED = "unfinished"
  * Keeps each published file in a folder on the phone, under a name made from its address.
  *
  * The ETag is the first line and the file's own text is the rest. In one file, neither can ever be
- * newer than the other.
+ * newer than the other. When it was last checked is the file's own date, for the same reason.
  *
  * @param folder the app's own, private to it. Made when the first file is kept. Nothing else may
  *   write in it, and only one store may use it at a time.
@@ -38,6 +39,12 @@ public class FolderMapFileStore(
             KeptFile(
                 text = kept.substringAfter('\n'),
                 etag = kept.substringBefore('\n').ifEmpty { null },
+                // Nought is Java's word for a date it can't tell.
+                checkedAt =
+                    file
+                        .lastModified()
+                        .takeIf { it > 0 }
+                        ?.let(Instant::fromEpochMilliseconds),
             )
         }
 
@@ -66,6 +73,12 @@ public class FolderMapFileStore(
                     unfinished.delete()
                 }
             }
+        }
+    }
+
+    override suspend fun markChecked(url: String) {
+        withContext(dispatcher) {
+            writing.withLock { fileFor(url).setLastModified(System.currentTimeMillis()) }
         }
     }
 

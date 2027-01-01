@@ -53,11 +53,21 @@ public class FareSource(
                 } catch (_: RefusedFileException) {
                     return@flow
                 }
-            val toKeep = (answer as? Answer.Fresh)?.toKeep ?: return@flow
-            fetched = Kept(answer.value, toKeep.etag)
-            files.keep(url, toKeep)
-            emit(Fares(answer.value))
+            if (answer !is Answer.Fresh) return@flow
+            fetched = Kept(answer.value, answer.toKeep?.etag ?: held?.etag)
+            files.keep(url, answer)
+            if (answer.toKeep != null) emit(Fares(answer.value))
         }.flowOn(dispatcher)
+
+    /**
+     * Asks for the fares with no one waiting to see them, and keeps any new ones.
+     *
+     * @return false when the site gave nothing, and asking again later may help.
+     */
+    public suspend fun refreshCopy(): Boolean {
+        fares().collect()
+        return hasAnswered
+    }
 
     /** How long until the site may be asked again, as it refused the last asking, or null. */
     public fun refusedFor(): Duration? = files.refusedFor(PublishedMapAddresses.FARES_URL)

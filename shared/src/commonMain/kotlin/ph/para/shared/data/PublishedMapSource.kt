@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import ph.para.shared.model.LineFile
 import ph.para.shared.model.PublishedMap
 import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 /** What is known of how new a map on the phone is. */
@@ -27,10 +28,16 @@ public enum class Freshness {
     NotRefreshed,
 }
 
-/** The published map, and how new it is. */
+/**
+ * The published map, and how new it is.
+ *
+ * @property checkedAt when the site last said that the copy kept is its newest. Null for a map that
+ *   has just come from it, and when that is not known.
+ */
 public data class LoadedMap(
     val map: PublishedMap,
     val freshness: Freshness,
+    val checkedAt: Instant? = null,
 )
 
 /**
@@ -74,8 +81,8 @@ public class PublishedMapSource(
         channelFlow {
             val url = PublishedMapAddresses.INDEX_URL
             val kept = files.kept(url, ::readIndexFile)
-            val notRefreshed = kept?.let { LoadedMap(it.value, Freshness.NotRefreshed) }
-            if (kept != null) send(LoadedMap(kept.value, Freshness.Checking))
+            val notRefreshed = kept?.let { LoadedMap(it.value, Freshness.NotRefreshed, it.checkedAt) }
+            if (notRefreshed != null) send(notRefreshed.copy(freshness = Freshness.Checking))
             var isCalledNotRefreshed = false
             val late =
                 launch {
@@ -91,7 +98,7 @@ public class PublishedMapSource(
             when (answer) {
                 is Answer.Fresh -> {
                     // Kept first: a screen that has what it wanted may stop listening.
-                    answer.toKeep?.let { files.keep(url, it) }
+                    files.keep(url, answer)
                     send(LoadedMap(answer.value, Freshness.Fresh))
                 }
 
@@ -101,6 +108,15 @@ public class PublishedMapSource(
                 }
             }
         }.flowOn(dispatcher)
+
+    /**
+     * Brings the copy kept of the map up to date, with no one waiting to see it. Nothing that goes
+     * wrong replaces the copy.
+     *
+     * @return false when the site gave nothing, and asking again later may help.
+     */
+    public suspend fun refreshCopy(): Boolean =
+        withContext(dispatcher) { files.refresh(PublishedMapAddresses.INDEX_URL, ::readIndexFile) }
 
     /**
      * How long until the site may be asked for the map again, as it refused the last asking. Null

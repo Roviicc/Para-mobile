@@ -12,6 +12,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 /** How long the site has to answer before a kept copy is used in its place. */
@@ -21,6 +22,7 @@ internal val ANSWER_WITHIN = 3.seconds
 internal class Kept<T>(
     val value: T,
     etag: String?,
+    val checkedAt: Instant? = null,
 ) {
     /** Null for one that can't be sent back. */
     val etag: String? = etag?.takeIf(::canBeSent)
@@ -69,7 +71,7 @@ internal class MapFiles(
         val file = attempt { store.read(url) }.getOrNull()
         val json = file?.text?.let(::jsonOrNull) as? JsonObject ?: return null
         return try {
-            Kept(read(json), file.etag)
+            Kept(read(json), file.etag, file.checkedAt)
         } catch (_: RefusedFileException) {
             // Kept by a build that read another shape: as good as none.
             null
@@ -141,7 +143,7 @@ internal class MapFiles(
             }
         return when (answer) {
             is Answer.Fresh -> {
-                answer.toKeep?.let { keep(url, it) }
+                keep(url, answer)
                 answer.value
             }
 
@@ -155,12 +157,35 @@ internal class MapFiles(
         }
     }
 
-    /** Keeps a file in place of the copy before. A phone that can't, such as a full one, goes on. */
+    /**
+     * Keeps what the server gave in place of the copy before, or notes that the copy is still its
+     * newest. A phone that can't, such as a full one, goes on.
+     */
     suspend fun keep(
         url: String,
-        file: KeptFile,
+        answer: Answer.Fresh<*>,
     ) {
-        attempt { store.write(url, file) }
+        attempt { answer.toKeep?.let { store.write(url, it) } ?: store.markChecked(url) }
+    }
+
+    /**
+     * Brings the copy kept of a file up to date, with no one waiting to see it. A file this build
+     * does not take is left alone, and the copy with it.
+     *
+     * @return false when the server gave nothing, and asking again later may help.
+     */
+    suspend fun <T> refresh(
+        url: String,
+        read: (JsonObject) -> T,
+    ): Boolean {
+        val answer =
+            try {
+                ask(url, kept(url, read), read)
+            } catch (_: RefusedFileException) {
+                return true
+            }
+        if (answer is Answer.Fresh) keep(url, answer)
+        return answer is Answer.Fresh
     }
 
     private fun refused(
