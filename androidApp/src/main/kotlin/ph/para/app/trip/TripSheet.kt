@@ -22,10 +22,15 @@ import ph.para.shared.domain.LineNote
 import ph.para.shared.domain.TripCard
 import ph.para.shared.model.Direction
 
-/** A direction opened: its ends, what the ride is, and every place on the way. */
+/**
+ * A direction opened: its ends, what the ride is, and every place on the way.
+ *
+ * @param signboards the file names of its signboard pictures, in order.
+ */
 @Composable
 internal fun TripBody(
     trip: TripCard,
+    signboards: List<String>,
     isDiscounted: Boolean,
     listEnd: PaddingValues,
     onDiscounted: (Boolean) -> Unit,
@@ -43,12 +48,19 @@ internal fun TripBody(
     ) {
         TripEnds(trip, onSwitch, Modifier.padding(horizontal = 12.dp))
         MoreRoutes(trip.from, trip.others, onOther)
-        TripTiles(
-            trip,
-            isDiscounted,
-            onDiscounted,
-            Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-        )
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+            if (signboards.isNotEmpty()) {
+                SignboardCard(
+                    signboards,
+                    // A loop goes round, not to a place.
+                    to = trip.to.takeIf { trip.loopName == null },
+                    via = trip.via,
+                    // With the tiles' own 16, the website's 20 under the card.
+                    Modifier.padding(bottom = 4.dp),
+                )
+            }
+            TripTiles(trip, isDiscounted, onDiscounted)
+        }
         Column(
             Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

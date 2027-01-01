@@ -35,6 +35,10 @@ public object PublishedMapAddresses {
     public fun offlineMapFileUrl(file: String): String =
         "$TILES/offline/v1/${file.encodeURLPathPart()}"
 
+    /** One signboard's picture, by the file name a direction gives it. */
+    public fun signboardUrl(name: String): String =
+        "$SITE/data/signboards/${name.encodeURLPathPart()}"
+
     /** A basemap style, which names its own tiles, sprite and glyphs. */
     public fun styleUrl(style: BasemapStyle): String = "$TILES/styles/${style.fileName}"
 }
