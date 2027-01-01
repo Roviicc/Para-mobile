@@ -1,6 +1,7 @@
 package ph.para.app
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,12 +130,16 @@ private fun AskedOnStart(
     published: PublishedMapViewModel,
     priced: FaresViewModel,
 ) {
+    val activity = LocalActivity.current
     LifecycleStartEffect(published, priced) {
         published.refresh()
         priced.refresh()
         onStopOrDispose {
-            published.leave()
-            priced.leave()
+            // A phone that is only being turned has not been put away.
+            if (activity?.isChangingConfigurations != true) {
+                published.leave()
+                priced.leave()
+            }
         }
     }
 }
