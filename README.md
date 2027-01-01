@@ -2,7 +2,7 @@
 
 [Para](https://para.ph)'s commuter apps for the phone: ground-truthed jeepney routes for Metro Manila, on a map. Android comes first, in Jetpack Compose. The iPhone app follows, in SwiftUI. Both use one shared core in Kotlin Multiplatform.
 
-The website, the studio where routes are drawn, and the nightly publish live in [ParaOrg/Para](https://github.com/ParaOrg/Para). The apps read only the published map and the tiles, from `para.ph` and `tiles.para.ph`. Once a day they send Para a few anonymous numbers about how the app was used, such as how many trips were looked up, and never a location, a route, a place or a typed word ([Para's ADR 0024](https://github.com/ParaOrg/Para/blob/staging/docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). A commuter's location stays on the phone. [ADR 0001](docs/adr/0001-the-apps-are-native-on-a-shared-kotlin-core.md) says why the apps are built this way.
+The website, the studio where routes are drawn, and the nightly publish live in [ParaOrg/Para](https://github.com/ParaOrg/Para). The apps read only the published map and the tiles, from `para.ph` and `tiles.para.ph`. Once a day they send Para a few anonymous numbers about how the app was used, such as how many trips were looked up, and never a location, a route, a place or a typed word. A switch in its settings turns that off ([Para's ADR 0024](https://github.com/ParaOrg/Para/blob/staging/docs/adr/0024-apps-and-pages-send-anonymous-daily-usage-counts.md)). A commuter's location stays on the phone. [ADR 0001](docs/adr/0001-the-apps-are-native-on-a-shared-kotlin-core.md) says why the apps are built this way.
 
 ## Where things are
 
