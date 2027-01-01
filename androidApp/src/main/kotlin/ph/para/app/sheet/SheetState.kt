@@ -43,6 +43,13 @@ internal class SheetState(
     private var heights by mutableStateOf(SheetHeights(0f, 0f))
     private var glide: Job? = null
 
+    /** Where a sheet let go is on its way to, until the screen is told. */
+    private var owed: SheetRest? = null
+
+    /** A finger came down on it mid-throw, and nothing has moved it on since. */
+    var isCaught = false
+        private set
+
     /** Carried on by a throw. A finger that comes down on it then stops it. */
     var isCoasting = false
         private set
@@ -68,22 +75,29 @@ internal class SheetState(
         if (shown == UNMEASURED) shown = restingDp
     }
 
-    /** Glides to its rest, where it does not stand there yet. */
-    suspend fun settle() {
-        if (shown != restingDp) glideTo(restingDp)
-    }
-
     /** Stands where another sheet stood, to glide from there once it is measured. */
     fun comeFrom(shownDp: Float) {
         hold()
         shown = shownDp
     }
 
-    /** Stops it where it is. */
+    /** A finger stops it where it is. */
+    fun catch() {
+        hold()
+        isCaught = true
+    }
+
+    /** Stops it where it is, and says where it was going until something else is said. */
     fun hold() {
+        payOwed()
         glide?.cancel()
         glide = null
         isCoasting = false
+    }
+
+    private fun payOwed() {
+        owed?.let { rest = it }
+        owed = null
     }
 
     /** Follows a finger up by so many dp, or down. Returns how far it went before its end. */
@@ -102,14 +116,15 @@ internal class SheetState(
             } else {
                 landingAfter(shown, release, mapDp, heights)
             }
+        hold()
+        owed = landing.rest
         val hasArrived =
             try {
                 glideTo(landing.rest.shownDp(mapDp, heights), landing.coast) { frame ->
-                    if (frame == FRAMES_BEFORE_REST) rest = landing.rest
+                    if (frame == FRAMES_BEFORE_REST) payOwed()
                 }
             } finally {
-                // Caught sooner, it is still where it was going until the finger lets go again.
-                rest = landing.rest
+                payOwed()
             }
         return if (hasArrived) landing.speedLeft else 0f
     }
@@ -117,6 +132,7 @@ internal class SheetState(
     suspend fun step() = goTo(stepFrom(rest, mapDp, heights, hasTwoRests))
 
     suspend fun goTo(rest: SheetRest) {
+        hold()
         this.rest = rest
         glideTo(restingDp)
     }
@@ -128,7 +144,9 @@ internal class SheetState(
         onFrame: (Int) -> Unit = {},
     ): Boolean =
         coroutineScope {
-            hold()
+            glide?.cancel()
+            isCaught = false
+            if (shown == toDp) return@coroutineScope true
             isCoasting = coast != null
             val spec =
                 tween<Float>(
@@ -138,11 +156,15 @@ internal class SheetState(
             var frame = 0
             val own =
                 launch(start = CoroutineStart.UNDISPATCHED) {
-                    animate(shown, toDp, animationSpec = spec) { value, _ ->
-                        shown = value
-                        onFrame(++frame)
+                    try {
+                        animate(shown, toDp, animationSpec = spec) { value, _ ->
+                            shown = value
+                            onFrame(++frame)
+                        }
+                    } finally {
+                        // Another glide that took over says for itself.
+                        if (glide == null || glide == coroutineContext[Job]) isCoasting = false
                     }
-                    isCoasting = false
                 }
             glide = own
             own.join()

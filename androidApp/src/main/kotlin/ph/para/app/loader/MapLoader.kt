@@ -34,6 +34,7 @@ import ph.para.app.design.ParaMotion
 import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
 import ph.para.app.design.textStyle
+import ph.para.app.map.MapRoom
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,22 +42,33 @@ import kotlin.time.Duration.Companion.seconds
 private val JEEPNEY_AFTER = 500.milliseconds
 private val SLOW_AFTER = 8.seconds
 
+private const val FAINTEST = 0.01f
+
 /**
  * The website's loader, over the map until it is drawn: its words at once, and its jeepney once the
  * wait is long enough to see it.
+ *
+ * @param room what is covered, so that it stands in the middle of the rest.
  */
 @Composable
 internal fun MapLoader(
     isLoading: Boolean,
+    room: MapRoom,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
-        visible = isLoading,
-        modifier = modifier,
-        enter = EnterTransition.None,
-        exit = fadeOut(tween(ParaMotion.BASE_MS, easing = CssEasings.easeIn)),
+    Box(
+        modifier
+            .fillMaxSize()
+            .padding(start = room.left, top = room.top, bottom = room.bottom)
+            // Here before there are words, or TalkBack would not read them as they come.
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AnimatedVisibility(
+            visible = isLoading,
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(ParaMotion.BASE_MS, easing = CssEasings.easeIn)),
+        ) {
             Column(
                 Modifier.widthIn(max = 320.dp).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -92,9 +104,8 @@ private fun Words() {
     }
     ParaText(
         stringResource(if (isSlow) R.string.map_loading_slow else R.string.map_loading),
-        Modifier
-            .graphicsLayer { alpha = come.value }
-            .semantics { liveRegion = LiveRegionMode.Polite },
+        // Never quite out of sight, or TalkBack would pass over them as they change.
+        Modifier.graphicsLayer { alpha = come.value.coerceAtLeast(FAINTEST) },
         textStyle(ParaTextSizes.sm, color = ParaColors.textSecondary)
             .copy(textAlign = TextAlign.Center),
     )
