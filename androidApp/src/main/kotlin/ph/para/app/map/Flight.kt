@@ -7,6 +7,7 @@ import kotlin.math.asinh
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.tan
@@ -25,13 +26,25 @@ private const val LEAST_APART_DP = 1e-3
 /** Android's MapLibre wants to be told at least this. */
 private const val LEAST_MS = 1
 
+/** The longest a flight takes, as on the website (flight.ts). A farther one goes the same way, faster. */
+private const val FLIGHT_LIMIT_MS = 2000
+
+/** How long a flight takes: its own time, and no longer than the limit. See [freeFlightMs]. */
+internal fun flightMs(
+    from: LngLat,
+    fromZoom: Double,
+    to: LngLat,
+    toZoom: Double,
+    screenDp: Double,
+): Int = min(FLIGHT_LIMIT_MS, freeFlightMs(from, fromZoom, to, toZoom, screenDp))
+
 /**
- * How long a flight takes, as MapLibre works it out on the web by van Wijk's optimal path. On
+ * How long a flight left to itself takes, as MapLibre works it out on the web by van Wijk's optimal path. On
  * Android it has to be told.
  *
  * @param screenDp the longer side of the map.
  */
-internal fun flightMs(
+internal fun freeFlightMs(
     from: LngLat,
     fromZoom: Double,
     to: LngLat,

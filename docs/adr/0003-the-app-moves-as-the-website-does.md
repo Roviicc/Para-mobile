@@ -18,6 +18,7 @@ The website's animations are the design for the app's: the same times and curves
 - **Nothing is pulled to refresh.** Pulling a list down at its top lowers its sheet, and the app asks for a newer map each time it comes to the front.
 - **The question before the offline map is removed** fades in. Cancel comes first and Remove stands at the far end, and neither answers a double tap's second tap.
 - **A route opened from the routes near** takes the map to the walk to it and the first 600 m of its way, as on the website, and back once no card is open. Any other way of opening a route leaves the map where it was. The website also draws the walk, which the app doesn't yet.
+- **The camera's curve** is MapLibre Android's own, which starts and lands a little otherwise than the one on the web and can't be chosen for a flight. The times and the path are the website's, with its limit of 2 seconds on a flight.
 - **The loader** stands in the middle of the part of the map in sight. The website's stands in the middle of the screen, where the app's first cards would cover it.
 
 ## What follows
