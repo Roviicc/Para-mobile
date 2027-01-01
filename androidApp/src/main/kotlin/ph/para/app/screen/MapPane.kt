@@ -59,7 +59,7 @@ internal fun MapPane(
     trip: OpenTrip?,
     framing: Framing,
     onTap: (List<Direction>) -> Unit,
-    onDrawn: () -> Unit,
+    onAllDrawn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val basemap by streets.state.collectAsStateWithLifecycle()
@@ -111,7 +111,7 @@ internal fun MapPane(
                 onTap(map?.directions.orEmpty().filter { it.id in ids })
             }
         },
-        onDrawn = onDrawn,
+        onAllDrawn = onAllDrawn,
         modifier = modifier,
     )
 }
