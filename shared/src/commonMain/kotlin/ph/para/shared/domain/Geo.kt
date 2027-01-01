@@ -35,7 +35,7 @@ internal fun between(
 ): LngLat = LngLat(a.lng + (b.lng - a.lng) * part, a.lat + (b.lat - a.lat) * part)
 
 /** The point of segment a-b nearest `p`, on a flat patch around `a`. Fine at a street's scale. */
-internal fun nearestOnSegment(
+public fun nearestOnSegment(
     p: LngLat,
     a: LngLat,
     b: LngLat,

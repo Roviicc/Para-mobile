@@ -27,6 +27,9 @@ class GazeTest {
         val far = listOf(LngLat(121.5, 14.9), LngLat(121.4, 14.8))
         val near = listOf(LngLat(121.3, 14.7), LngLat(121.01, 14.61))
         assertEquals(LngLat(121.01, 14.61), nearestOn(listOf(far, near), here))
+        val beside = listOf(LngLat(120.9, 14.61), LngLat(121.1, 14.61))
+        val across = assertNotNull(nearestOn(listOf(beside), here))
+        assertEquals(121.0, across.lng, absoluteTolerance = 0.0001)
         assertNull(nearestOn(emptyList(), here))
     }
 }

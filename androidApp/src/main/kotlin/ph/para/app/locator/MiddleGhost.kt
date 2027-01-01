@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,42 +43,25 @@ private const val MOVING_ALPHA = 0.5f
  * moved the map: a ghost that flies out of their dot, and home into it (soul-flight.ts). TalkBack is
  * told by the cards, which say they are from the middle.
  *
- * @param isAway the routes near are worked out from the middle. It flies out as that turns true,
- *   and home as it turns false.
+ * @param flight the one it is to make, out of the dot or home. Null while it rests in its place.
  * @param isMapMoving it is paler meanwhile.
- * @param middle where its place is, in pixels.
+ * @param sight what of the map is not covered, in pixels. Its place is the middle.
  * @param dotAt where the dot is, in pixels. Null with none, and then nothing flies.
- * @param onHome it is in the dot again.
+ * @param onLanded the flight is over, or there was none to make.
  */
 @Composable
 internal fun MiddleGhost(
-    isAway: Boolean,
+    flight: SoulFlight?,
     isMapMoving: Boolean,
-    middle: () -> Offset?,
+    sight: () -> Rect?,
     dotAt: () -> Offset?,
-    onHome: () -> Unit,
+    onLanded: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isStill = LocalIsStill.current
     val ms by rememberRunningMs(isRunning = !isStill)
     val shape = remember { PathParser().parsePathString(SHAPE).toPath() }
-    val currentOnHome by rememberUpdatedState(onHome)
-    var pose by remember { mutableStateOf<SoulPose?>(null) }
-    LaunchedEffect(isAway) {
-        val flight = if (isAway) SoulFlight.Out else SoulFlight.Home
-        val from = pose
-        if (!isStill && dotAt() != null) {
-            var dot = Offset.Zero
-            val spec = tween<Float>(SOUL_FLIGHT_MS, easing = LinearEasing)
-            animate(0f, 1f, animationSpec = spec) { share, _ ->
-                val (at, place) = dotAt() to middle()
-                if (at != null && place != null) dot = at - place
-                pose = flight.poseAt(share, dot, from)
-            }
-        }
-        pose = null
-        if (!isAway) currentOnHome()
-    }
+    val pose = rememberPose(flight, sight, dotAt, onLanded)
     val alpha by animateFloatAsState(
         targetValue = if (isMapMoving) MOVING_ALPHA else 1f,
         animationSpec = tween(ParaMotion.BASE_MS, easing = ParaMotion.move),
@@ -85,8 +69,8 @@ internal fun MiddleGhost(
     )
     Canvas(
         modifier.size(ACROSS).graphicsLayer {
-            val place = middle()
-            val now = pose ?: SoulPose.Rest
+            val place = sight()?.center
+            val now = pose() ?: SoulPose.Rest
             this.alpha = if (place == null) 0f else 1f
             val at = (place ?: Offset.Zero) + now.offset
             translationX = at.x - size.width / 2
@@ -105,4 +89,49 @@ internal fun MiddleGhost(
             )
         }
     }
+}
+
+/** Where it is on its flight, and null in its place. */
+@Composable
+private fun rememberPose(
+    flight: SoulFlight?,
+    sight: () -> Rect?,
+    dotAt: () -> Offset?,
+    onLanded: () -> Unit,
+): () -> SoulPose? {
+    val isStill = LocalIsStill.current
+    val currentOnLanded by rememberUpdatedState(onLanded)
+    val currentDotAt by rememberUpdatedState(dotAt)
+
+    /** How far off its place the dot is, held on the edge of what is in sight. */
+    fun toDot(): Offset? {
+        val box = sight() ?: return null
+        val dot = currentDotAt() ?: return null
+        val x = dot.x.coerceIn(box.left, box.right)
+        return Offset(x, dot.y.coerceIn(box.top, box.bottom)) - box.center
+    }
+    // In the dot from its first frame, or it would be seen in its place before it flew there.
+    var pose by remember {
+        val dot = if (isStill) null else toDot()
+        mutableStateOf(if (dot == null) null else flight?.poseAt(0f, dot))
+    }
+    LaunchedEffect(flight) {
+        if (flight == null) {
+            pose = null
+            return@LaunchedEffect
+        }
+        val from = pose
+        var dot = toDot()
+        if (!isStill && dot != null) {
+            val spec = tween<Float>(SOUL_FLIGHT_MS, easing = LinearEasing)
+            animate(0f, 1f, animationSpec = spec) { share, _ ->
+                // Read again with each frame, as the map may move it.
+                dot = toDot() ?: dot
+                dot?.let { pose = flight.poseAt(share, it, from) }
+            }
+        }
+        if (flight == SoulFlight.Out) pose = null
+        currentOnLanded()
+    }
+    return { pose }
 }

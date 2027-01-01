@@ -73,23 +73,24 @@ internal fun ParaMap(
         onTap = onTap,
     )
     OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
+    val ghost = rememberGhostRound(contents)
     val style = rememberStyle(mapView, basemap)
     style?.let {
-        Drawn(it, contents)
+        Drawn(it, contents, isSpent = ghost.isOut)
         PoppingMarks(it, contents.markedTrip)
         FlowingChevrons(it, contents.lit, camera)
     }
     LaunchedEffect(style) { if (style != null) onDrawn() }
     MovedTo(mapView, contents, room, isFollowing)
 
-    Box(modifier) {
+    Box(modifier.tapsOnDot(camera, contents.commuter?.where?.at)) {
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
             // On the view itself, in place of the words MapLibre gives it.
             update = { it.contentDescription = description },
         )
-        OverTheMap(camera, contents, isFollowing, onPoke = camera::onPoke)
+        OverTheMap(camera, contents, ghost, isFollowing)
     }
 }
 
@@ -122,14 +123,13 @@ private fun Heard(
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) currentOnMoveByHand()
             }
-            camera.watch(map) { map.middlePxOf(currentRoom.toPixels(density)) }
+            camera.watch(map) { map.sightIn(currentRoom.toPixels(density)) }
             map.addOnMapClickListener { place ->
                 camera.onTouch()
                 val finger = map.projection.toScreenLocation(place)
                 val radiusPx = with(density) { DOT_RADIUS.toPx() }
-                if (camera.isOnDot(Offset(finger.x, finger.y), currentCommuterAt, radiusPx)) {
-                    camera.onPoke()
-                } else {
+                // The dot has taken that one already.
+                if (!camera.isOnDot(Offset(finger.x, finger.y), currentCommuterAt, radiusPx)) {
                     currentOnTap(map.routesUnder(finger, density.density))
                 }
                 true
@@ -194,6 +194,7 @@ private fun rememberStyle(
 private fun Drawn(
     style: Style,
     contents: MapContents,
+    isSpent: Boolean,
 ) {
     LaunchedEffect(style, contents.resting) {
         style.showRoutes(withContext(Dispatchers.Default) { routeFeatures(contents.resting) })
@@ -208,7 +209,6 @@ private fun Drawn(
     LaunchedEffect(style, contents.landmarks) { style.showLandmarks(contents.landmarks) }
     LaunchedEffect(style, contents.lit) { style.showLit(contents.lit) }
     LaunchedEffect(style, contents.marks) { style.showTripMarks(contents.marks) }
-    val isSpent = contents.isFromMiddle && !contents.isCardOpen
     LaunchedEffect(style, contents.commuter?.where, isSpent) {
         style.showCommuter(contents.commuter?.where, isSpent)
     }

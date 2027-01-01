@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,9 +32,10 @@ internal class CameraWatch {
     var isMovingNow by mutableStateOf(false)
         private set
 
-    /** The middle in sight in pixels, as it was when the map last rested or a finger took it. */
-    var middle by mutableStateOf<Offset?>(null)
+    /** What is not covered, in pixels, as it was when the map last rested or a finger took it. */
+    var sight by mutableStateOf<Rect?>(null)
         private set
+    private var sightNow: () -> Rect? = { null }
 
     /** How often the commuter's dot was tapped. */
     var pokes by mutableIntStateOf(0)
@@ -50,23 +52,24 @@ internal class CameraWatch {
     /** A finger on the map, whether it moves it or not. */
     val touches: Flow<Unit> = mutableTouches.asSharedFlow()
 
-    /** @param middleInSight in pixels, of what is not covered as it is asked. */
+    /** @param sightNow in pixels, what is not covered as it is asked. */
     fun watch(
         map: MapLibreMap,
-        middleInSight: () -> Offset,
+        sightNow: () -> Rect,
     ) {
         this.map = map
+        this.sightNow = sightNow
         map.addOnCameraMoveStartedListener { reason ->
             moving(true)
             if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
-                middle = middleInSight()
+                sight = sightNow()
                 onTouch()
             }
         }
         map.addOnCameraMoveListener { see(map) }
         map.addOnCameraIdleListener {
             moving(false)
-            middle = middleInSight()
+            sight = sightNow()
             see(map)
         }
         see(map)
@@ -78,6 +81,17 @@ internal class CameraWatch {
 
     fun onPoke() {
         pokes++
+    }
+
+    /** Looks again at what is not covered, which a card may have changed with the map at rest. */
+    fun look() {
+        if (!isMovingNow) sight = sightNow()
+    }
+
+    /** Whether two quick taps bring the map closer. On the dot they are two taps on it. */
+    fun takesDoubleTaps(isTaking: Boolean) {
+        map?.uiSettings?.isDoubleTapGesturesEnabled = isTaking
+        map?.uiSettings?.isQuickZoomGesturesEnabled = isTaking
     }
 
     /** Where a place on the map is on the screen, and how the dot lies there. */

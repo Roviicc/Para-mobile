@@ -1,7 +1,7 @@
 package ph.para.app.map
 
 import android.graphics.PointF
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.maplibre.android.camera.CameraPosition
@@ -106,15 +106,14 @@ internal fun MapLibreMap.camera(): MapCamera {
 
 /** The point in the middle of what is not covered. */
 internal fun MapLibreMap.middleOf(roomPx: DoubleArray): LngLat {
-    val middle = middlePxOf(roomPx)
+    val middle = sightIn(roomPx).center
     return projection
         .fromScreenLocation(PointF(middle.x, middle.y))
         .let { LngLat(lng = it.longitude, lat = it.latitude) }
 }
 
-/** The same, in pixels on the screen. */
-internal fun MapLibreMap.middlePxOf(roomPx: DoubleArray): Offset {
+/** What is not covered, in pixels. */
+internal fun MapLibreMap.sightIn(roomPx: DoubleArray): Rect {
     val (left, top, right) = roomPx.map { it.toFloat() }
-    val bottom = roomPx.last().toFloat()
-    return Offset((left + width - right) / 2, (top + height - bottom) / 2)
+    return Rect(left, top, width - right, height - roomPx.last().toFloat())
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -189,10 +190,15 @@ private fun rememberGaze(
     val at by rememberUpdatedState(commuter.where.at)
     val picked by rememberUpdatedState(pick)
     var gaze by remember { mutableStateOf<Offset?>(null) }
+    var picks by remember { mutableIntStateOf(0) }
     LaunchedEffect(pick.key) {
         if (trail.isPick(pick.key)) {
             gaze = nearestOn(picked.lines, at)?.let { gazeToward(at, it) }
+            picks++
         }
+    }
+    // Its time runs on whatever is closed meanwhile.
+    LaunchedEffect(picks) {
         delay(GAZE_MS)
         gaze = null
     }

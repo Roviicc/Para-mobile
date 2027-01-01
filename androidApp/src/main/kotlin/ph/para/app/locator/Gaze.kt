@@ -1,6 +1,7 @@
 package ph.para.app.locator
 
 import androidx.compose.ui.geometry.Offset
+import ph.para.shared.domain.nearestOnSegment
 import ph.para.shared.model.LngLat
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -32,13 +33,19 @@ internal fun gazeToward(
     return Offset((GAZE_DP * sin(way)).toFloat(), (-GAZE_DP * cos(way)).toFloat())
 }
 
-/** The corner of these lines nearest a place: where on a route to look. Null with no line. */
+/** The point of these lines nearest a place: where on a route to look. Null with no line. */
 internal fun nearestOn(
     lines: List<List<LngLat>>,
     place: LngLat,
 ): LngLat? {
     val shrink = cos(Math.toRadians(place.lat))
-    return lines.asSequence().flatten().minByOrNull {
-        hypot((it.lng - place.lng) * shrink, it.lat - place.lat)
-    }
+    val points =
+        lines.asSequence().flatMap { line ->
+            if (line.size < 2) {
+                line
+            } else {
+                line.zipWithNext { from, to -> nearestOnSegment(place, from, to) }
+            }
+        }
+    return points.minByOrNull { hypot((it.lng - place.lng) * shrink, it.lat - place.lat) }
 }

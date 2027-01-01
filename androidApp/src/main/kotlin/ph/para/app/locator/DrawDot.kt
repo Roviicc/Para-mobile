@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import ph.para.app.design.CSS_BLUR_TO_RADIUS
 import ph.para.app.design.ParaColors
+import ph.para.app.design.ParaShadows
 import kotlin.math.roundToInt
 
 /** The dot is drawn 24 across in a ring of 4, and grown to 28 with all that is on it. */
@@ -34,10 +36,6 @@ internal val DOT_RADIUS = RING * GROWN
 /** What the dot takes up, with its shadow and the room it hops in. */
 internal val DOT_ROOM = 72.dp
 
-/** The website's `--shadow-locator-dot-shadow`. */
-private const val SHADOW_BLUR = 4f
-private const val SHADOW_DOWN = 2f
-private const val SHADOW_COLOR = 0x7A011B55
 private const val PICTURE_SCALE = 3f
 
 /** Each eye's middle from the dot's, where a face looks straight out. */
@@ -64,7 +62,9 @@ internal fun dotRing(): ImageBitmap {
     canvas.scale(PICTURE_SCALE * GROWN, PICTURE_SCALE * GROWN)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     paint.color = ParaColors.surface.toArgb()
-    paint.setShadowLayer(SHADOW_BLUR, 0f, SHADOW_DOWN, SHADOW_COLOR)
+    ParaShadows.locatorDotShadow.forEach {
+        paint.setShadowLayer(it.blur * CSS_BLUR_TO_RADIUS, it.x, it.y, it.color.toArgb())
+    }
     val middle = DOT_ROOM.value / 2 / GROWN
     canvas.drawCircle(middle, middle, RING.value, paint)
     return bitmap.asImageBitmap()

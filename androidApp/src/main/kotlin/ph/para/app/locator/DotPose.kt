@@ -2,7 +2,6 @@ package ph.para.app.locator
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
 import ph.para.app.design.CssEasings
 
 /** A point of a move: at [at] of its time, from nought to one, it has these values. */
