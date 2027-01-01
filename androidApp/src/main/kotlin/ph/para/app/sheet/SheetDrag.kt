@@ -38,21 +38,23 @@ internal fun Modifier.sheetDrag(state: SheetState): Modifier {
     val fromList = remember(state, density) { SheetScroll(state, density) { isStill } }
     val drag =
         rememberDraggableState { downPx -> state.dragBy(with(density) { -downPx.toDp().value }) }
-    return pointerInput(state) {
-        caught(state) {
-            scope.launch {
-                // Time for a drag that this finger made to let the sheet go itself.
-                withFrameNanos {}
-                if (state.isCaught) state.letGo(Release(velocity = 0f, isStill))
+    return watchedBy(fromList.finger)
+        .pointerInput(state) {
+            caught(state) {
+                scope.launch {
+                    // Time for a drag that this finger made to let the sheet go itself.
+                    withFrameNanos {}
+                    if (state.isCaught) state.letGo(Release(velocity = 0f, isStill))
+                }
             }
-        }
-    }.nestedScroll(fromList).draggable(
-        state = drag,
-        orientation = Orientation.Vertical,
-        onDragStopped = { velocityPx ->
-            state.letGo(Release(density.upwards(velocityPx), isStill))
-        },
-    )
+        }.nestedScroll(fromList)
+        .draggable(
+            state = drag,
+            orientation = Orientation.Vertical,
+            onDragStopped = { velocityPx ->
+                state.letGo(Release(density.upwards(velocityPx), isStill))
+            },
+        )
 }
 
 /**
@@ -88,13 +90,14 @@ private class SheetScroll(
     private val density: Density,
     private val isStill: () -> Boolean,
 ) : NestedScrollConnection {
+    val finger = FingerDown()
     private var isMoved = false
 
     override fun onPreScroll(
         available: Offset,
         source: NestedScrollSource,
     ): Offset =
-        if (source == NestedScrollSource.UserInput && available.y < 0 && !state.isFull) {
+        if (isFinger(source) && available.y < 0 && !state.isFull) {
             move(available)
         } else {
             Offset.Zero
@@ -105,11 +108,14 @@ private class SheetScroll(
         available: Offset,
         source: NestedScrollSource,
     ): Offset =
-        if (source == NestedScrollSource.UserInput && available.y > 0) {
+        if (isFinger(source) && available.y > 0) {
             move(available)
         } else {
             Offset.Zero
         }
+
+    private fun isFinger(source: NestedScrollSource): Boolean =
+        finger.isDown && source == NestedScrollSource.UserInput
 
     /** A throw carries the sheet, and past the top the list goes on with what is left of it. */
     override suspend fun onPreFling(available: Velocity): Velocity {
