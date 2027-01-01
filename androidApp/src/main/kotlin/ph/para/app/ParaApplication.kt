@@ -8,6 +8,9 @@ import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import ph.para.app.signboard.signboardImageLoader
+import ph.para.app.usage.usageModule
+import ph.para.shared.data.UsageCounter
+import ph.para.shared.model.UsageEvent
 
 class ParaApplication :
     Application(),
@@ -16,10 +19,12 @@ class ParaApplication :
         super.onCreate()
         startKoin {
             androidContext(this@ParaApplication)
-            modules(appModule)
+            modules(appModule, usageModule)
         }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
-        signboardImageLoader(context, client = get())
+        signboardImageLoader(context, client = get()) {
+            get<UsageCounter>().count(UsageEvent.Refused)
+        }
 }
