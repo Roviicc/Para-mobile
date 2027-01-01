@@ -10,7 +10,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-private const val UNFINISHED = "unfinished"
+/** The name of a copy still being written. */
+internal const val UNFINISHED = "unfinished"
 
 /**
  * Keeps each published file in a folder on the phone, under a name made from its address.
@@ -48,17 +49,22 @@ public class FolderMapFileStore(
             writing.withLock {
                 Files.createDirectories(folder.toPath())
                 val unfinished = File(folder, UNFINISHED)
-                unfinished.outputStream().use { stream ->
-                    stream.write("${file.etag.orEmpty()}\n${file.text}".toByteArray())
-                    // On the disk before it takes the old copy's name, or a phone that loses power
-                    // could be left with the name and no text.
-                    stream.fd.sync()
+                try {
+                    unfinished.outputStream().use { stream ->
+                        stream.write("${file.etag.orEmpty()}\n${file.text}".toByteArray())
+                        // On the disk before it takes the old copy's name, or a phone that loses
+                        // power could be left with the name and no text.
+                        stream.fd.sync()
+                    }
+                    Files.move(
+                        unfinished.toPath(),
+                        fileFor(url).toPath(),
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } finally {
+                    // Still there only when the write failed, perhaps for want of the room it takes.
+                    unfinished.delete()
                 }
-                Files.move(
-                    unfinished.toPath(),
-                    fileFor(url).toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
             }
         }
     }

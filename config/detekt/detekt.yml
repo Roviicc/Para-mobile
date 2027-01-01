@@ -1,4 +1,9 @@
 # Added to detekt's own defaults. ktlint owns formatting, detekt owns the rest.
+complexity:
+  TooManyFunctions:
+    # detekt's own list of test folders, which doesn't know androidHostTest.
+    excludes: ['**/*Test/**', '**/test/**']
+
 naming:
   FunctionNaming:
     # A composable is a noun in PascalCase, by Compose's own convention.
@@ -11,6 +16,8 @@ style:
     # A TODO that says what is missing and why is allowed (CLAUDE.md, Comments).
     active: false
   MagicNumber:
+    # detekt's own list of test folders, which doesn't know androidHostTest.
+    excludes: ['**/*Test/**', '**/test/**']
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
   ReturnCount:
