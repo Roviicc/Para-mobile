@@ -18,14 +18,15 @@ internal const val HANDLE_ROOM_DP = HANDLE_DP - TOP_GAP_DP
 /**
  * How near the screen's top a sheet stands: nought until its handle begins to fade, and one there.
  *
- * @param topDp how far its top is below the screen's.
+ * @param topDp how far its top is below the screen's. Null for one that never comes up to that.
  * @param isStill asked for no animations: it is at the top or it is not.
  */
 internal fun nearTop(
-    topDp: Float,
+    topDp: Float?,
     isStill: Boolean,
 ): Float =
     when {
+        topDp == null -> 0f
         topDp <= THERE_DP -> 1f
         isStill -> 0f
         else -> (1 - topDp / FADES_OVER_DP).coerceAtLeast(0f)

@@ -46,7 +46,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -144,21 +146,22 @@ private fun Sheet(
         val isMeasured = !isFitted || contentDp != null
         // Before it is drawn, or it would be out of sight for its first frame.
         DisposableEffect(state, room, above, contentDp, isFitted) {
-            if (isMeasured) state.measure(room.value, contentDp.takeIf { isFitted }, above.value)
+            if (isMeasured) {
+                val aboveDp = statusBar.value.takeIf { goesToTheTop }
+                state.measure(room.value, contentDp.takeIf { isFitted }, aboveDp)
+            }
             onDispose {}
         }
         LaunchedEffect(state, room, above, contentDp, isFitted) {
             if (isMeasured) state.goTo()
         }
-        // A short card never comes to the top, and keeps its handle.
-        val isAsTallAsTheMap = !isFitted || (contentDp ?: 0f) >= room.value
-        val near = rememberNearTop(state, screen.takeIf { goesToTheTop && isAsTallAsTheMap })
+        val isAsTallAsTheMap = (contentDp ?: 0f) >= room.value
+        val near = rememberNearTop(state)
         val movesUp = if (goesToTheTop) HANDLE_ROOM_DP.dp else 0.dp
         Box(
             card
-                .offset {
-                    IntOffset(x = 0, y = (screen - state.shownDp.dp).roundToPx())
-                }.fillMaxWidth()
+                .offset { IntOffset(x = 0, y = (screen - state.shownDp.dp).roundToPx()) }
+                .fillMaxWidth()
                 .then(
                     when {
                         !isFitted -> Modifier.height(room + above)
@@ -181,33 +184,40 @@ private fun Sheet(
                     ).onSizeChanged { contentDp = with(density) { it.height.toDp().value } },
             ) {
                 Spacer(Modifier.height(HANDLE_DP.dp))
-                val hidden by remember(state) { derivedStateOf { state.hiddenDp } }
                 val bottom = insets.calculateBottomPadding()
-                // At the top, what it is taller by and has moved down comes to the status bar's height.
-                val listEnd = bottom + if (isFitted) 0.dp else hidden.dp + above
+                val listEnd = bottom + if (isFitted) 0.dp else roomBelow(state, above, movesUp)
                 val atMost = room - HANDLE_DP.dp + movesUp
                 body(CardRoom(listEnd = PaddingValues(bottom = listEnd), atMost = atMost))
             }
-            Grabber(state, alpha = { 1 - near() })
+            Grabber(state, near)
         }
     }
 }
 
 /**
- * How near the screen's top the sheet stands, read as it is drawn.
+ * How much of what the sheet holds is below the screen once it rests, for its list to end clear of.
  *
- * @param screen how tall that is. Null for a sheet that never comes to its top.
+ * @param above how much higher than the map the sheet goes.
+ * @param movesUp how much taller than the sheet what it holds is.
  */
 @Composable
-private fun rememberNearTop(
+private fun roomBelow(
     state: SheetState,
-    screen: Dp?,
-): () -> Float {
+    above: Dp,
+    movesUp: Dp,
+): Dp {
+    val hidden by remember(state) { derivedStateOf { state.hiddenDp } }
+    val isFull by remember(state) { derivedStateOf { state.isFull } }
+    // At the top, what it is taller by and has moved down comes to the status bar's height.
+    return hidden.dp + if (isFull) above else maxOf(above, movesUp)
+}
+
+/** How near the screen's top the sheet stands, for whoever reads it as it is drawn. */
+@Composable
+internal fun rememberNearTop(state: SheetState): () -> Float {
     val isStill = LocalIsStill.current
-    val near by remember(state, screen, isStill) {
-        derivedStateOf { screen?.let { nearTop(it.value - state.shownDp, isStill) } ?: 0f }
-    }
-    return { near }
+    val near by remember(state, isStill) { derivedStateOf { nearTop(state.topDp, isStill) } }
+    return remember(state, isStill) { { near } }
 }
 
 /** As tall as the sheet and so much more, which reaches below the screen. Null for its own height. */
@@ -236,30 +246,43 @@ private fun SheetSurface(
 
 /**
  * Raises and lowers the sheet with a tap, for whoever doesn't drag it. At the screen's top its bar is
- * not drawn, and TalkBack still finds it there.
+ * not drawn and takes no finger, and TalkBack still finds it there.
  */
 @Composable
 private fun Grabber(
     state: SheetState,
-    alpha: () -> Float,
+    near: () -> Float,
 ) {
     val scope = rememberCoroutineScope()
     val presses = remember { MutableInteractionSource() }
     val raises = state.rest != SheetRest.Full
     val name = stringResource(if (raises) R.string.sheet_raise else R.string.sheet_lower)
+    val isGone by remember(near) { derivedStateOf { near() == 1f } }
+    val step = { scope.launch { state.step() } }
+    val press =
+        if (isGone) {
+            Modifier.semantics {
+                role = Role.Button
+                onClick {
+                    step()
+                    true
+                }
+            }
+        } else {
+            Modifier.clickable(presses, indication = null, role = Role.Button) { step() }
+        }
     Box(
         Modifier
             .fillMaxWidth()
             .height(HANDLE_DP.dp)
-            .clickable(presses, indication = null, role = Role.Button) {
-                scope.launch { state.step() }
-            }.semantics { contentDescription = name },
+            .then(press)
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .offset(y = (-1).dp)
-                .graphicsLayer { this.alpha = alpha() }
+                .graphicsLayer { alpha = 1 - near() }
                 .size(width = 36.dp, height = 5.dp)
                 .background(ParaColors.strokeSecondary, RoundedCornerShape(percent = 50)),
         )

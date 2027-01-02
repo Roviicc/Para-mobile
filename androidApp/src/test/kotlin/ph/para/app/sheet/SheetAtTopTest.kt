@@ -8,25 +8,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +45,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val STATUS_BAR = 24
+private const val ROWS = 30
 private val MAP = Color.Green
 
 /** A sheet at the screen's top, and on its way there. A pixel is a dp here. */
@@ -50,6 +58,7 @@ class SheetAtTopTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val state = SheetState(SheetRest.Full)
+    private val list = LazyListState()
     private val screen get() =
         rule
             .onRoot()
@@ -61,6 +70,7 @@ class SheetAtTopTest {
         goesToTheTop: Boolean = true,
         fittedDp: Int? = null,
         isStill: Boolean = false,
+        statusBar: Int = STATUS_BAR,
     ) {
         rule.runOnUiThread {
             WindowCompat.setDecorFitsSystemWindows(rule.activity.window, false)
@@ -72,11 +82,18 @@ class SheetAtTopTest {
                         title = "Routes",
                         isDocked = false,
                         state = state,
+                        list = list,
                         isFitted = fittedDp != null,
                         goesToTheTop = goesToTheTop,
                     ) { room ->
                         Box(Modifier.fillMaxWidth().height(40.dp).testTag("field"))
-                        if (fittedDp != null) {
+                        if (fittedDp == null) {
+                            LazyColumn(Modifier.testTag("rows"), list, room.listEnd) {
+                                items(ROWS) {
+                                    Box(Modifier.fillMaxWidth().height(60.dp).testTag("row $it"))
+                                }
+                            }
+                        } else {
                             Column(Modifier.verticalScroll(ScrollState(0))) {
                                 Box(Modifier.height(minOf(fittedDp.dp, room.atMost - 40.dp)))
                             }
@@ -88,7 +105,7 @@ class SheetAtTopTest {
         val bars =
             WindowInsetsCompat
                 .Builder()
-                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, STATUS_BAR, 0, 0))
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, statusBar, 0, 0))
                 .build()
         rule.runOnUiThread {
             ViewCompat.dispatchApplyWindowInsets(rule.activity.window.decorView, bars)
@@ -188,4 +205,58 @@ class SheetAtTopTest {
         rule.waitForIdle()
         assertEquals(SheetRest.Low, state.rest)
     }
+
+    @Test
+    fun aFingerWhereTheHandleWasDoesNotLowerIt() {
+        // As in the lower half of a split screen, where the field comes right up to it.
+        show(statusBar = 0)
+        assertEquals(12f, field.top)
+        rule.onRoot().performTouchInput { click(Offset(centerX, 14f)) }
+        rule.waitForIdle()
+        assertEquals(SheetRest.Full, state.rest)
+        pullDownBy(100f)
+        rule.onRoot().performTouchInput { click(Offset(centerX, 110f)) }
+        rule.waitForIdle()
+        assertTrue(state.rest != SheetRest.Full || state.isFull)
+    }
+
+    /** @param spareDp how much room may be left under it. */
+    private fun assertTheLastRowEndsOnTheScreen(spareDp: Int = 0) {
+        rule.runOnIdle { runBlocking { list.scrollToItem(ROWS - 1) } }
+        rule.waitForIdle()
+        val last = rule.onNodeWithTag("row ${ROWS - 1}").fetchSemanticsNode()
+        val end = last.positionInRoot.y + last.size.height
+        assertTrue(end in screen - spareDp - 1..screen + 1, "$end of $screen")
+    }
+
+    @Test
+    fun theLastRowEndsOnTheScreenAtTheTopAndBelowIt() {
+        show(statusBar = 47)
+        assertEquals(47 + 12f, field.top)
+        assertTheLastRowEndsOnTheScreen()
+        rule.runOnIdle { runBlocking(Still) { state.goTo(SheetRest.Share(0.5f)) } }
+        // It keeps the room that it has at the top, so that a throw there knows how far it is.
+        assertTheLastRowEndsOnTheScreen(spareDp = 47)
+    }
+
+    @Test
+    fun theLastRowEndsOnTheScreenWithNoStatusBarToo() {
+        show(statusBar = 0)
+        assertTheLastRowEndsOnTheScreen()
+        rule.runOnIdle { runBlocking(Still) { state.goTo(SheetRest.Share(0.5f)) } }
+        assertTheLastRowEndsOnTheScreen()
+    }
+
+    /** As a trip opened over a list at the top. */
+    @Test
+    fun oneThatComesFromHigherThanItGoesStartsAtItsOwnFullHeight() {
+        state.comeFrom(shownDp = 10_000f)
+        show(goesToTheTop = false)
+        assertEquals(screen - STATUS_BAR, state.shownDp)
+    }
+}
+
+/** A glide outside the screen's own clock, which is there at once. */
+private object Still : MonotonicFrameClock {
+    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(System.nanoTime())
 }

@@ -7,12 +7,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import ph.para.app.R
 import ph.para.app.design.ParaText
 import ph.para.app.design.ParaTextSizes
@@ -23,6 +25,7 @@ import ph.para.app.search.SearchField
 import ph.para.app.search.SearchResults
 import ph.para.app.search.SearchViewModel
 import ph.para.app.sheet.CardSheet
+import ph.para.app.sheet.SheetRest
 import ph.para.app.sheet.SheetState
 import ph.para.app.shell.Destination
 import ph.para.app.shell.ShellViewModel
@@ -48,8 +51,13 @@ internal fun SearchCard(
         if (results.typed != shownFor) listState.scrollToItem(0)
         shownFor = results.typed
     }
+    val scope = rememberCoroutineScope()
+    val raise = {
+        scope.launch { sheet.goTo(SheetRest.Full) }
+        Unit
+    }
     CardSheet(stringResource(R.string.search), isDocked, sheet, list = listState) { room ->
-        SearchField(typed, search::type, search::close, fieldRoom(isDocked))
+        SearchField(typed, search::type, onTap = raise, search::close, fieldRoom(isDocked))
         SearchResults(
             results = if (typed.isBlank()) Results() else results,
             isCurrent = results.typed == typed,
