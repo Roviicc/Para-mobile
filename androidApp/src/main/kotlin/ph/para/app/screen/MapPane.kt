@@ -31,8 +31,11 @@ import ph.para.app.map.litRoute
 import ph.para.app.near.NearViewModel
 import ph.para.app.published.MapState
 import ph.para.app.published.TodaysFares
+import ph.para.app.shell.Destination
 import ph.para.app.trip.OpenTrip
 import ph.para.app.trip.tripMarks
+import ph.para.app.walk.WalkViewModel
+import ph.para.app.walk.Walking
 import ph.para.shared.domain.ModePick
 import ph.para.shared.domain.busiestHotspot
 import ph.para.shared.domain.compassWay
@@ -61,6 +64,7 @@ internal fun MapPane(
     camera: MapCameraViewModel,
     location: LocationViewModel,
     near: NearViewModel,
+    walks: WalkViewModel,
     trip: OpenTrip?,
     framing: Framing,
     onTap: (List<Direction>) -> Unit,
@@ -78,9 +82,7 @@ internal fun MapPane(
     val isStill = LocalIsStill.current
     SideEffect { location.onStillness(isStill) }
     LaunchedEffect(map, fares, picks) { near.show(map, fares, picks) }
-    LaunchedEffect(whereabouts, isFollowing) {
-        near.onCommuter(whereabouts.where()?.at, isFollowing)
-    }
+    NearCommuter(near, whereabouts, isFollowing)
     FramePlace(opened, framing)
     val goal = goalOf(opened, framing, camera, location)
     LaunchedEffect(isFollowing) { if (isFollowing) framing.leave() }
@@ -97,6 +99,7 @@ internal fun MapPane(
                 .withCommuter(location, near, opened),
         room = room,
         sheet = sheet,
+        walking = walkingTo(opened, map, walks, camera),
         following = follow,
         heading = { heading.value },
         goal = goal,
@@ -126,6 +129,34 @@ internal fun MapPane(
         modifier = modifier,
     )
     Loading(state, basemap, camera, room)
+}
+
+/** The routes near are those near the commuter, while the map is on them. */
+@Composable
+private fun NearCommuter(
+    near: NearViewModel,
+    whereabouts: LocationState,
+    isFollowing: Boolean,
+) {
+    LaunchedEffect(whereabouts, isFollowing) {
+        near.onCommuter(whereabouts.where()?.at, isFollowing)
+    }
+}
+
+/** The walk to what is open, if that is a route from the routes near. */
+@Composable
+private fun walkingTo(
+    opened: Opened,
+    map: PublishedMap?,
+    walks: WalkViewModel,
+    camera: MapCameraViewModel,
+): Walking {
+    val walk by walks.walk.collectAsStateWithLifecycle()
+    val isOnItsWay by camera.isOnItsWay.collectAsStateWithLifecycle()
+    LaunchedEffect(opened.destination, opened.direction, map) {
+        walks.show(isTrip = opened.destination is Destination.Route, opened.direction, map)
+    }
+    return Walking(walk, isOnItsWay, walks::onStreets)
 }
 
 @Composable

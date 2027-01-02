@@ -76,6 +76,19 @@ class MapCameraViewModelTest {
             assertNull(viewModel.goal.value)
         }
 
+    /** What is in sight says nothing of the walk's streets before the map has set out for them. */
+    @Test
+    fun theMapIsOnItsWayFromTheTapUntilItSetsOut() =
+        test { viewModel ->
+            assertFalse(viewModel.isOnItsWay.value)
+            viewModel.openNear(near(isFromMiddle = false), way, listOf(board))
+            assertTrue(viewModel.isOnItsWay.value)
+            runCurrent()
+            assertTrue(viewModel.isOnItsWay.value)
+            viewModel.setOut()
+            assertFalse(viewModel.isOnItsWay.value)
+        }
+
     private fun MapCameraViewModel.setOut() = goal.value?.let(::onSetOut)
 
     /** Back where the list was measured from, as close as the map was. */

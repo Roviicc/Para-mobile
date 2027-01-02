@@ -22,6 +22,7 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 ### Trips
 
 - A trip card: where to ride, where to get off, and the route on the map with pins and the names of its ends.
+- The walk to a route near you, in footprints along the streets, with its time. It is worked out on the phone, also offline.
 - Hintuans with their names.
 - Fares from Para's fares file: jeepneys and the EDSA Carousel by distance; LRT-1, LRT-2 and MRT-3 by station. The ferry is free. Other rides have no fare yet.
 - Signboard pictures.

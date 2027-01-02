@@ -22,7 +22,7 @@ import ph.para.shared.model.RailLine
 
 internal const val ROUTES = "para-routes"
 internal const val LIT = "para-lit"
-private const val LIT_CASING = "para-lit-casing"
+internal const val LIT_CASING = "para-lit-casing"
 private const val PASS = "para-pass"
 private const val CHEVRONS = "para-chevrons"
 private const val CHEVRON_LIGHT = "para-chevron-light"

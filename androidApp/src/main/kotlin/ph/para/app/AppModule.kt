@@ -28,6 +28,7 @@ import ph.para.app.published.PublishedMapViewModel
 import ph.para.app.search.SearchViewModel
 import ph.para.app.shell.ShellViewModel
 import ph.para.app.usage.countingRefusals
+import ph.para.app.walk.WalkViewModel
 import ph.para.shared.data.BasemapSource
 import ph.para.shared.data.FareSource
 import ph.para.shared.data.FolderMapFileStore
@@ -97,6 +98,7 @@ val appModule =
         viewModel { LocationViewModel(source = get(), compass = get()) }
         viewModel { MapCameraViewModel() }
         viewModel { SearchViewModel(savedState = get(), watch = get()) }
+        viewModel { WalkViewModel() }
         viewModel { NearViewModel(noneNear = get()) }
         viewModel { FilterViewModel(savedState = get()) }
         viewModel { BasemapViewModel(source = get(), offline = get(), dressing = get()) }
