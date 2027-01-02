@@ -18,9 +18,9 @@ internal fun goalOf(
     location: LocationViewModel,
 ): CameraGoal? {
     val goal by camera.goal.collectAsStateWithLifecycle()
-    val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    val follow by location.follow.collectAsStateWithLifecycle()
     LaunchedEffect(opened.isAnything) { if (!opened.isAnything) camera.closeCards() }
-    LaunchedEffect(isFollowing) { if (isFollowing) camera.onFollowing() }
+    LaunchedEffect(follow.isOnCommuter) { if (follow.isOnCommuter) camera.onFollowing() }
     LaunchedEffect(framing.asked) {
         // The map stays on what was framed when the commuter moves.
         if (framing.asked > 0) {

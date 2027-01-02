@@ -40,10 +40,10 @@ class LocationViewModel(
             .flatMapLatest(::stateWhen)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), LocationState.NotAsked)
 
-    private val mutableIsFollowing = MutableStateFlow(false)
+    private val mutableFollow = MutableStateFlow(MapFollow.Away)
 
-    /** Whether the map stays on the commuter. */
-    val isFollowing: StateFlow<Boolean> = mutableIsFollowing.asStateFlow()
+    /** Whether the map stays on the commuter, and how. */
+    val follow: StateFlow<MapFollow> = mutableFollow.asStateFlow()
 
     private val isDotInSight = MutableStateFlow(false)
 
@@ -58,8 +58,8 @@ class LocationViewModel(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val heading: StateFlow<Float?> =
-        combine(state, isFollowing, isDotInSight) { at, isFollowing, isInSight ->
-            at is LocationState.At && (isFollowing || isInSight)
+        combine(state, follow, isDotInSight) { at, follow, isInSight ->
+            at is LocationState.At && (follow.isOnCommuter || isInSight)
         }.distinctUntilChanged()
             .flatMapLatest { isShown -> if (isShown) headings() else flowOf(null) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
@@ -70,10 +70,18 @@ class LocationViewModel(
     val asks: StateFlow<Int> = mutableAsks.asStateFlow()
 
     /** The commuter asked where they are. False when they must be asked for permission first. */
-    fun locate(): Boolean {
+    fun locate(): Boolean = find(MapFollow.NorthUp)
+
+    /**
+     * They tapped the button: the map comes to them, then turns the way they face, then puts north
+     * up again. False when they must be asked for permission first.
+     */
+    fun moveOn(): Boolean = find(follow.value.afterTap(canTurn = heading.value != null))
+
+    private fun find(follow: MapFollow): Boolean {
         if (!source.isAllowed()) return false
         asked.value = Asked.Allowed
-        mutableIsFollowing.value = true
+        mutableFollow.value = follow
         mutableAsks.update { it + 1 }
         return true
     }
@@ -85,7 +93,7 @@ class LocationViewModel(
 
     /** The map goes elsewhere: moved by hand, or to a route they opened. */
     fun letGo() {
-        mutableIsFollowing.value = false
+        mutableFollow.value = MapFollow.Away
     }
 
     /** @param isInSight their dot, or the beam from it, is on the screen. */

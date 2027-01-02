@@ -6,9 +6,9 @@ import kotlinx.coroutines.flow.flow
 import kotlin.math.abs
 import kotlin.math.atan2
 
-private const val TURN_ROUND = 360f
-private const val HALF_TURN = 180f
-private const val QUARTER_TURN = 90f
+private const val TURN_ROUND = 360.0
+private const val HALF_TURN = 180.0
+private const val QUARTER_TURN = 90.0
 
 /** A phone has three directions, and so has the world: a matrix has a row for each of the world's. */
 private const val WAYS = 3
@@ -23,7 +23,12 @@ private const val STEP_DEGREES = 15f
 internal fun turnBetween(
     from: Float,
     to: Float,
-): Float = (to - from + HALF_TURN).mod(TURN_ROUND) - HALF_TURN
+): Float = turnBetween(from.toDouble(), to.toDouble()).toFloat()
+
+internal fun turnBetween(
+    from: Double,
+    to: Double,
+): Double = (to - from + HALF_TURN).mod(TURN_ROUND) - HALF_TURN
 
 /**
  * The readings that count as a turn, and the first.
@@ -57,5 +62,5 @@ internal fun headingOf(
     val turned = atan2(top.first - right.second, top.second + right.first)
     // Each step has the screen's top a quarter farther round the phone.
     val screen = rotation * QUARTER_TURN
-    return (Math.toDegrees(turned.toDouble()).toFloat() + screen).mod(TURN_ROUND)
+    return (Math.toDegrees(turned.toDouble()) + screen).mod(TURN_ROUND).toFloat()
 }

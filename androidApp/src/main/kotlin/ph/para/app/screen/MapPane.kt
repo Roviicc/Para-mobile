@@ -72,7 +72,8 @@ internal fun MapPane(
     val landmarks by streets.landmarks.collectAsStateWithLifecycle()
     val opensAt by camera.camera.collectAsStateWithLifecycle()
     val whereabouts by location.state.collectAsStateWithLifecycle()
-    val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    val follow by location.follow.collectAsStateWithLifecycle()
+    val isFollowing = follow.isOnCommuter
     val heading = location.heading.collectAsStateWithLifecycle()
     val isStill = LocalIsStill.current
     SideEffect { location.onStillness(isStill) }
@@ -96,7 +97,7 @@ internal fun MapPane(
                 .withCommuter(location, near, opened),
         room = room,
         sheet = sheet,
-        isFollowing = isFollowing,
+        following = follow,
         heading = { heading.value },
         goal = goal,
         onSetOut = camera::onSetOut,

@@ -113,7 +113,13 @@
     <!-- Where the commuter is -->
     <string name="locate_turn_on">Turn on my location</string>
     <string name="locate_show">Show where I am</string>
-    <string name="locate_on_you">The map is on where you are</string>
+    <string name="locate_turn_map">Turn the map the way I face</string>
+    <string name="locate_put_north_up">Put north up</string>
+    <string name="locate_now_and_next">%1$s. %2$s</string>
+    <string name="locate_away">Not following you</string>
+    <string name="locate_following">Following you</string>
+    <string name="locate_turning">Map turns with you</string>
+    <string name="locate_north_is_up">North is up</string>
     <string name="location_looking">Looking for where you are…</string>
     <string name="location_refused">Location is off for Para</string>
     <string name="location_refused_why">Allow it in your phone’s settings, then try again.</string>

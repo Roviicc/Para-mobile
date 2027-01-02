@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import ph.para.app.controls.MapControls
+import ph.para.app.controls.locateLook
 import ph.para.app.design.ParaMotion
 import ph.para.app.design.PillButton
 import ph.para.app.design.RoundIconButton
@@ -200,11 +201,12 @@ private fun Controls(
     onOver: (Over) -> Unit,
 ) {
     val whereabouts by location.state.collectAsStateWithLifecycle()
-    val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    val follow by location.follow.collectAsStateWithLifecycle()
+    val heading = location.heading.collectAsStateWithLifecycle()
     MapControls(
-        whereabouts,
-        isFollowing,
-        onLocate = ask.locate,
+        look = locateLook(whereabouts, follow),
+        heading = { heading.value },
+        onLocate = ask.moveOn,
         onSettings = { onOver(Over.Settings) }.takeIf { isBare },
         onFilter = { onOver(Over.Filter) }.takeIf { isBare && hasRoutes },
     )

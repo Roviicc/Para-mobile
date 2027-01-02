@@ -7,6 +7,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import ph.para.app.location.turnBetween
 import ph.para.shared.model.LngLat
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -14,32 +15,14 @@ import kotlin.math.max
 
 /** Farther out than this, 2 km to the website's scale bar, the map comes in to 200 m to it. */
 private const val FAR_ZOOM = 11.8869
-private const val STREETS_ZOOM = 15.2088
+internal const val STREETS_ZOOM = 15.2088
 
 /** How long the website takes to go to the commuter when they ask, and to follow them after that. */
 internal const val TO_COMMUTER_MS = 800
 internal const val FOLLOW_MS = 400
 
 /** How close the map is once it goes to the commuter. It comes closer only from far out. */
-internal fun MapLibreMap.zoomToCommuter(): Double =
-    cameraPosition.zoom.takeIf { it >= FAR_ZOOM } ?: STREETS_ZOOM
-
-/**
- * Moves the camera onto a point, in the middle of what is not covered.
- *
- * @param ms how long it takes. Nought is at once.
- * @param onEnd it is there, or another move has taken over.
- */
-internal fun MapLibreMap.goTo(
-    point: LngLat,
-    zoom: Double,
-    roomPx: DoubleArray,
-    ms: Int,
-    onEnd: () -> Unit,
-) {
-    val there = camera().copy(middle = point, zoom = zoom)
-    easeTo(there.toCameraPosition(roomPx), ms, onEnd)
-}
+internal fun zoomToCommuter(now: Double): Double = now.takeIf { it >= FAR_ZOOM } ?: STREETS_ZOOM
 
 internal fun MapLibreMap.easeTo(
     there: CameraPosition,
@@ -104,14 +87,20 @@ private const val THERE_PX = 1f
 /** Nearer than this, two zooms are one. */
 private const val THERE_ZOOM = 0.01
 
-/** Whether the camera has this point in the middle of what is not covered, and is as close. */
+/** Nearer than this, in degrees, the map is turned and tilted alike. */
+private const val THERE_DEGREES = 0.5
+
+/** Whether the camera is there, with its point in the middle of what is not covered. */
 internal fun MapLibreMap.isOn(
-    point: LngLat,
-    zoom: Double,
+    camera: MapCamera,
     roomPx: DoubleArray,
 ): Boolean {
-    val at = projection.toScreenLocation(LatLng(point.lat, point.lng))
+    val at = projection.toScreenLocation(LatLng(camera.middle.lat, camera.middle.lng))
     val middle = sightIn(roomPx).center
-    val isAsClose = abs(cameraPosition.zoom - zoom) < THERE_ZOOM
-    return isAsClose && hypot(at.x - middle.x, at.y - middle.y) < THERE_PX
+    val now = camera()
+    val isAsClose = abs(now.zoom - camera.zoom) < THERE_ZOOM
+    val isTurnedSo = abs(turnBetween(now.bearing, camera.bearing)) < THERE_DEGREES
+    val isTiltedSo = abs(now.tilt - camera.tilt) < THERE_DEGREES
+    val isMiddle = hypot(at.x - middle.x, at.y - middle.y) < THERE_PX
+    return isAsClose && isTurnedSo && isTiltedSo && isMiddle
 }

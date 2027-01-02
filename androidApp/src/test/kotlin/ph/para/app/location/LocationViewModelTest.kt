@@ -100,10 +100,10 @@ class LocationViewModelTest {
             phone.says.emit(LocationUpdate.At(CUBAO, accuracyM = 8f))
             runCurrent()
             assertEquals(LocationState.At(CUBAO, accuracyM = 8f), viewModel.state.value)
-            assertTrue(viewModel.isFollowing.value)
+            assertEquals(MapFollow.NorthUp, viewModel.follow.value)
 
             viewModel.letGo()
-            assertFalse(viewModel.isFollowing.value)
+            assertEquals(MapFollow.Away, viewModel.follow.value)
             assertEquals(LocationState.At(CUBAO, accuracyM = 8f), viewModel.state.value)
         }
 
@@ -189,6 +189,54 @@ class LocationViewModelTest {
             screen.cancel()
             runCurrent()
             assertFalse(compass.isRead)
+        }
+
+    @Test
+    fun eachTapMovesTheMapOnAndAFingerLetsGoOfIt() =
+        test {
+            val phone = FakePhone(hasPermission = true)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
+            show(viewModel)
+            find(phone, viewModel)
+            face(60f)
+            viewModel.letGo()
+            listOf(
+                MapFollow.NorthUp,
+                MapFollow.Facing,
+                MapFollow.NorthUp,
+                MapFollow.Facing,
+            ).forEach {
+                assertTrue(viewModel.moveOn())
+                assertEquals(it, viewModel.follow.value)
+            }
+            viewModel.letGo()
+            assertEquals(MapFollow.Away, viewModel.follow.value)
+            viewModel.moveOn()
+            assertEquals(MapFollow.NorthUp, viewModel.follow.value)
+        }
+
+    @Test
+    fun withNoHeadingATapOnlyBringsTheMapBack() =
+        test {
+            val phone = FakePhone(hasPermission = true)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
+            show(viewModel)
+            find(phone, viewModel)
+            viewModel.moveOn()
+            assertEquals(MapFollow.NorthUp, viewModel.follow.value)
+            assertEquals(2, viewModel.asks.value)
+        }
+
+    @Test
+    fun whoeverElseFindsThemNeverTurnsTheMap() =
+        test {
+            val phone = FakePhone(hasPermission = true)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
+            show(viewModel)
+            find(phone, viewModel)
+            face(60f)
+            viewModel.locate()
+            assertEquals(MapFollow.NorthUp, viewModel.follow.value)
         }
 
     @Test
