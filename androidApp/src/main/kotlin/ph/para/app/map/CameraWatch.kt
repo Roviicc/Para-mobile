@@ -126,16 +126,6 @@ internal class CameraWatch {
         )
     }
 
-    /** Whether a place, or anything drawn within [aroundPx] of it, is on the screen. */
-    fun isInSight(
-        point: LngLat,
-        aroundPx: Float,
-    ): Boolean {
-        val at = placeOf(point)?.middle ?: return false
-        val map = map ?: return false
-        return Rect(0f, 0f, map.width, map.height).inflate(aroundPx).contains(at)
-    }
-
     /** Whether a tap is on the commuter's dot. */
     fun isOnDot(
         finger: Offset,

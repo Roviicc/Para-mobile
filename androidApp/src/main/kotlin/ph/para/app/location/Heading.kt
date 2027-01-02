@@ -9,6 +9,9 @@ import kotlin.math.atan2
 private const val TURN_ROUND = 360f
 private const val HALF_TURN = 180f
 
+/** A phone has three directions, and so has the world: a matrix has a row for each of the world's. */
+private const val WAYS = 3
+
 /** A reading counts only past this from the last that did: the sensor shivers by a degree or two. */
 private const val TURN_DEGREES = 3f
 
@@ -50,7 +53,7 @@ internal fun headingOf(
     matrix: FloatArray,
     rotation: Int,
 ): Float {
-    val (right, top, out) = List(3) { way -> matrix[way] to matrix[way + NEXT_ROW] }
+    val (right, top, out) = List(WAYS) { way -> matrix[way] to matrix[way + WAYS] }
     val (east, north) =
         when (rotation) {
             Surface.ROTATION_90 -> right
@@ -61,5 +64,3 @@ internal fun headingOf(
     val way = atan2(east - out.first, north - out.second)
     return Math.toDegrees(way.toDouble()).toFloat().mod(TURN_ROUND)
 }
-
-private const val NEXT_ROW = 3

@@ -25,7 +25,6 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
 import ph.para.app.design.LocalIsStill
-import ph.para.app.locator.BEAM_LONG
 import ph.para.app.locator.DOT_RADIUS
 import ph.para.app.locator.GlidingDot
 import ph.para.app.locator.rememberGlidingDot
@@ -105,7 +104,7 @@ internal fun ParaMap(
     )
     SideEffect { follow.onRest = onRest }
     WithSheet(camera, follow)
-    WatchedDot(camera, dot, onDotInSight)
+    WatchedDot(mapView, camera, dot, onDotInSight)
     OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
     val ghost = rememberGhostRound(contents)
     val style = rememberStyle(mapView, basemap)
@@ -129,21 +128,6 @@ internal fun ParaMap(
             update = { it.contentDescription = description },
         )
         OverTheMap(camera, contents, dot, ghost, follow, isFollowing, heading)
-    }
-}
-
-/** Tells whether there is anything of the dot to see, as the map and the dot move. */
-@Composable
-private fun WatchedDot(
-    camera: CameraWatch,
-    dot: GlidingDot,
-    onDotInSight: (Boolean) -> Unit,
-) {
-    val currentOnDotInSight by rememberUpdatedState(onDotInSight)
-    val aroundPx = with(LocalDensity.current) { BEAM_LONG.toPx() }
-    LaunchedEffect(camera, dot) {
-        snapshotFlow { dot.at?.let { camera.isInSight(it, aroundPx) } == true }
-            .collect { currentOnDotInSight(it) }
     }
 }
 
