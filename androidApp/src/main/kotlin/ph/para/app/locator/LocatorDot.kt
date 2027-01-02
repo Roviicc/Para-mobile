@@ -40,11 +40,13 @@ private const val MORPH_MS = 250
 
 /**
  * The commuter on the map: Para's dot, which breathes, looks about and has its moods, as on the
- * website (locator.css). With no animations it wears each face and holds it.
+ * website (locator.css). With no animations it wears each face and holds it. A soft beam goes out of
+ * it the way the phone faces, and its eyes look there too while nothing was just picked.
  *
  * @param isFollowed the map is kept on them.
  * @param isSpent the routes near are worked out from elsewhere, and the dot lies still and grey.
  * @param pokes how often it was tapped.
+ * @param heading which way the phone faces, in degrees clockwise from north. Null draws no beam.
  * @param place where it is now, read as it is drawn. Null while that is not known.
  */
 @Composable
@@ -54,6 +56,7 @@ internal fun LocatorDot(
     isSpent: Boolean,
     pokes: Int,
     pick: Pick,
+    heading: Float?,
     place: () -> DotPlace?,
     onPoke: () -> Unit,
     modifier: Modifier = Modifier,
@@ -61,10 +64,13 @@ internal fun LocatorDot(
     val isStill = LocalIsStill.current
     val name = stringResource(R.string.locator_dot)
     val ring = remember { dotRing() }
+    val beam = remember { beamPicture() }
     val ms by rememberRunningMs(isRunning = !isStill && !isSpent)
     val life = rememberLife(commuter, isFollowed, touches = commuter.asks + pokes)
     val face by rememberFace(life)
-    val gaze = rememberGaze(commuter, pick)
+    val gaze =
+        rememberGaze(commuter, pick)
+            ?: heading?.let { gazeAlong(Math.toRadians(it.toDouble())) }
     val look by animateOffsetAsState(
         targetValue = gaze ?: Offset.Zero,
         animationSpec = tween(MORPH_MS, easing = CssEasings.easeOut),
@@ -95,6 +101,7 @@ internal fun LocatorDot(
         val at = place() ?: return@Canvas
         scale(at.scale, at.scale * at.flat) {
             rotate(-at.degrees) {
+                heading?.let { drawBeam(beam, it, isSpent) }
                 when {
                     isSpent -> drawSpentDot(ring)
                     isStill -> drawDot(ring, Body(), face.stillEyes(gaze != null), look)

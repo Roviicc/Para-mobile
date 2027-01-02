@@ -29,9 +29,16 @@ internal fun gazeToward(
     val east = (to.lng - from.lng) * cos(Math.toRadians(from.lat))
     val north = to.lat - from.lat
     if (hypot(east, north) * METRES_PER_DEGREE < HERE_M) return null
-    val way = atan2(east, north)
-    return Offset((GAZE_DP * sin(way)).toFloat(), (-GAZE_DP * cos(way)).toFloat())
+    return gazeAlong(atan2(east, north))
 }
+
+/**
+ * Where its eyes go to look one way.
+ *
+ * @param way clockwise from north, in radians.
+ */
+internal fun gazeAlong(way: Double): Offset =
+    Offset((GAZE_DP * sin(way)).toFloat(), (-GAZE_DP * cos(way)).toFloat())
 
 /** The point of these lines nearest a place: where on a route to look. Null with no line. */
 internal fun nearestOn(

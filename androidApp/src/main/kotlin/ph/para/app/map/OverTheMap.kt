@@ -17,6 +17,8 @@ import ph.para.app.locator.MiddleGhost
 /**
  * The commuter's dot, and the ghost of the middle in sight. They are drawn over the map and not by
  * it: one layer of its own that moved would have it draw all of itself again with every frame.
+ *
+ * @param heading which way the phone faces. Read here alone, as it changes many times a second.
  */
 @Composable
 internal fun OverTheMap(
@@ -26,6 +28,7 @@ internal fun OverTheMap(
     ghost: GhostRound,
     follow: SheetFollow,
     isFollowing: Boolean,
+    heading: () -> Float?,
 ) {
     val commuter = contents.commuter
     if (commuter != null) {
@@ -35,6 +38,7 @@ internal fun OverTheMap(
             isSpent = ghost.isOut,
             pokes = camera.pokes,
             pick = contents.pick,
+            heading = heading(),
             place = { dot.at?.let(camera::placeOf) },
             onPoke = camera::onPoke,
         )

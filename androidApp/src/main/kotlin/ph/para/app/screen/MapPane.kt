@@ -2,6 +2,7 @@ package ph.para.app.screen
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -9,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ph.para.app.design.LocalIsStill
 import ph.para.app.loader.MapLoader
 import ph.para.app.location.LocationState
 import ph.para.app.location.LocationViewModel
@@ -71,6 +73,9 @@ internal fun MapPane(
     val opensAt by camera.camera.collectAsStateWithLifecycle()
     val whereabouts by location.state.collectAsStateWithLifecycle()
     val isFollowing by location.isFollowing.collectAsStateWithLifecycle()
+    val heading = location.heading.collectAsStateWithLifecycle()
+    val isStill = LocalIsStill.current
+    SideEffect { location.onStillness(isStill) }
     LaunchedEffect(map, fares, picks) { near.show(map, fares, picks) }
     LaunchedEffect(whereabouts, isFollowing) {
         near.onCommuter(whereabouts.where()?.at, isFollowing)
@@ -92,6 +97,7 @@ internal fun MapPane(
         room = room,
         sheet = sheet,
         isFollowing = isFollowing,
+        heading = { heading.value },
         goal = goal,
         onSetOut = camera::onSetOut,
         opensAt = opensAt,
@@ -108,6 +114,7 @@ internal fun MapPane(
             near.onMapMoveByHand()
             framing.leave()
         },
+        onDotInSight = location::onDotInSight,
         // An open trip is alone on the map, so no tap there is on another route.
         onTap = { ids ->
             if (opened.direction == null) {

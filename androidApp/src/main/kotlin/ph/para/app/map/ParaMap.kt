@@ -25,6 +25,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
 import ph.para.app.design.LocalIsStill
+import ph.para.app.locator.BEAM_LONG
 import ph.para.app.locator.DOT_RADIUS
 import ph.para.app.locator.GlidingDot
 import ph.para.app.locator.rememberGlidingDot
@@ -39,6 +40,7 @@ import ph.para.shared.model.LngLat
  * @param room how much of it is covered, for where the app moves it to.
  * @param sheet what covers its foot, which takes the map along as it moves. Null for none.
  * @param isFollowing keeps the camera on the commuter's dot.
+ * @param heading which way the phone faces, in degrees clockwise from north. Null while it doesn't say.
  * @param goal where the app takes the map by itself. Null while it is left alone.
  * @param onSetOut the map is on its way to the goal.
  * @param opensAt where the map opens. Null while that is not known, and a later change moves nothing.
@@ -48,6 +50,7 @@ import ph.para.shared.model.LngLat
  *   Null when a sheet moved the map and what was in the middle still is.
  * @param onMoveByHand the commuter moved the map themselves, which the app's own moves never are.
  * @param onAllDrawn the streets in sight and the routes are both drawn. It may come again.
+ * @param onDotInSight whether the commuter's dot, or the beam from it, is on the screen now.
  * @param onTap the directions at rest whose lines are under a finger. None where there is no line.
  */
 @Composable
@@ -57,12 +60,14 @@ internal fun ParaMap(
     room: MapRoom,
     sheet: SheetOnMap?,
     isFollowing: Boolean,
+    heading: () -> Float?,
     goal: CameraGoal?,
     onSetOut: (CameraGoal) -> Unit,
     opensAt: MapCamera?,
     onDrawn: () -> Unit,
     onCameraRest: (MapCamera, middleInSight: LngLat?) -> Unit,
     onMoveByHand: () -> Unit,
+    onDotInSight: (Boolean) -> Unit,
     onTap: (directionIds: List<String>) -> Unit,
     onAllDrawn: () -> Unit,
     modifier: Modifier = Modifier,
@@ -100,6 +105,7 @@ internal fun ParaMap(
     )
     SideEffect { follow.onRest = onRest }
     WithSheet(camera, follow)
+    WatchedDot(camera, dot, onDotInSight)
     OpenedAt(mapView, opensAt, isElsewhere = hasMoved || isFollowing, room)
     val ghost = rememberGhostRound(contents)
     val style = rememberStyle(mapView, basemap)
@@ -122,7 +128,22 @@ internal fun ParaMap(
             // On the view itself, in place of the words MapLibre gives it.
             update = { it.contentDescription = description },
         )
-        OverTheMap(camera, contents, dot, ghost, follow, isFollowing)
+        OverTheMap(camera, contents, dot, ghost, follow, isFollowing, heading)
+    }
+}
+
+/** Tells whether there is anything of the dot to see, as the map and the dot move. */
+@Composable
+private fun WatchedDot(
+    camera: CameraWatch,
+    dot: GlidingDot,
+    onDotInSight: (Boolean) -> Unit,
+) {
+    val currentOnDotInSight by rememberUpdatedState(onDotInSight)
+    val aroundPx = with(LocalDensity.current) { BEAM_LONG.toPx() }
+    LaunchedEffect(camera, dot) {
+        snapshotFlow { dot.at?.let { camera.isInSight(it, aroundPx) } == true }
+            .collect { currentOnDotInSight(it) }
     }
 }
 

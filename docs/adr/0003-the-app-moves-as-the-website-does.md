@@ -22,6 +22,7 @@ The website's animations are the design for the app's: the same times and curves
 - **A sheet and its list are one scroll**, as on the website ([its note](https://github.com/ParaOrg/Para/blob/staging/.scratch/commuter-app/motion/one-scroll.md)): speed passes from the sheet to the list and back. A list thrown by itself goes as Android's lists do, and only what the sheet hands it goes by the website's times. The first cards still rest whole or at Low, and never between.
 - **The map follows the sheet over it**, as on the website ([its note](https://github.com/ParaOrg/Para/blob/staging/.scratch/commuter-app/motion/follow-the-sheet.md)): what is looked at stays in the middle of the map in sight, between the status bar and the sheet. The search is a card here. Opening it moves nothing, where on the website the first cards rise for it and take the map along. While the map follows the commuter it does go: to their dot above any card that opens, and above the next sheet as one closes. A wide screen's panel moves nothing.
 - **The commuter's dot** glides to each new fix in the 400 ms the camera takes to follow it, and jumps to one more than 200 m off, as on the website. It goes by the camera's curve here and not by the web's, so that the two move as one.
+- **The beam** from the commuter's dot, and its eyes, go the way the phone faces, as on the website ([its note](https://github.com/ParaOrg/Para/blob/staging/.scratch/commuter-app/motion/where-am-i-compass.md)). A phone held upright faces the way its back does, so tipping it turns nothing. The compass is read only while the dot is in sight or the map follows it. Like the commuter's place, the heading stays on the phone.
 - **The loader** stands in the middle of the part of the map in sight. The website's stands in the middle of the screen, where the app's first cards would cover it.
 
 ## What follows
@@ -31,6 +32,5 @@ The website's animations are the design for the app's: the same times and curves
 
 ## Left for later
 
-- **The compass, a ticket of its own.** The website draws a beam from the commuter's dot the way the phone faces, and turns the dot's eyes that way (`src/features/locator/` in Para: `use-compass.ts`, `locator-indicator-overlay.tsx`, `dot-gaze.ts`). The app reads no compass, so its dot has no beam, and its eyes look about or at what was just picked. Like the commuter's place, the heading would stay on the phone.
 - **When the cards stand at the side.** The app puts them there from 768 dp wide, and the website from 1024 px. It stays so for now.
 - **A test on a cheap phone, before any release.** The motion has only run on an emulator too slow to show whether it is smooth, or what it costs the battery.
