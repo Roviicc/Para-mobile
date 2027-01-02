@@ -45,6 +45,12 @@ class StreetTilesTest {
     }
 
     @Test
+    fun aLineWithNoPointsTakesNothingFromTheRestOfItsStreet() {
+        val street = street(start, end).let { it.copy(lines = it.lines + listOf(emptyList())) }
+        assertEquals(listOf(street.copy(tile = tile)), streetsAround(start, end, listOf(street)))
+    }
+
+    @Test
     fun withTheTileOfEitherEndMissingThereAreNone() {
         val nextTileEast = LngLat(121.006, 14.6085)
         assertEquals(emptyList(), streetsAround(start, nextTileEast, listOf(street(start, end))))
