@@ -1,8 +1,10 @@
 package ph.para.app
 
+import android.graphics.Color
 import android.os.Bundle
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import org.koin.android.ext.android.inject
@@ -28,7 +30,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Dark icons whatever the phone's theme: a sheet at the top is white behind them, and the map light.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         leftBefore =
             savedInstanceState?.takeIf { it.containsKey(LEFT_AT) }?.getLong(LEFT_AT)?.milliseconds
         // Here and not as the app starts, which is also how Android runs the check itself.

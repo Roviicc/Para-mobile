@@ -35,12 +35,18 @@ private const val STEP_SHARE = 1f / 3
 /** On a map too short for it, such as a phone's on its side, Low is no more than this share. */
 private const val LOW_AT_MOST_SHARE = 0.55f
 
-/** @param contentDp the height of what the sheet holds, for one that is never taller than that. */
+/**
+ * @param mapDp the map under the status bar.
+ * @param contentDp the height of what the sheet holds, for one that is never taller than that.
+ * @param aboveDp how much higher than the map a sheet goes that fills it: as high as the status bar,
+ *   for one that goes to the screen's top.
+ */
 internal fun sheetHeights(
     mapDp: Float,
     contentDp: Float?,
+    aboveDp: Float = 0f,
 ): SheetHeights {
-    val full = if (contentDp == null) mapDp else min(mapDp, contentDp)
+    val full = if (contentDp == null || contentDp >= mapDp) mapDp + aboveDp else contentDp
     return SheetHeights(low = min(min(LOW_DP, mapDp * LOW_AT_MOST_SHARE), full), full = full)
 }
 

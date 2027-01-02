@@ -35,6 +35,7 @@ import ph.para.app.map.MapRoom
 import ph.para.app.sheet.PANEL_WIDTH
 import ph.para.app.sheet.SheetState
 import ph.para.app.sheet.rememberHeightOn
+import ph.para.app.sheet.rememberNearTop
 
 /** Wide enough that the panel takes no more than half of it. */
 private val DOCKED_FROM = PANEL_WIDTH * 2
@@ -78,13 +79,15 @@ internal fun CommuterScreen(
         // One and the same wherever it stands, so that closing a sheet doesn't say it again.
         val currentNews by rememberUpdatedState(news)
         val movedNews = remember { movableContentOf { currentNews() } }
+        // At the screen's top a sheet is behind the status bar too, where there is no map in sight.
+        val mapTall = maxHeight - statusBar
         val ridesTo = (maxHeight - ROOM_FOR_BUTTONS).coerceAtLeast(0.dp)
         Box(Modifier.fillMaxSize().then(if (over == null) Modifier else Covered)) {
             map(
                 MapRoom(
                     left = if (isDocked) PANEL_WIDTH else 0.dp,
                     top = statusBar,
-                    bottom = if (isDocked) 0.dp else sheet.restingDp.dp,
+                    bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, mapTall),
                 ),
                 isDocked,
             )
@@ -102,6 +105,7 @@ internal fun CommuterScreen(
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
+                    .then(if (isDocked) Modifier else Modifier.clearOfTheField(sheet))
                     .padding(start = if (isDocked) PANEL_WIDTH else 0.dp)
                     .safeDrawingPadding()
                     .padding(16.dp)
@@ -128,6 +132,16 @@ internal fun CommuterScreen(
             ) { movedNews() }
         }
     }
+}
+
+/** From where the messages stand, 16 under the status bar, to 12 under a field that is 12 under it. */
+private val UNDER_THE_FIELD = 48.dp
+
+/** With a sheet at the screen's top they stand under its first row, which stays in reach. */
+@Composable
+private fun Modifier.clearOfTheField(sheet: SheetState): Modifier {
+    val near = rememberNearTop(sheet)
+    return offset { IntOffset(x = 0, y = (UNDER_THE_FIELD * near()).roundToPx()) }
 }
 
 /** Under what covers it, none of it is there for TalkBack. */

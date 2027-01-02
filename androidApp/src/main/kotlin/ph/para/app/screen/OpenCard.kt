@@ -101,7 +101,8 @@ private fun TripSheet(
                 ?: stringResource(R.string.trip_title, card.from, card.to)
         } ?: stringResource(R.string.trip_loading)
     val scrolled = rememberScrollState()
-    CardSheet(title, isDocked, sheet, list = scrolled) { room ->
+    // A trip leaves the status bar to the map, as on the website it leaves room for its Back button.
+    CardSheet(title, isDocked, sheet, list = scrolled, goesToTheTop = false) { room ->
         when {
             shown != null -> {
                 TripBody(
@@ -143,7 +144,7 @@ private fun ExploreCard(
     CardSheet(title, isDocked, sheet, isFitted = true) { room ->
         // It scrolls only when larger letters make it taller than the map.
         Column(Modifier.heightIn(max = room.atMost).verticalScroll(rememberScrollState())) {
-            SearchBar(onSearch, FieldRoom)
+            SearchBar(onSearch, Modifier.fieldRoom(isDocked))
             WaysToExplore(onLocate)
             DonationCard(bottomRoom = if (isDocked) 16.dp else maxOf(16.dp, bar))
         }

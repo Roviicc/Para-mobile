@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import ph.para.app.sheet.SheetState
 import ph.para.shared.model.LngLat
 import kotlin.math.abs
+import kotlin.math.min
 
 /** Nearer than this, in dp, the map stands clear of the sheet already. */
 private const val NEAR_ENOUGH_DP = 0.5
@@ -226,7 +227,8 @@ internal class SheetFollow(
         val map = map ?: return
         val shown = shown?.takeIf { it.state.isMeasured } ?: return
         val sheet = shown.state
-        val covered = sheet.shownDp.toDouble()
+        // Behind the status bar there is no map in sight for it to cover.
+        val covered = min(sheet.shownDp.toDouble(), map.size.tall)
         if (sheet.isHeld) inView.closed = null
         val isGivenBack = inView.closed != null
         val isFollowed = (hasRested || sheet.isHeld || isGivenBack) && !isHandOn

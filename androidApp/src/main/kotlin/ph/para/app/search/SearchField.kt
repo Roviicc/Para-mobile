@@ -3,6 +3,8 @@ package ph.para.app.search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -60,11 +62,16 @@ internal fun SearchBar(
     }
 }
 
-/** The field being typed in, with Cancel beside it. Empty, it takes the keyboard as it comes. */
+/**
+ * The field being typed in, with Cancel beside it. Empty, it takes the keyboard as it comes.
+ *
+ * @param onTap a finger tapped it, and did not only drag the card by it.
+ */
 @Composable
 internal fun SearchField(
     typed: String,
     onType: (String) -> Unit,
+    onTap: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,14 +93,11 @@ internal fun SearchField(
         FieldRow(Modifier.weight(1f).border(2.dp, ParaColors.brandSurface, Shape)) {
             Box(Modifier.weight(1f)) {
                 if (field.text.isEmpty()) {
-                    ParaText(
-                        stringResource(R.string.search_hint),
-                        style = Hint,
-                        maxLines = 1,
-                    )
+                    ParaText(stringResource(R.string.search_hint), style = Hint, maxLines = 1)
                 }
                 BasicTextField(
                     state = field,
+                    interactionSource = tapsTo(onTap),
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -126,6 +130,17 @@ internal fun SearchField(
             textStyle(ParaTextSizes.baseLower, color = ParaColors.brandSurface),
         )
     }
+}
+
+/** Tells of a finger that lifts where it came down. One that drags is not told of. */
+@Composable
+private fun tapsTo(onTap: () -> Unit): MutableInteractionSource {
+    val presses = remember { MutableInteractionSource() }
+    val currentOnTap by rememberUpdatedState(onTap)
+    LaunchedEffect(presses) {
+        presses.interactions.collect { if (it is PressInteraction.Release) currentOnTap() }
+    }
+    return presses
 }
 
 @Composable

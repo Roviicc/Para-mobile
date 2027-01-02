@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import ph.para.app.design.ParaMotion
+import kotlin.math.max
 
 private const val UNMEASURED = -1f
 
@@ -52,6 +53,9 @@ internal class SheetState(
     private var heights by mutableStateOf(SheetHeights(0f, 0f))
     private var glide: Job? = null
 
+    /** At full height it covers the whole screen. A short card's top never comes so high. */
+    private var comesToTheTop by mutableStateOf(false)
+
     /** Where a sheet let go is on its way to, until the screen is told. */
     private var owed: SheetRest? = null
 
@@ -85,9 +89,9 @@ internal class SheetState(
     val restingDp: Float
         get() = rest.shownDp(mapDp, heights)
 
-    /** How much of it its list has to end clear of, in dp: what is below the screen once it rests. */
+    /** How much of it is below the screen once it rests, in dp. None while a finger has it full. */
     val hiddenDp: Float
-        get() = if (isFull) 0f else (mapDp - restingDp).coerceAtLeast(0f)
+        get() = if (isFull) 0f else (heights.full - restingDp).coerceAtLeast(0f)
 
     /** It stands where it rests, and is not about to go elsewhere. */
     val isAtRest: Boolean
@@ -96,19 +100,40 @@ internal class SheetState(
     val isFull: Boolean
         get() = shown >= heights.full
 
-    /** Told how tall the map is, and what the sheet holds. The first time it stands there at once. */
+    /** How far its top is below the screen's, in dp. Null for one that never comes up to that. */
+    val topDp: Float?
+        get() = if (comesToTheTop) heights.full - shown else null
+
+    /**
+     * Told how tall the map is, and what the sheet holds. The first time it stands there at once.
+     *
+     * @param aboveDp how much higher than the map it goes, for one that goes to the screen's top.
+     *   Null for one that stops under the status bar.
+     */
     fun measure(
         mapDp: Float,
         contentDp: Float?,
+        aboveDp: Float? = null,
     ) {
         this.mapDp = mapDp
-        heights = sheetHeights(mapDp, contentDp)
+        heights = sheetHeights(mapDp, contentDp, aboveDp ?: 0f)
+        comesToTheTop = aboveDp != null && heights.full >= mapDp
+        // One before it may have stood higher than this one goes.
+        if (shown > max(mapDp, heights.full)) shown = heights.full
         if (shown == UNMEASURED) shown = restingDp
     }
 
-    /** Stands where another sheet stood, to glide from there once it is measured. */
-    fun comeFrom(shownDp: Float) {
+    /**
+     * Stands where another sheet stood, to glide from there once it is measured.
+     *
+     * @param to where it goes. Null for where it was left.
+     */
+    fun comeFrom(
+        shownDp: Float,
+        to: SheetRest? = null,
+    ) {
         hold()
+        if (to != null) rest = to
         shown = shownDp
     }
 
