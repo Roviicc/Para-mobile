@@ -6,6 +6,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.HandlerThread
 import android.view.Display
 import android.view.Surface
 import kotlinx.coroutines.channels.awaitClose
@@ -15,7 +17,10 @@ import kotlinx.coroutines.flow.conflate
 
 private const val MATRIX_SIZE = 9
 
-/** Reads the phone's compass from Android itself, which asks no permission for it. */
+/**
+ * Reads the phone's compass from Android itself, which asks no permission for it. It speaks many times
+ * a second, on a thread of its own: on the one that draws, a slow phone would do little else.
+ */
 class PhoneHeadingSource(
     context: Context,
 ) : HeadingSource {
@@ -37,10 +42,15 @@ class PhoneHeadingSource(
                         accuracy: Int,
                     ) = Unit
                 }
+            val thread = HandlerThread("compass").apply { start() }
             compass()?.let {
-                sensors.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME)
+                val onThread = Handler(thread.looper)
+                sensors.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME, onThread)
             }
-            awaitClose { sensors.unregisterListener(listener) }
+            awaitClose {
+                sensors.unregisterListener(listener)
+                thread.quitSafely()
+            }
         }.conflate()
 
     /**
