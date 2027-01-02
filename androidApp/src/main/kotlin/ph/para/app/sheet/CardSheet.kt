@@ -96,7 +96,7 @@ internal fun CardSheet(
     body: @Composable (CardRoom) -> Unit,
 ) {
     // On the card itself, where it stands. On all the room it may take, or where it would stand if it
-    // were not lowered, it would hide the map over it from TalkBack.
+    // were not lowered, it would hide the map above it from TalkBack.
     val named = Modifier.semantics { paneTitle = title }
     if (isDocked) {
         Panel(

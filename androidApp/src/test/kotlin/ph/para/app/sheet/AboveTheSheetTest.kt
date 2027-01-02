@@ -14,9 +14,9 @@ import ph.para.app.EmptyActivity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** What TalkBack finds of the map over a sheet. Whatever a later part lies over is out of its reach. */
+/** What TalkBack finds of the map above a sheet: nothing that the sheet seems to it to cover. */
 @RunWith(RobolectricTestRunner::class)
-class UnderTheSheetTest {
+class AboveTheSheetTest {
     @get:Rule(order = 0)
     val activity = EmptyActivity()
 
@@ -25,7 +25,7 @@ class UnderTheSheetTest {
 
     /** The sheet is as tall as the map however low it stands, and the rest of it is off the screen. */
     @Test
-    fun aSheetStartsWhereItIsDrawnAndLeavesTheMapOverItInReach() {
+    fun toTalkBackASheetStartsWhereItIsDrawn() {
         val state = SheetState(SheetRest.Share(0.5f))
         rule.setContent {
             CardSheet("A trip", isDocked = false, state, goesToTheTop = false) {
@@ -39,7 +39,7 @@ class UnderTheSheetTest {
                 .fetchSemanticsNode()
                 .size.height
         assertEquals(
-            expected = screen - state.shownDp,
+            expected = screen - state.shownDp * rule.density.density,
             actual = sheet.fetchSemanticsNode().boundsInRoot.top,
             absoluteTolerance = 1f,
         )
