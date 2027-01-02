@@ -44,6 +44,8 @@ private fun streetsOf(wayClass: String): Expression =
 /**
  * The streets the map has loaded. MapLibre is asked on the main thread, as it insists. So it is for
  * one class of them at a time, and a slow phone has a frame between two.
+ * A tile with nothing in it but motorways, trunk roads or rails so looks as if it were not in, and a
+ * walk that starts there is the straight line.
  *
  * @return null when another style is on its way, as this one's sources are gone by then.
  */
