@@ -14,25 +14,30 @@ import kotlin.test.assertTrue
 class HeadingTest {
     private fun rad(degrees: Int) = Math.toRadians(degrees.toDouble())
 
-    /** A phone whose top faces [heading], tipped up by [tipped]: nought lies flat, and 90 is upright. */
+    /**
+     * A phone whose top faces [heading].
+     *
+     * @param tipped how far its top is lifted: nought lies flat, and 90 is upright.
+     * @param leant how far it is then rolled to its right about its own length.
+     */
     private fun phone(
         heading: Int,
         tipped: Int = 0,
+        leant: Int = 0,
     ): FloatArray {
         val (east, north) = sin(rad(heading)) to cos(rad(heading))
         val (up, flat) = sin(rad(tipped)) to cos(rad(tipped))
-        // A row for each of east, north and up, and a column for each of right, top and out.
-        return listOf(
-            north,
-            east * flat,
-            -east * up,
-            -east,
-            north * flat,
-            -north * up,
-            0.0,
-            up,
-            flat,
-        ).map { it.toFloat() }.toFloatArray()
+        val (over, level) = sin(rad(leant)) to cos(rad(leant))
+        // Each direction's east, north and up.
+        val side = listOf(north, -east, 0.0)
+        val top = listOf(east * flat, north * flat, up)
+        val face = listOf(-east * up, -north * up, flat)
+        val right = side.zip(face) { a, b -> a * level - b * over }
+        val out = side.zip(face) { a, b -> a * over + b * level }
+        return List(3) { listOf(right[it], top[it], out[it]) }
+            .flatten()
+            .map { it.toFloat() }
+            .toFloatArray()
     }
 
     private fun assertFaces(
@@ -50,9 +55,17 @@ class HeadingTest {
 
     @Test
     fun tippingThePhoneUpAndPastUprightTurnsNothing() {
-        (0..120 step 10).forEach {
+        (-40..150 step 10).forEach {
             val heading = headingOf(phone(75, tipped = it), Surface.ROTATION_0)
             assertFaces(75f, heading, words = "tipped up by $it")
+        }
+    }
+
+    @Test
+    fun leaningAFlatPhoneToASideTurnsNothing() {
+        (-60..60 step 15).forEach {
+            val heading = headingOf(phone(75, leant = it), Surface.ROTATION_0)
+            assertFaces(75f, heading, words = "leant by $it")
         }
     }
 
@@ -61,6 +74,13 @@ class HeadingTest {
         assertFaces(150f, headingOf(phone(60), Surface.ROTATION_90))
         assertFaces(240f, headingOf(phone(60), Surface.ROTATION_180))
         assertFaces(330f, headingOf(phone(60), Surface.ROTATION_270))
+    }
+
+    /** Its right edge up and its face to whoever looks at it, who looks north. */
+    @Test
+    fun heldUprightOnItsSideItFacesTheWayItsBackDoes() {
+        val matrix = floatArrayOf(0f, -1f, 0f, 0f, 0f, -1f, 1f, 0f, 0f)
+        assertFaces(0f, headingOf(matrix, Surface.ROTATION_90))
     }
 
     @Test

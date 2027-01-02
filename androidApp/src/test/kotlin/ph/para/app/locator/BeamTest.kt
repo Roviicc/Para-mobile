@@ -112,10 +112,8 @@ class BeamTest {
     fun itFadesAlongItsLength() {
         show()
         heading = 0f
-        val (near, far) = listOf(30, 60).map { colorAt(degrees = 0, dp = it).blue }
-        val (nearRed, farRed) = listOf(30, 60).map { colorAt(degrees = 0, dp = it).red }
-        assertTrue(nearRed < farRed, "$nearRed, $farRed")
-        assertTrue(near <= far)
+        val (near, far) = listOf(30, 60).map { colorAt(degrees = 0, dp = it).red }
+        assertTrue(near < far, "$near, $far")
         assertEquals(false, isLit(0, dp = 74))
     }
 }

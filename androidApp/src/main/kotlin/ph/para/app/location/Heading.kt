@@ -8,6 +8,7 @@ import kotlin.math.atan2
 
 private const val TURN_ROUND = 360f
 private const val HALF_TURN = 180f
+private const val QUARTER_TURN = 90f
 
 /** A phone has three directions, and so has the world: a matrix has a row for each of the world's. */
 private const val WAYS = 3
@@ -41,9 +42,8 @@ internal fun Flow<Float>.inTurns(isStill: () -> Boolean): Flow<Float> =
     }
 
 /**
- * The way the top of the screen faces, in degrees clockwise from north. Held upright, the top points
- * at the sky and the back of the phone forward, so the two are taken together: the heading is steady
- * however the phone is tipped.
+ * The way the top of the screen faces, in degrees clockwise from north: how far the phone is turned
+ * about the plumb line, whichever way it is tipped. Held upright, it is the way its back faces.
  *
  * @param matrix the phone's three directions in the world's (east, north, up), as Android's
  *   `getRotationMatrixFromVector` gives it.
@@ -53,14 +53,9 @@ internal fun headingOf(
     matrix: FloatArray,
     rotation: Int,
 ): Float {
-    val (right, top, out) = List(WAYS) { way -> matrix[way] to matrix[way + WAYS] }
-    val (east, north) =
-        when (rotation) {
-            Surface.ROTATION_90 -> right
-            Surface.ROTATION_180 -> -top.first to -top.second
-            Surface.ROTATION_270 -> -right.first to -right.second
-            else -> top
-        }
-    val way = atan2(east - out.first, north - out.second)
-    return Math.toDegrees(way.toDouble()).toFloat().mod(TURN_ROUND)
+    val (right, top) = List(2) { way -> matrix[way] to matrix[way + WAYS] }
+    val turned = atan2(top.first - right.second, top.second + right.first)
+    // Each step has the screen's top a quarter farther round the phone.
+    val screen = rotation * QUARTER_TURN
+    return (Math.toDegrees(turned.toDouble()).toFloat() + screen).mod(TURN_ROUND)
 }
