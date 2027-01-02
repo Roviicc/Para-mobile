@@ -95,7 +95,8 @@ internal fun CardSheet(
     goesToTheTop: Boolean = true,
     body: @Composable (CardRoom) -> Unit,
 ) {
-    // On the card itself. On all the room it may take, it would hide the map under it from TalkBack.
+    // On the card itself, where it stands. On all the room it may take, or where it would stand if it
+    // were not lowered, it would hide the map over it from TalkBack.
     val named = Modifier.semantics { paneTitle = title }
     if (isDocked) {
         Panel(
@@ -167,9 +168,9 @@ private fun Sheet(
         val near = rememberNearTop(state)
         val movesUp = if (goesToTheTop) HANDLE_ROOM_DP.dp else 0.dp
         Box(
-            card
+            Modifier
                 .offset { IntOffset(x = 0, y = (screen - state.shownDp.dp).roundToPx()) }
-                .fillMaxWidth()
+                .then(card.fillMaxWidth())
                 .then(
                     when {
                         !isFitted -> Modifier.height(room + above)
