@@ -21,10 +21,11 @@ class WalkAndAheadTest {
         val framed = walkAndAhead(start, wayOf(jeep), map.hotspots)
         assertEquals(start, framed.first())
         val boarding = boardingFrom(start, jeep, map.hotspots, listOf(board.id))
-        assertEquals(boarding?.at, framed[1])
+        assertEquals(boarding?.onTheKerb(jeep), framed[1])
+        assertEquals(boarding?.at, framed[2])
         val aheadM = Track(boarding?.ahead.orEmpty()).lengthM
         assertTrue(aheadM > 700, "$aheadM m is too short a way to be cut")
-        assertEquals(600.0, Track(framed.drop(1)).lengthM, absoluteTolerance = 1.0)
+        assertEquals(600.0, Track(framed.drop(2)).lengthM, absoluteTolerance = 1.0)
     }
 
     /** A direction with no line has only its place to walk to. */

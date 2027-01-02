@@ -22,5 +22,6 @@ public fun walkAndAhead(
         boardingFrom(start, way.direction, hotspots, listOf(way.board.id))
             ?: return listOf(start, way.board.point)
     val ahead = Track(boarding.ahead)
-    return listOf(start) + ahead.slice(0.0, minOf(AHEAD_FRAMED_M, ahead.lengthM))
+    val end = boarding.onTheKerb(way.direction)
+    return listOf(start, end) + ahead.slice(0.0, minOf(AHEAD_FRAMED_M, ahead.lengthM))
 }
