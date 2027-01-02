@@ -235,7 +235,11 @@ class SheetAtTopTest {
         handle.performKeyInput { pressKey(Key.Enter) }
         rule.waitForIdle()
         assertEquals(SheetRest.Low, state.rest)
-        rule.onNodeWithContentDescription("Raise this card").assertIsFocused()
+        val raises = rule.onNodeWithContentDescription("Raise this card")
+        raises.assertIsFocused()
+        raises.performKeyInput { pressKey(Key.DirectionCenter) }
+        rule.waitForIdle()
+        assertTrue(state.rest is SheetRest.Share)
     }
 
     /** @param spareDp how much room may be left under it. */

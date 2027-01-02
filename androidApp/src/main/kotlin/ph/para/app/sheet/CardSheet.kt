@@ -302,5 +302,6 @@ private fun Grabber(
 }
 
 /** A key that presses a button, as it is let go. */
-private fun KeyEvent.isPress(): Boolean =
-    type == KeyEventType.KeyUp && key in listOf(Key.Enter, Key.NumPadEnter, Key.Spacebar)
+private fun KeyEvent.isPress(): Boolean = type == KeyEventType.KeyUp && key in PressKeys
+
+private val PressKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionCenter)
