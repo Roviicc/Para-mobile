@@ -17,17 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -218,6 +223,19 @@ class SheetAtTopTest {
         rule.onRoot().performTouchInput { click(Offset(centerX, 110f)) }
         rule.waitForIdle()
         assertTrue(state.rest != SheetRest.Full || state.isFull)
+    }
+
+    @Test
+    fun aKeyboardLowersItWithoutLosingItsPlace() {
+        show()
+        handle.requestFocus()
+        // Focused, its bar is drawn again under the status bar.
+        rule.waitForIdle()
+        assertTrue((STATUS_BAR..STATUS_BAR + 12).any { colorAt(it.toFloat()) != Color.White })
+        handle.performKeyInput { pressKey(Key.Enter) }
+        rule.waitForIdle()
+        assertEquals(SheetRest.Low, state.rest)
+        rule.onNodeWithContentDescription("Raise this card").assertIsFocused()
     }
 
     /** @param spareDp how much room may be left under it. */

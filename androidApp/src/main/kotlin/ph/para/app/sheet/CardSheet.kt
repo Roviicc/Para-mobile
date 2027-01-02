@@ -1,9 +1,9 @@
 package ph.para.app.sheet
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,7 +37,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -189,7 +197,7 @@ private fun Sheet(
                 val atMost = room - HANDLE_DP.dp + movesUp
                 body(CardRoom(listEnd = PaddingValues(bottom = listEnd), atMost = atMost))
             }
-            Grabber(state, near)
+            Grabber(state, near, statusBar)
         }
     }
 }
@@ -246,45 +254,53 @@ private fun SheetSurface(
 
 /**
  * Raises and lowers the sheet with a tap, for whoever doesn't drag it. At the screen's top its bar is
- * not drawn and takes no finger, and TalkBack still finds it there.
+ * not drawn and takes no finger. TalkBack and a keyboard still find it there, and a keyboard's focus
+ * draws it again, under the status bar.
  */
 @Composable
 private fun Grabber(
     state: SheetState,
     near: () -> Float,
+    statusBar: Dp,
 ) {
     val scope = rememberCoroutineScope()
-    val presses = remember { MutableInteractionSource() }
     val raises = state.rest != SheetRest.Full
     val name = stringResource(if (raises) R.string.sheet_raise else R.string.sheet_lower)
     val isGone by remember(near) { derivedStateOf { near() == 1f } }
+    var isFocused by remember { mutableStateOf(false) }
     val step = { scope.launch { state.step() } }
-    val press =
-        if (isGone) {
-            Modifier.semantics {
+    val taps = Modifier.pointerInput(state) { detectTapGestures { step() } }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(HANDLE_DP.dp)
+            .then(if (isGone) Modifier else taps)
+            .semantics {
+                contentDescription = name
                 role = Role.Button
                 onClick {
                     step()
                     true
                 }
-            }
-        } else {
-            Modifier.clickable(presses, indication = null, role = Role.Button) { step() }
-        }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(HANDLE_DP.dp)
-            .then(press)
-            .semantics { contentDescription = name },
+            }.onFocusChanged { isFocused = it.isFocused }
+            .onKeyEvent { event -> event.isPress().also { if (it) step() } }
+            .focusable(),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .offset(y = (-1).dp)
-                .graphicsLayer { alpha = 1 - near() }
-                .size(width = 36.dp, height = 5.dp)
+                .graphicsLayer {
+                    val isShownAgain = isGone && isFocused
+                    alpha = if (isShownAgain) 1f else 1 - near()
+                    translationY =
+                        if (isShownAgain) (statusBar - HANDLE_ROOM_DP.dp / 2).toPx() else 0f
+                }.size(width = 36.dp, height = 5.dp)
                 .background(ParaColors.strokeSecondary, RoundedCornerShape(percent = 50)),
         )
     }
 }
+
+/** A key that presses a button, as it is let go. */
+private fun KeyEvent.isPress(): Boolean =
+    type == KeyEventType.KeyUp && key in listOf(Key.Enter, Key.NumPadEnter, Key.Spacebar)
