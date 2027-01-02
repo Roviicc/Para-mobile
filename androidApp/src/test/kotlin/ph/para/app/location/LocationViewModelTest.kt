@@ -195,7 +195,7 @@ class LocationViewModelTest {
     fun eachTapMovesTheMapOnAndAFingerLetsGoOfIt() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             find(phone, viewModel)
             face(60f)
@@ -219,7 +219,7 @@ class LocationViewModelTest {
     fun withNoHeadingATapOnlyBringsTheMapBack() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             find(phone, viewModel)
             viewModel.moveOn()
@@ -231,7 +231,7 @@ class LocationViewModelTest {
     fun whoeverElseFindsThemNeverTurnsTheMap() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             find(phone, viewModel)
             face(60f)
