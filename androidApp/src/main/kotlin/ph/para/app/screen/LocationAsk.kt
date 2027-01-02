@@ -24,10 +24,12 @@ private val LOCATION_PERMISSIONS =
  * "Where am I".
  *
  * @property locate shows the commuter, and asks their permission first when it has to.
+ * @property moveOn the same, for the button: while the map is on them, it turns it or puts north up.
  * @property note why there is no dot, until they close it. Asking again says it again.
  */
 internal class LocationAsk(
     val locate: () -> Unit,
+    val moveOn: () -> Unit,
     val note: Message?,
 )
 
@@ -40,11 +42,13 @@ internal fun rememberLocationAsk(location: LocationViewModel): LocationAsk {
             // None when Android cut the question short: the commuter has not said no.
             if (answers.isNotEmpty()) location.onPermissionAnswer()
         }
+    val ask = { find: () -> Boolean ->
+        isClosed = false
+        if (!find()) askPermission.launch(LOCATION_PERMISSIONS)
+    }
     return LocationAsk(
-        locate = {
-            isClosed = false
-            if (!location.locate()) askPermission.launch(LOCATION_PERMISSIONS)
-        },
+        locate = { ask(location::locate) },
+        moveOn = { ask(location::moveOn) },
         note = locationMessage(state, onClose = { isClosed = true }).takeIf { !isClosed },
     )
 }

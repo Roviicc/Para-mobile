@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NavigationOffIcon, from Para's src/features/locator/locator-button.tsx, by design-tokens/icons.py. -->
+<!-- NavigationOffIcon, from Para's src/features/locator/locator-sign.tsx, by design-tokens/icons.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

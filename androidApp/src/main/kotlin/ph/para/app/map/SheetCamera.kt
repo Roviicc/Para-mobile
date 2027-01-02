@@ -1,5 +1,6 @@
 package ph.para.app.map
 
+import ph.para.app.location.turnBetween
 import ph.para.shared.model.LngLat
 import kotlin.math.max
 import kotlin.math.min
@@ -52,6 +53,7 @@ internal class CameraGap(
     private val lng = from.camera.middle.lng - to.camera.middle.lng
     private val lat = from.camera.middle.lat - to.camera.middle.lat
     private val zoom = from.camera.zoom - to.camera.zoom
+    private val bearing = turnBetween(to.camera.bearing, from.camera.bearing)
     private val above = from.above - to.above
 
     /** @param left how much of the gap is left. */
@@ -64,6 +66,7 @@ internal class CameraGap(
             to.camera.copy(
                 middle = LngLat(lng = middle.lng + lng * left, lat = middle.lat + lat * left),
                 zoom = to.camera.zoom + zoom * left,
+                bearing = to.camera.bearing + bearing * left,
             ),
             above = max(0.0, to.above + above * left),
         )

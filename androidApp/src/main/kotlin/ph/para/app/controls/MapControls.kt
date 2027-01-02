@@ -8,13 +8,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ph.para.app.R
 import ph.para.app.design.RoundIconButton
-import ph.para.app.location.LocationState
 
 /** The map's round buttons, one over another: settings, the filter, then "Where am I". */
 @Composable
 internal fun MapControls(
-    location: LocationState,
-    isFollowing: Boolean,
+    look: LocateLook,
+    heading: () -> Float?,
     onLocate: () -> Unit,
     modifier: Modifier = Modifier,
     onSettings: (() -> Unit)?,
@@ -27,6 +26,6 @@ internal fun MapControls(
         if (onFilter != null) {
             RoundIconButton(stringResource(R.string.filter), R.drawable.ic_filter, onFilter)
         }
-        LocateButton(location, isFollowing, onLocate)
+        LocateButton(look, heading, onLocate)
     }
 }

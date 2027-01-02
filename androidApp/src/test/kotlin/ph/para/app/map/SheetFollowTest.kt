@@ -6,6 +6,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import ph.para.app.Frames
+import ph.para.app.location.turnBetween
 import ph.para.app.sheet.Release
 import ph.para.app.sheet.SheetRest
 import ph.para.app.sheet.SheetState
@@ -104,6 +105,23 @@ class SheetFollowTest {
             }
             assertTrue(phone.shown.shownDp < 450f)
             assertFalse(phone.follow.isMoving)
+        }
+
+    @Test
+    fun aMapThatTurnsWithTheCommuterGoesOnTurningUnderTheSheet() =
+        test { phone ->
+            phone.map.put(MapCamera(HERE, zoom = 14.0, bearing = 350.0), above = 400.0)
+            phone.follow.inView.commuterAt = { HERE }
+            phone.follow.inView.commuterFaces = 350.0
+            phone.drag(byDp = -100f)
+            phone.follow.inView.commuterFaces = 10.0
+            phone.follow.isLate = true
+            phone.frames(1)
+            // On its way the short way round, through north.
+            val turned = turnBetween(350.0, phone.map.camera().bearing)
+            assertTrue(turned in 0.0..19.0, "$turned")
+            phone.frames()
+            assertEquals(10.0, phone.map.camera().bearing, absoluteTolerance = 0.01)
         }
 
     @Test

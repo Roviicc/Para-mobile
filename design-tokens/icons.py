@@ -15,6 +15,7 @@ from pathlib import Path
 RES = Path(__file__).resolve().parent.parent / "androidApp/src/main/res/drawable"
 UI = "src/shared/ui"
 EXPLORE = "src/app/public-map/explore-cards-icons.tsx"
+LOCATOR = "src/features/locator/locator-sign.tsx"
 ICONS = {
     "ic_close": (f"{UI}/route-icons.svg", "close"),
     "ic_filter": (f"{UI}/route-icons.svg", "filter"),
@@ -43,13 +44,22 @@ ICONS = {
     "ic_alert": ("src/design-system/primitives/field-icons.tsx", "AlertCircleIcon"),
     "ic_route": (EXPLORE, "RouteIcon"),
     "ic_location": (EXPLORE, "LocationIcon"),
-    "ic_navigation": ("src/features/locator/locator-button.tsx", "NavigationIcon"),
+    "ic_navigation": (LOCATOR, "NavigationIcon"),
+    "ic_navigation_outline": (LOCATOR, "NavigationOutlineIcon"),
     "ic_settings": ("src/features/contribute/account/settings-icon.svg", None),
-    "ic_navigation_off": ("src/features/locator/locator-button.tsx", "NavigationOffIcon"),
+    "ic_navigation_off": (LOCATOR, "NavigationOffIcon"),
 }
 
 # The map's loader, whose parts move on their own (map-loader.css), each with its own colours.
 LOADER = "src/features/routes/map/jeepney.svg"
+
+
+def with_arrow(source, para):
+    """Para's navigation arrow is a constant of its own, which two of the locator's drawings share."""
+    if "{NAVIGATION_PATH}" not in source:
+        return source
+    arrow = re.search(r"'(M[^']+)'", (para / f"{UI}/navigation-path.ts").read_text())[1]
+    return source.replace("{NAVIGATION_PATH}", f'"{arrow}"')
 
 
 def drawing(source, name):
@@ -76,7 +86,7 @@ def path(tag, svg):
     if attribute(svg, "stroke") == "currentColor":
         look = (
             f'android:strokeColor="#FF000000" android:strokeWidth="{attribute(svg, "stroke-width")}"'
-            f' android:strokeLineCap="{attribute(svg, "stroke-linecap")}"'
+            f' android:strokeLineCap="{attribute(svg, "stroke-linecap") or "butt"}"'
             f' android:strokeLineJoin="{attribute(svg, "stroke-linejoin")}"'
         )
     else:
@@ -161,7 +171,8 @@ def main():
     RES.mkdir(parents=True, exist_ok=True)
     for name, (path, symbol) in ICONS.items():
         header = f"<!-- {symbol or 'All of it'}, from Para's {path}, by design-tokens/icons.py. -->\n"
-        xml = header + vector(drawing((para / path).read_text(), symbol))
+        source = with_arrow((para / path).read_text(), para)
+        xml = header + vector(drawing(source, symbol))
         write(name, xml)
     for name, xml in loader_parts((para / LOADER).read_text()).items():
         write(name, f"<!-- From Para's {LOADER}, by design-tokens/icons.py. -->\n" + xml)

@@ -25,6 +25,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import ph.para.app.R
 import ph.para.app.design.LocalIsStill
+import ph.para.app.location.MapFollow
 import ph.para.app.locator.DOT_RADIUS
 import ph.para.app.locator.GlidingDot
 import ph.para.app.locator.rememberGlidingDot
@@ -38,7 +39,7 @@ import ph.para.shared.model.LngLat
  * @param basemap null until it has come. Nothing is drawn without it.
  * @param room how much of it is covered, for where the app moves it to.
  * @param sheet what covers its foot, which takes the map along as it moves. Null for none.
- * @param isFollowing keeps the camera on the commuter's dot.
+ * @param following whether the camera is kept on the commuter's dot, and how.
  * @param heading which way the phone faces, in degrees clockwise from north. Null while it doesn't say.
  * @param goal where the app takes the map by itself. Null while it is left alone.
  * @param onSetOut the map is on its way to the goal.
@@ -58,7 +59,7 @@ internal fun ParaMap(
     contents: MapContents,
     room: MapRoom,
     sheet: SheetOnMap?,
-    isFollowing: Boolean,
+    following: MapFollow,
     heading: () -> Float?,
     goal: CameraGoal?,
     onSetOut: (CameraGoal) -> Unit,
@@ -75,6 +76,8 @@ internal fun ParaMap(
     val mapView = rememberMapView()
     val camera = remember(mapView) { CameraWatch() }
     val commuterAt = contents.commuter?.where?.at
+    val isFollowing = following.isOnCommuter
+    val hold = rememberFingerHold { if (isFollowing) mapView.stop() }
     val dot = rememberGlidingDot(commuterAt)
     val follow = rememberSheetFollow(mapView, sheet, commuterAt = { dot.at.takeIf { isFollowing } })
     val hasGhost = contents.isFromMiddle && !contents.isCardOpen
@@ -115,12 +118,12 @@ internal fun ParaMap(
         FlowingChevrons(it, contents.lit, camera)
     }
     LaunchedEffect(style) { if (style != null) onDrawn() }
-    KeptOn(mapView, commuterAt.takeIf { isFollowing }, room, follow)
+    KeptOn(mapView, commuterAt, following, heading, room, follow, hold.isHeld)
     Framed(mapView, contents, room, follow)
     StillWhole(mapView, opensAt, contents, room, follow)
     TakenTo(mapView, goal, room, follow, onSetOut)
 
-    Box(modifier.tapsOnDot(camera, dot, onDown = { follow.onHand(hasMoved = false) })) {
+    Box(modifier.heldBy(hold).tapsOnDot(camera, dot) { follow.onHand(hasMoved = false) }) {
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
@@ -179,6 +182,8 @@ private fun Heard(
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false
             map.uiSettings.isLogoEnabled = false
+            // North is put up by "Where am I", as on the website.
+            map.uiSettings.isCompassEnabled = false
         }
     }
 }
@@ -304,50 +309,6 @@ private fun Drawn(
     }
     // The map draws the circle and the app the dot over it, so the circle is told where that is.
     LaunchedEffect(style, dot) { snapshotFlow { dot.at }.collect(style::showCommuterAt) }
-}
-
-/** Keeps the camera on the commuter's dot, from fix to fix. Null while it is left alone. */
-@Composable
-private fun KeptOn(
-    mapView: MapView,
-    commuterAt: LngLat?,
-    room: MapRoom,
-    follow: SheetFollow,
-) {
-    val density = LocalDensity.current
-    val isStill = LocalIsStill.current
-    // The room it last went to them in. Null while it is elsewhere.
-    var wentIn by remember(mapView) { mutableStateOf<MapRoom?>(null) }
-    // How close, chosen once as it sets out: a fix on the way would find the map only partly there.
-    var zoom by remember(mapView) { mutableStateOf<Double?>(null) }
-    // Again as another card covers more of the map, so that it never hides the dot, and once a
-    // sheet rests, for what a finger on the map or a fix on the way left to do.
-    LaunchedEffect(mapView, commuterAt, room, follow.isMoving) {
-        val isOnWay = wentIn != null
-        if (commuterAt == null) {
-            wentIn = null
-            zoom = null
-            return@LaunchedEffect
-        }
-        if (isOnWay && follow.isMoving && !isStill) {
-            // The sheet has the map on the dot, wherever that glides. One that jumped is caught up with.
-            follow.isLate = true
-            wentIn = room
-            return@LaunchedEffect
-        }
-        val ms = if (wentIn == room) FOLLOW_MS else TO_COMMUTER_MS
-        mapView.getMapAsync {
-            val kept = zoom ?: it.zoomToCommuter().also { chosen -> zoom = chosen }
-            val roomPx = room.toPixels(density)
-            val isThere = !follow.isAppMoving && it.isOn(commuterAt, kept, roomPx)
-            if (isOnWay && isThere) return@getMapAsync
-            // A sheet may take over from it, but not from the flight that was asked for, which a fix
-            // on the way only turns.
-            val onEnd = follow.onAppMove(isFlight = !isOnWay || follow.isInFlight)
-            it.goTo(commuterAt, kept, roomPx, if (isStill) 0 else ms, onEnd)
-        }
-        wentIn = room
-    }
 }
 
 /** Brings into sight whole what is asked for: a route, or a place. */

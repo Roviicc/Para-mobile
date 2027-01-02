@@ -22,6 +22,9 @@ internal class InView {
     /** Where the commuter's dot is, while the map follows them. */
     var commuterAt: () -> LngLat? = { null }
 
+    /** How the map is turned while it follows them, in degrees. Null leaves it as it is. */
+    var commuterFaces: Double? = null
+
     var trip: FramedTrip? = null
 
     /** Null while the ghost is in the middle of what is in sight, or there is none. */
@@ -77,7 +80,9 @@ internal class InView {
     ): SheetCamera {
         val inWhole = if (closed == null) trip else closed?.trip
         return if (inWhole == null) {
-            SheetCamera(now.copy(middle = commuterAt() ?: kept ?: now.middle), above)
+            val at = commuterAt()
+            val turned = commuterFaces.takeIf { at != null } ?: now.bearing
+            SheetCamera(now.copy(middle = at ?: kept ?: now.middle, bearing = turned), above)
         } else {
             cameraOn(inWhole, size, above, now)
         }
