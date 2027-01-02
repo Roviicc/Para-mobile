@@ -56,7 +56,7 @@ internal fun dressed(
 private const val STYLE_SPEC = 8
 
 /** The style's source of tiles, as the website's layers name it. */
-private const val TILES = "openmaptiles"
+internal const val TILES = "openmaptiles"
 
 /** What the server's style holds, from the offline map's own files: its tiles, markers and letters. */
 internal fun servedFrom(kept: KeptOfflineMap): JsonObject =

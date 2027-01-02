@@ -47,7 +47,13 @@ class MapCameraViewModel(
     /** The map has set out for that goal. */
     internal fun onSetOut(goal: CameraGoal) {
         mutableGoal.compareAndSet(expect = goal, update = null)
+        mutableIsOnItsWay.value = false
     }
+
+    private val mutableIsOnItsWay = MutableStateFlow(false)
+
+    /** From a route near opened until the map has set out for the walk to it. */
+    internal val isOnItsWay: StateFlow<Boolean> = mutableIsOnItsWay.asStateFlow()
 
     private val visit = NearVisit()
     private var working: Job? = null
@@ -71,6 +77,7 @@ class MapCameraViewModel(
         val start = near.at ?: return
         // In the middle of what is in sight, whatever covers the rest of the map by then.
         visit.open(camera.value?.copy(middle = start).takeIf { near.isFromMiddle })
+        mutableIsOnItsWay.value = true
         working?.cancel()
         working =
             viewModelScope.launch {
@@ -82,6 +89,7 @@ class MapCameraViewModel(
     /** No card is open any more. The map goes back, so that the routes near read as they did. */
     internal fun closeCards() {
         working?.cancel()
+        mutableIsOnItsWay.value = false
         mutableGoal.value = visit.close()
     }
 

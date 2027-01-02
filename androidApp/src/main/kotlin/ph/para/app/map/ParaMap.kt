@@ -29,6 +29,7 @@ import ph.para.app.location.MapFollow
 import ph.para.app.locator.DOT_RADIUS
 import ph.para.app.locator.GlidingDot
 import ph.para.app.locator.rememberGlidingDot
+import ph.para.app.walk.Walking
 import ph.para.shared.model.LngLat
 
 /**
@@ -39,6 +40,7 @@ import ph.para.shared.model.LngLat
  * @param basemap null until it has come. Nothing is drawn without it.
  * @param room how much of it is covered, for where the app moves it to.
  * @param sheet what covers its foot, which takes the map along as it moves. Null for none.
+ * @param walking the walk to a route opened from the routes near.
  * @param following whether the camera is kept on the commuter's dot, and how.
  * @param heading which way the phone faces, in degrees clockwise from north. Null while it doesn't say.
  * @param goal where the app takes the map by itself. Null while it is left alone.
@@ -59,6 +61,7 @@ internal fun ParaMap(
     contents: MapContents,
     room: MapRoom,
     sheet: SheetOnMap?,
+    walking: Walking,
     following: MapFollow,
     heading: () -> Float?,
     goal: CameraGoal?,
@@ -114,9 +117,8 @@ internal fun ParaMap(
     style?.let {
         TellsOnceDrawn(mapView, it, contents, onAllDrawn)
         Drawn(it, contents, dot, isSpent = ghost.isOut)
-        PoppingMarks(it, contents.markedTrip)
-        FlowingChevrons(it, contents.lit, camera)
     }
+    TripOnMap(mapView, style, contents, walking, camera)
     LaunchedEffect(style) { if (style != null) onDrawn() }
     KeptOn(mapView, commuterAt, following, heading, room, follow, hold.isHeld)
     Framed(mapView, contents, room, follow)
@@ -131,6 +133,7 @@ internal fun ParaMap(
             update = { it.contentDescription = description },
         )
         OverTheMap(camera, contents, dot, ghost, follow, isFollowing, heading)
+        WalkInWords(walking.walk, camera)
     }
 }
 
@@ -226,7 +229,9 @@ private fun rememberStyle(
             map.setStyle(builder) { loaded ->
                 loaded.addHotspotLayers()
                 loaded.addRouteLayers()
+                loaded.addWalkLayers()
                 loaded.addHotspotNames()
+                loaded.addWalksEnd()
                 loaded.addTripMarkLayers()
                 loaded.addCommuterLayer()
                 style = loaded
@@ -307,6 +312,22 @@ private fun Drawn(
     }
     // The map draws the circle and the app the dot over it, so the circle is told where that is.
     LaunchedEffect(style, dot) { snapshotFlow { dot.at }.collect(style::showCommuterAt) }
+}
+
+/** What an open trip has on the map that moves or comes in by itself. */
+@Composable
+private fun TripOnMap(
+    mapView: MapView,
+    style: Style?,
+    contents: MapContents,
+    walking: Walking,
+    camera: CameraWatch,
+) {
+    val onTheirWay = rememberTilesOnTheirWay(mapView)
+    if (style == null) return
+    PoppingMarks(style, contents.markedTrip)
+    FlowingChevrons(style, contents.lit, camera)
+    WalkOnMap(mapView, style, walking, camera, onTheirWay)
 }
 
 /** Brings into sight whole what is asked for: a route, or a place. */

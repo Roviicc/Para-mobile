@@ -158,6 +158,9 @@
     <string name="back">Back</string>
     <string name="overview">Overview</string>
     <string name="vice_versa">Vice Versa</string>
+    <string name="walk_time">%1$d min walk</string>
+    <string name="walk_to_board_at">%1$s to board at %2$s</string>
+    <string name="walk_to_board_on_the_road">%1$s to board on the road</string>
     <string name="trip_title">%1$s → %2$s</string>
     <string name="trip_loop_title">%1$s (Ikot)</string>
     <string name="trip_before_start">Before the Start, %1$s</string>
