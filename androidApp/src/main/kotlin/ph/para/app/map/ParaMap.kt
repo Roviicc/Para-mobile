@@ -182,8 +182,6 @@ private fun Heard(
             // The credits are words on the screen: the style has none for this button to show.
             map.uiSettings.isAttributionEnabled = false
             map.uiSettings.isLogoEnabled = false
-            // North is put up by "Where am I", as on the website.
-            map.uiSettings.isCompassEnabled = false
         }
     }
 }

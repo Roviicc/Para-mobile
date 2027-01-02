@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,7 +42,9 @@ internal fun LocateButton(
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val name = stringResource(nextOf(look, canTurn = heading() != null))
+    val currentHeading by rememberUpdatedState(heading)
+    val canTurn by remember { derivedStateOf { currentHeading() != null } }
+    val name = stringResource(nextOf(look, canTurn))
     val now = nowOf(look)?.let { stringResource(it) }
     val words = if (now == null) name else stringResource(R.string.locate_now_and_next, now, name)
     Box(modifier) {
@@ -55,7 +59,7 @@ internal fun LocateButton(
                 }
 
                 LocateLook.Following -> {
-                    Arrow(heading())
+                    Arrow(heading)
                 }
 
                 LocateLook.Turning -> {
@@ -70,12 +74,13 @@ internal fun LocateButton(
 
 /** North is up under it, so it points the way the phone faces. With no heading it points up. */
 @Composable
-private fun Arrow(heading: Float?) {
-    val turned = remember { Animatable(heading ?: 0f) }
-    LaunchedEffect(heading) {
+private fun Arrow(heading: () -> Float?) {
+    val to = heading() ?: 0f
+    val turned = remember { Animatable(to) }
+    LaunchedEffect(to) {
         // The short way round, also past north. Fast first, as each reading starts it again.
-        val to = turned.value + turnBetween(turned.value, heading ?: 0f)
-        turned.animateTo(to, tween(ParaMotion.BASE_MS, easing = CssEasings.easeOut))
+        val end = turned.value + turnBetween(turned.value, to)
+        turned.animateTo(end, tween(ParaMotion.BASE_MS, easing = CssEasings.easeOut))
     }
     Icon(
         R.drawable.ic_navigation,

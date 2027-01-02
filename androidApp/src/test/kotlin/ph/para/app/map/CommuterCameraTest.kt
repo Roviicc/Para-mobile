@@ -15,7 +15,7 @@ private val LOW = MapRoom(bottom = 200.dp)
 /** How the map goes to the commuter, and turns with them. */
 class CommuterCameraTest {
     private var now = 0L
-    private val camera = CommuterCamera { now }
+    private val camera = CommuterCamera(nowMs = { now })
 
     private fun northUp(
         at: LngLat = HERE,
@@ -72,9 +72,21 @@ class CommuterCameraTest {
         camera.msTo(northUp())
         assertTrue(camera.isOnWay)
         assertFalse(camera.isAsked(northUp(THERE)))
-        camera.leave()
+        camera.leave(isLetGo = true)
         assertFalse(camera.isOnWay)
         assertTrue(camera.isAsked(northUp()))
         assertEquals(18.0, camera.cameraOn(northUp(), map(zoom = 18.0)).zoom)
+    }
+
+    /** As when they come back to the app in the middle of it, and the phone looks for them anew. */
+    @Test
+    fun aPlaceLostForAWhileTakesNothingFromTheirOwnZoom() {
+        camera.msTo(northUp())
+        camera.cameraOn(northUp(), map(zoom = 17.0))
+        camera.msTo(facing(90f))
+        camera.leave(isLetGo = false)
+        assertTrue(camera.isAsked(facing(90f)))
+        camera.cameraOn(facing(90f), map(zoom = STREETS_ZOOM))
+        assertEquals(17.0, camera.cameraOn(northUp(), map(zoom = STREETS_ZOOM)).zoom)
     }
 }

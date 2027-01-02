@@ -20,15 +20,18 @@ internal class CommuterView(
  * use-follow-camera.ts). The whole view each time, as one that cuts another short would otherwise
  * leave the zoom or the turn halfway.
  *
+ * @param ownZoom how close it was before the phone was turned.
  * @param nowMs a clock that only goes on.
  */
 internal class CommuterCamera(
+    ownZoom: Double? = null,
     private val nowMs: () -> Long,
 ) {
     private var last: CommuterView? = null
 
     /** How close, north up. Chosen once as it sets out, and kept while the map turns with them. */
-    private var zoom: Double? = null
+    var ownZoom: Double? = ownZoom
+        private set
 
     /** When the move for a tap or a fix is over. A turn on the way takes what is left of it. */
     private var movesUntil = 0L
@@ -37,9 +40,10 @@ internal class CommuterCamera(
     val isOnWay: Boolean
         get() = last != null
 
-    fun leave() {
+    /** @param isLetGo and not only lost: the phone may yet say again where they are. */
+    fun leave(isLetGo: Boolean) {
         last = null
-        zoom = null
+        if (isLetGo) ownZoom = null
     }
 
     /** A tap asked for it: it comes from elsewhere, or is turned another way. */
@@ -69,7 +73,7 @@ internal class CommuterCamera(
         view: CommuterView,
         now: MapCamera,
     ): MapCamera {
-        val kept = zoom ?: zoomToCommuter(now.zoom).also { zoom = it }
+        val kept = ownZoom ?: zoomToCommuter(now.zoom).also { ownZoom = it }
         val isFacing = view.follow == MapFollow.Facing
         return MapCamera(
             middle = view.at,
