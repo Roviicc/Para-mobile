@@ -156,6 +156,13 @@ class StreetWalkTest {
     }
 
     @Test
+    fun itsMiddleIsHalfWayAlongItAndNotHalfWayAcross() {
+        val corner = listOf(at(0.0, 0.0), at(300.0, 0.0), at(300.0, 100.0))
+        assertTrue(haversine(at(200.0, 0.0), middleOf(corner)) < 1)
+        assertEquals(at(5.0, 5.0), middleOf(listOf(at(5.0, 5.0), at(5.0, 5.0))))
+    }
+
+    @Test
     fun noLogIsToldWhereAWalkStarts() {
         val walk = streetWalk(at(0.0, 0.0), at(300.0, 0.0), emptyList())
         assertFalse(walk.toString().contains("121"))

@@ -57,6 +57,19 @@ public fun streetsAround(
         }
 }
 
+/** The tiles of [STREET_ZOOM] round a walk, whether the map has them or not. */
+public fun streetTilesRound(
+    start: LngLat,
+    end: LngLat,
+): Set<TileAddress> {
+    val box = boundsOf(listOf(start, end)).paddedBy(STREETS_AROUND_M)
+    val first = tileAt(LngLat(box.west, box.north))
+    val last = tileAt(LngLat(box.east, box.south))
+    return (first.x..last.x).flatMapTo(mutableSetOf()) { x ->
+        (first.y..last.y).map { y -> TileAddress(STREET_ZOOM, x, y) }
+    }
+}
+
 /** The tile of [STREET_ZOOM] that a point is in. */
 private fun tileAt(point: LngLat): TileAddress =
     TileAddress(
