@@ -90,7 +90,7 @@ private fun stepsOf(tile: Int): IntRange =
 private class PlacedWay(
     val way: WalkWay,
 ) {
-    private val reach = way.lines.map(::boundsOf)
+    private val reach = way.lines.filter { it.isNotEmpty() }.map(::boundsOf)
     private val columns = reach.flatMap { listOf(it.west, it.east) }.stepsBy(::columnOf)
     private val rows = reach.flatMap { listOf(it.north, it.south) }.stepsBy(::rowOf)
 
