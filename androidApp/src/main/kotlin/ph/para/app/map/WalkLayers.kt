@@ -79,6 +79,8 @@ internal fun Style.addWalksEnd() {
 
 /** Draws this walk, or none. */
 internal fun Style.showWalk(walk: DrawnWalk?) {
+    // Another style may be on its way, and this one's layers are gone by then.
+    if (!isFullyLoaded) return
     val opacity = if (walk?.isStraight == true) STRAIGHT_OPACITY else 1f
     getLayer(WALK)?.setProperties(PropertyFactory.lineOpacity(opacity))
     getLayer(FEET)?.setProperties(PropertyFactory.iconOpacity(opacity))

@@ -87,6 +87,9 @@ class MapCameraViewModelTest {
             assertTrue(viewModel.isOnItsWay.value)
             viewModel.setOut()
             assertFalse(viewModel.isOnItsWay.value)
+            viewModel.openNear(near(isFromMiddle = false), way, listOf(board))
+            viewModel.closeCards()
+            assertFalse(viewModel.isOnItsWay.value)
         }
 
     private fun MapCameraViewModel.setOut() = goal.value?.let(::onSetOut)

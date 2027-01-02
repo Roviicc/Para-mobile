@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -57,6 +59,17 @@ private suspend fun Style.loadedStreets(): List<Feature>? {
     return streets
 }
 
+/** The tiles the map waits for. Ask for them before it has a style. */
+@Composable
+internal fun rememberTilesOnTheirWay(mapView: MapView): TilesOnTheirWay {
+    val onTheirWay = remember(mapView) { TilesOnTheirWay() }
+    DisposableEffect(mapView, onTheirWay) {
+        mapView.addOnTileActionListener(onTheirWay)
+        onDispose { mapView.removeOnTileActionListener(onTheirWay) }
+    }
+    return onTheirWay
+}
+
 /** Draws the walk, and has it looked for along the streets. */
 @Composable
 internal fun WalkOnMap(
@@ -64,9 +77,10 @@ internal fun WalkOnMap(
     style: Style,
     walking: Walking,
     camera: CameraWatch,
+    onTheirWay: TilesOnTheirWay,
 ) {
     LaunchedEffect(style, walking.walk) { style.showWalk(walking.walk) }
-    HandsOverStreets(mapView, style, walking, camera)
+    HandsOverStreets(mapView, style, walking, camera, onTheirWay)
 }
 
 /**
@@ -80,13 +94,10 @@ private fun HandsOverStreets(
     style: Style,
     walking: Walking,
     camera: CameraWatch,
+    onTheirWay: TilesOnTheirWay,
 ) {
     val currentOnStreets by rememberUpdatedState(walking.onStreets)
-    val onTheirWay = remember(mapView) { TilesOnTheirWay() }
-    DisposableEffect(mapView, onTheirWay) {
-        mapView.addOnTileActionListener(onTheirWay)
-        onDispose { mapView.removeOnTileActionListener(onTheirWay) }
-    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val isOnItsWay = walking.isOnItsWay
     val ends = walking.walk?.takeUnless { it.hasLooked }?.ends
     LaunchedEffect(mapView, style, ends, isOnItsWay) {
@@ -96,7 +107,7 @@ private fun HandsOverStreets(
         val around = streetTilesRound(ends.start, ends.end)
         do {
             camera.isMoving.first { !it }
-            mapView.drawnWith { isWhole -> isWhole || !onTheirWay.isAnyOf(around) }
+            mapView.drawnWith(lifecycle) { isWhole -> isWhole || !onTheirWay.isAnyOf(around) }
             // The walk is looked for again on the style that comes.
             val streets = style.loadedStreets() ?: return@LaunchedEffect
             val isStill = !camera.isMoving.value
@@ -113,12 +124,16 @@ private val ASKS_EACH = 500.milliseconds
  * Waits for a frame that will do. A map at rest draws none until it is asked, and none to tell that
  * a tile failed, so it is asked again and again.
  *
+ * @param lifecycle no map is asked while the app is away.
  * @param isEnough whether it is, told if every tile the map has asked for is in it or has failed.
  */
-private suspend fun MapView.drawnWith(isEnough: (isWhole: Boolean) -> Boolean) {
-    while (withTimeoutOrNull(ASKS_EACH) { frameWith(isEnough) } == null) {
-        // Not enough yet.
-    }
+private suspend fun MapView.drawnWith(
+    lifecycle: Lifecycle,
+    isEnough: (isWhole: Boolean) -> Boolean,
+) {
+    do {
+        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+    } while (withTimeoutOrNull(ASKS_EACH) { frameWith(isEnough) } == null)
 }
 
 private suspend fun MapView.frameWith(isEnough: (isWhole: Boolean) -> Boolean) =

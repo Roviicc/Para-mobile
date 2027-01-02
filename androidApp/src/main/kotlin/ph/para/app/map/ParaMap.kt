@@ -117,8 +117,8 @@ internal fun ParaMap(
     style?.let {
         TellsOnceDrawn(mapView, it, contents, onAllDrawn)
         Drawn(it, contents, dot, isSpent = ghost.isOut)
-        TripOnMap(mapView, it, contents, walking, camera)
     }
+    TripOnMap(mapView, style, contents, walking, camera)
     LaunchedEffect(style) { if (style != null) onDrawn() }
     KeptOn(mapView, commuterAt, following, heading, room, follow, hold.isHeld)
     Framed(mapView, contents, room, follow)
@@ -318,14 +318,16 @@ private fun Drawn(
 @Composable
 private fun TripOnMap(
     mapView: MapView,
-    style: Style,
+    style: Style?,
     contents: MapContents,
     walking: Walking,
     camera: CameraWatch,
 ) {
+    val onTheirWay = rememberTilesOnTheirWay(mapView)
+    if (style == null) return
     PoppingMarks(style, contents.markedTrip)
     FlowingChevrons(style, contents.lit, camera)
-    WalkOnMap(mapView, style, walking, camera)
+    WalkOnMap(mapView, style, walking, camera, onTheirWay)
 }
 
 /** Brings into sight whole what is asked for: a route, or a place. */

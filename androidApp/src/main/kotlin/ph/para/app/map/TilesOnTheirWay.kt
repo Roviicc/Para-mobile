@@ -6,16 +6,24 @@ import ph.para.shared.model.TileAddress
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The basemap's tiles that were asked for, and have neither come nor failed yet.
+ * The basemap's tiles that the map is waiting for: made, and neither read nor failed yet.
  *
  * The library calls a frame whole only once every tile is in, those with it that it keeps for a map
  * that is zoomed out later. On a slow line that may be long after the streets in sight.
+ *
+ * Have it told of tiles from before the map has a style, or it misses the first.
  */
 internal class TilesOnTheirWay : MapView.OnTileActionListener {
-    // The library may tell of tiles on threads of its own.
-    private val waitedFor = ConcurrentHashMap.newKeySet<TileAddress>()
+    /** The map may hold one tile for two zooms at once, and let go of only one of them. */
+    private data class Drawn(
+        val tile: TileAddress,
+        val forZoom: Int,
+    )
 
-    fun isAnyOf(tiles: Set<TileAddress>): Boolean = tiles.any(waitedFor::contains)
+    // The library may tell of tiles on threads of its own.
+    private val waitedFor = ConcurrentHashMap.newKeySet<Drawn>()
+
+    fun isAnyOf(tiles: Set<TileAddress>): Boolean = waitedFor.any { it.tile in tiles }
 
     override fun onTileAction(
         operation: TileOperation?,
@@ -27,23 +35,20 @@ internal class TilesOnTheirWay : MapView.OnTileActionListener {
         sourceID: String?,
     ) {
         if (sourceID != TILES) return
-        // Not by how close it is drawn: one that came for another zoom has the same streets in it.
-        val tile = TileAddress(z, x, y)
+        val drawn = Drawn(TileAddress(z, x, y), overscaledZ)
         when (operation) {
-            TileOperation.RequestedFromCache,
-            TileOperation.RequestedFromNetwork,
-            TileOperation.StartParse,
-            -> {
-                waitedFor += tile
+            // As a tile is made too, before it is asked for. A request says less: one that is in is
+            // asked for again, to keep it fresh, and nothing is told when it had not changed.
+            TileOperation.StartParse -> {
+                waitedFor += drawn
             }
 
             TileOperation.EndParse, TileOperation.Error, TileOperation.Cancelled -> {
-                waitedFor -=
-                    tile
+                waitedFor -= drawn
             }
 
             else -> {
-                Unit
+                return
             }
         }
     }

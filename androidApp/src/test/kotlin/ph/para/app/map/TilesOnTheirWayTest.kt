@@ -21,13 +21,13 @@ class TilesOnTheirWayTest {
         get() = tiles.isAnyOf(setOf(near, near.copy(x = near.x + 1)))
 
     @Test
-    fun aTileIsWaitedForUntilItsStreetsAreRead() {
+    fun aTileIsWaitedForFromWhenItIsMadeUntilItIsRead() {
         assertFalse(isWaitedFor)
         listOf(
+            TileOperation.StartParse,
             TileOperation.RequestedFromCache,
             TileOperation.RequestedFromNetwork,
             TileOperation.LoadFromNetwork,
-            TileOperation.StartParse,
         ).forEach {
             tell(it)
             assertTrue(isWaitedFor, "$it")
@@ -39,7 +39,7 @@ class TilesOnTheirWayTest {
     @Test
     fun oneThatFailedOrIsNoLongerWantedIsNotWaitedFor() {
         for (end in listOf(TileOperation.Error, TileOperation.Cancelled)) {
-            tell(TileOperation.RequestedFromNetwork)
+            tell(TileOperation.StartParse)
             tell(end)
             assertFalse(isWaitedFor, "$end")
         }
@@ -48,17 +48,29 @@ class TilesOnTheirWayTest {
     /** The map asks for the tiles of a few zooms out too, and they may be long in coming. */
     @Test
     fun aTileElsewhereIsNoReasonToWait() {
-        tell(TileOperation.RequestedFromNetwork, TileAddress(11, 1712, 939))
-        tell(TileOperation.RequestedFromNetwork, near.copy(y = near.y + 3))
-        tell(TileOperation.RequestedFromNetwork, source = ROUTES)
+        tell(TileOperation.StartParse, TileAddress(11, 1712, 939))
+        tell(TileOperation.StartParse, near.copy(y = near.y + 3))
+        tell(TileOperation.StartParse, source = ROUTES)
         assertFalse(isWaitedFor)
     }
 
+    /** As the map zooms out, it holds the same tile for both zooms, and lets go of the closer. */
     @Test
-    fun oneThatCameForACloserZoomIsIn() {
-        tell(TileOperation.RequestedFromNetwork, overscaledZ = 14)
-        tell(TileOperation.RequestedFromNetwork, overscaledZ = 15)
-        tell(TileOperation.EndParse, overscaledZ = 15)
+    fun oneLetGoForAnotherZoomIsStillWaitedFor() {
+        tell(TileOperation.StartParse, overscaledZ = 15)
+        tell(TileOperation.StartParse, overscaledZ = 14)
+        tell(TileOperation.Cancelled, overscaledZ = 15)
+        assertTrue(isWaitedFor)
+        tell(TileOperation.EndParse, overscaledZ = 14)
+        assertFalse(isWaitedFor)
+    }
+
+    /** One that is in is asked for again to keep it fresh, and nobody is told that it had not changed. */
+    @Test
+    fun oneThatIsInAndAskedForAgainIsNotWaitedFor() {
+        tell(TileOperation.StartParse)
+        tell(TileOperation.EndParse)
+        tell(TileOperation.RequestedFromNetwork)
         assertFalse(isWaitedFor)
     }
 }
