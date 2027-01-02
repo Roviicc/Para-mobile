@@ -8,8 +8,10 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import ph.para.app.daily.DailyCheck
 import ph.para.app.filter.FilterViewModel
+import ph.para.app.location.HeadingSource
 import ph.para.app.location.LocationSource
 import ph.para.app.location.LocationViewModel
+import ph.para.app.location.PhoneHeadingSource
 import ph.para.app.location.PhoneLocationSource
 import ph.para.app.map.BasemapAssets
 import ph.para.app.map.BasemapDressing
@@ -52,6 +54,7 @@ val appModule =
             FolderMapFileStore(File(androidContext().noBackupFilesDir, "published-map"))
         }
         single<LocationSource> { PhoneLocationSource(androidContext()) }
+        single<HeadingSource> { PhoneHeadingSource(androidContext()) }
         single { androidHttpClient() }
         single {
             PublishedMapSource(
@@ -91,7 +94,7 @@ val appModule =
 
         viewModel { PublishedMapViewModel(source = get(), clock = Clock.System) }
         viewModel { FaresViewModel(source = get(), clock = Clock.System) }
-        viewModel { LocationViewModel(source = get()) }
+        viewModel { LocationViewModel(source = get(), compass = get()) }
         viewModel { MapCameraViewModel() }
         viewModel { SearchViewModel(savedState = get(), watch = get()) }
         viewModel { NearViewModel(noneNear = get()) }

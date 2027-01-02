@@ -15,7 +15,8 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 - The routes near you, or near the middle of the map once you move it. Tap a line to open its route, or to list the routes where several run together.
 - A filter by mode.
 - "Where am I": a live dot that breathes, looks about, has moods and feels taps. A ghost flies out of it when you move the map.
-- Your location never leaves the phone.
+- A soft beam from the dot, the way the phone faces, on a phone with a compass.
+- Your location, and the way you face, never leave the phone.
 
 ### Trips
 
@@ -55,7 +56,6 @@ The first release is the commuter map only ([ADR 0004](docs/adr/0004-the-first-r
 
 - Contribute in the app: accounts and ride recording, together.
 - Saved routes across phones, if people ask.
-- The compass: the dot's beam, and eyes that look the way you face.
 - The iPhone app.
 - A reminder to get off, and a countdown, for trips with more than one ride.
 

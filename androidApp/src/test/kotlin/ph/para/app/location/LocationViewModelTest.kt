@@ -18,6 +18,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val CUBAO = LngLat(lng = 121.05, lat = 14.62)
@@ -35,6 +36,14 @@ class LocationViewModelTest {
         override fun updates(): Flow<LocationUpdate> = says
     }
 
+    private class FakeCompass : HeadingSource {
+        val says = MutableSharedFlow<Float>()
+        val isRead get() = says.subscriptionCount.value > 0
+
+        override fun headings(): Flow<Float> = says
+    }
+
+    private val compass = FakeCompass()
     private val dispatcher = StandardTestDispatcher()
 
     @BeforeTest
@@ -47,13 +56,33 @@ class LocationViewModelTest {
 
     /** Listens as the screen does, until the job is cancelled. */
     private fun TestScope.show(viewModel: LocationViewModel): Job =
-        backgroundScope.launch { viewModel.state.collect {} }.also { runCurrent() }
+        backgroundScope
+            .launch {
+                launch { viewModel.heading.collect {} }
+                viewModel.state.collect {}
+            }.also { runCurrent() }
+
+    /** Found, with the map on them. */
+    private suspend fun TestScope.find(
+        phone: FakePhone,
+        viewModel: LocationViewModel,
+    ) {
+        viewModel.locate()
+        runCurrent()
+        phone.says.emit(LocationUpdate.At(CUBAO, accuracyM = 8f))
+        runCurrent()
+    }
+
+    private suspend fun TestScope.face(heading: Float) {
+        compass.says.emit(heading)
+        runCurrent()
+    }
 
     @Test
     fun nothingIsReadUntilTheCommuterAsks() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             assertFalse(phone.isRead)
             assertEquals(LocationState.NotAsked, viewModel.state.value)
@@ -63,7 +92,7 @@ class LocationViewModelTest {
     fun askingFindsThemAndTheMapFollowsUntilMovedByHand() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             assertTrue(viewModel.locate())
             runCurrent()
@@ -82,7 +111,7 @@ class LocationViewModelTest {
     fun aNoIsRespectedAndCanBecomeAYes() =
         test {
             val phone = FakePhone(hasPermission = false)
-            val viewModel = LocationViewModel(phone)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             assertFalse(viewModel.locate())
             viewModel.onPermissionAnswer()
@@ -100,7 +129,7 @@ class LocationViewModelTest {
     fun aYesInThePhonesSettingsTakesBackTheWordsOfTheNo() =
         test {
             val phone = FakePhone(hasPermission = false)
-            val viewModel = LocationViewModel(phone)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             val screen = show(viewModel)
             viewModel.onPermissionAnswer()
             runCurrent()
@@ -116,7 +145,7 @@ class LocationViewModelTest {
     fun aPhoneWithLocationOffSaysSo() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             viewModel.locate()
             runCurrent()
@@ -132,7 +161,7 @@ class LocationViewModelTest {
     fun leavingTheAppStopsTheReading() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             val screen = show(viewModel)
             viewModel.locate()
             runCurrent()
@@ -140,6 +169,65 @@ class LocationViewModelTest {
             screen.cancel()
             runCurrent()
             assertFalse(phone.isRead)
+        }
+
+    @Test
+    fun theCompassIsReadOnceTheyAreFoundAndStopsWithTheApp() =
+        test {
+            val phone = FakePhone(hasPermission = true)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
+            val screen = show(viewModel)
+            viewModel.locate()
+            runCurrent()
+            assertFalse(compass.isRead)
+            find(phone, viewModel)
+            assertTrue(compass.isRead)
+            assertNull(viewModel.heading.value)
+            face(60f)
+            assertEquals(60f, viewModel.heading.value)
+
+            screen.cancel()
+            runCurrent()
+            assertFalse(compass.isRead)
+        }
+
+    @Test
+    fun theCompassRestsWhileNothingShowsIt() =
+        test {
+            val phone = FakePhone(hasPermission = true)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
+            show(viewModel)
+            find(phone, viewModel)
+            viewModel.onDotInSight(true)
+            face(60f)
+            viewModel.letGo()
+            runCurrent()
+            assertEquals(60f, viewModel.heading.value)
+
+            // The map was moved so far that the dot and its beam are off the screen.
+            viewModel.onDotInSight(false)
+            runCurrent()
+            assertFalse(compass.isRead)
+            assertNull(viewModel.heading.value)
+
+            viewModel.onDotInSight(true)
+            runCurrent()
+            assertTrue(compass.isRead)
+        }
+
+    @Test
+    fun withNoAnimationsTheHeadingGoesInSteps() =
+        test {
+            val phone = FakePhone(hasPermission = true)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
+            show(viewModel)
+            find(phone, viewModel)
+            viewModel.onStillness(true)
+            face(60f)
+            face(70f)
+            assertEquals(60f, viewModel.heading.value)
+            face(76f)
+            assertEquals(76f, viewModel.heading.value)
         }
 
     @Test
