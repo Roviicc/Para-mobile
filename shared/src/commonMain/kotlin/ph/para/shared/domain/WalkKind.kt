@@ -37,6 +37,10 @@ internal data class WalkLevel(
  */
 private val roadClasses = setOf("primary", "secondary", "tertiary", "minor", "service", "track")
 
+/** Every class of way a walker may use, for the rest to be left where they are. */
+public val walkedClasses: Set<String>
+    get() = roadClasses + PATH + PIER
+
 /** Platforms and indoor corridors join no street in the tiles, so they are left out. */
 private val pathSubclasses =
     setOf("footway", "steps", "pedestrian", "path", "cycleway", "bridleway")

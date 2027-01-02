@@ -41,17 +41,18 @@ public fun streetsAround(
     end: LngLat,
     loaded: List<WalkWay>,
 ): List<WalkWay> {
-    val placed = loaded.filter { it.lines.isNotEmpty() }.map { it to tilesHolding(it) }
-    val isIn = placed.mapNotNullTo(mutableSetOf()) { (_, tiles) -> tiles.singleOrNull() }
+    val placed = loaded.map(::PlacedWay)
+    val isIn = placed.mapNotNullTo(mutableSetOf()) { it.tiles.singleOrNull() }
     if (tileAt(start) !in isIn || tileAt(end) !in isIn) return emptyList()
     val box = boundsOf(listOf(start, end)).paddedBy(STREETS_AROUND_M)
     return placed
-        .filter { (way) -> way.lines.any { boundsOf(it).overlaps(box) } }
-        .groupBy({ (way) -> way }, { (_, tiles) -> tiles.filter { it in isIn } })
+        .filter { it.reaches(box) }
+        .groupBy { it.way }
         .flatMap { (way, copies) ->
-            val tiles = copies.first()
+            val placedWay = copies.first()
+            val tiles = placedWay.tiles.filter { it in isIn }
             // Whole where tiles overlap, it is in each of them. There once, one of them cut it.
-            val from = if (copies.size < tiles.size) tiles.filter { it.cuts(way) } else tiles
+            val from = if (copies.size < tiles.size) tiles.filter(placedWay::isCutBy) else tiles
             from.ifEmpty { tiles }.map { way.copy(tile = it) }
         }
 }
@@ -60,45 +61,55 @@ public fun streetsAround(
 private fun tileAt(point: LngLat): TileAddress =
     TileAddress(
         STREET_ZOOM,
-        x = floor(columnOf(point)).toInt(),
-        y = floor(rowOf(point)).toInt(),
+        x = floor(columnOf(point.lng)).toInt(),
+        y = floor(rowOf(point.lat)).toInt(),
     )
 
-private fun columnOf(point: LngLat): Double =
-    (point.lng + HALF_TURN_DEG) / WHOLE_TURN_DEG * TILES_ACROSS
+private fun columnOf(lng: Double): Double = (lng + HALF_TURN_DEG) / WHOLE_TURN_DEG * TILES_ACROSS
 
-private fun rowOf(point: LngLat): Double =
-    (1 - asinh(tan(toRadians(point.lat))) / PI) / 2 * TILES_ACROSS
-
-private fun columnsOf(way: WalkWay): List<Int> =
-    way.lines.flatten().map { (columnOf(it) * TILE_STEPS).roundToInt() }
-
-private fun rowsOf(way: WalkWay): List<Int> =
-    way.lines.flatten().map { (rowOf(it) * TILE_STEPS).roundToInt() }
+private fun rowOf(lat: Double): Double = (1 - asinh(tan(toRadians(lat))) / PI) / 2 * TILES_ACROSS
 
 /** The first and the last step that a tile holds, its edges with it. */
 private fun stepsOf(tile: Int): IntRange =
     tile * TILE_STEPS - EDGE_STEPS..(tile + 1) * TILE_STEPS + EDGE_STEPS
 
-/** The tiles a way may have been read from: one, or each that holds all of it in its edge. */
-private fun tilesHolding(way: WalkWay): List<TileAddress> {
-    val rows = tilesHolding(rowsOf(way))
-    return tilesHolding(columnsOf(way)).flatMap { x ->
-        rows.map { y -> TileAddress(STREET_ZOOM, x, y) }
+/** A way, and how far it reaches on the tiles' grid. */
+private class PlacedWay(
+    val way: WalkWay,
+) {
+    private val reach = way.lines.map(::boundsOf)
+    private val columns = reach.flatMap { listOf(it.west, it.east) }.stepsBy(::columnOf)
+    private val rows = reach.flatMap { listOf(it.north, it.south) }.stepsBy(::rowOf)
+
+    /** The tiles it may have been read from: one, or each that holds all of it in its edge. */
+    val tiles: List<TileAddress> =
+        tilesHolding(columns).flatMap { x ->
+            tilesHolding(rows).map { y -> TileAddress(STREET_ZOOM, x, y) }
+        }
+
+    fun reaches(box: Bounds): Boolean = reach.any(box::overlaps)
+
+    /** Whether it stops just where the tile's edge does. */
+    fun isCutBy(tile: TileAddress): Boolean =
+        columns?.touchesTheEndOf(stepsOf(tile.x)) == true ||
+            rows?.touchesTheEndOf(stepsOf(tile.y)) == true
+}
+
+/** From the first step to the last. Null where there is no point. */
+private fun List<Double>.stepsBy(place: (Double) -> Double): IntRange? {
+    val (first, last) = (minOrNull() ?: return null) to max()
+    if (!first.isFinite() || !last.isFinite()) return null
+    val steps = listOf(first, last).map { (place(it) * TILE_STEPS).roundToInt() }
+    return steps.min()..steps.max()
+}
+
+private fun IntRange.touchesTheEndOf(tile: IntRange): Boolean =
+    first == tile.first || last == tile.last
+
+private fun tilesHolding(steps: IntRange?): List<Int> {
+    if (steps == null) return emptyList()
+    val middle = steps.first.floorDiv(TILE_STEPS)
+    return (middle - 1..middle + 1).filter { tile ->
+        stepsOf(tile).let { steps.first in it && steps.last in it }
     }
-}
-
-/** The same along one side of the map. */
-private fun tilesHolding(steps: List<Int>): List<Int> {
-    val first = steps.minOrNull() ?: return emptyList()
-    val last = steps.max()
-    val middle = first.floorDiv(TILE_STEPS)
-    return (middle - 1..middle + 1).filter { first in stepsOf(it) && last in stepsOf(it) }
-}
-
-/** Whether a way stops just where the tile's edge does. */
-private fun TileAddress.cuts(way: WalkWay): Boolean {
-    val (across, down) = stepsOf(x) to stepsOf(y)
-    return columnsOf(way).any { it == across.first || it == across.last } ||
-        rowsOf(way).any { it == down.first || it == down.last }
 }
