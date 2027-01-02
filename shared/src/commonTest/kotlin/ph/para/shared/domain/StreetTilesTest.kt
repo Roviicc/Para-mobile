@@ -51,6 +51,21 @@ class StreetTilesTest {
         assertEquals(emptyList(), streetsAround(start, end, emptyList()))
     }
 
+    @Test
+    fun theTilesRoundAWalkAreThoseWithin200Metres() {
+        assertEquals(setOf(tile), streetTilesRound(step(2000, 2000), step(2400, 2000)))
+        // 100 steps are about 58 m, and so the corner is near.
+        assertEquals(
+            setOf(
+                tile,
+                tile.copy(x = tile.x + 1),
+                tile.copy(y = tile.y + 1),
+                tile.copy(x = tile.x + 1, y = tile.y + 1),
+            ),
+            streetTilesRound(step(3700, 3996), step(3996, 3996)),
+        )
+    }
+
     /** In both tiles whole, it is walked in each up to the edge, and once. */
     @Test
     fun aStreetWholeWhereTwoTilesOverlapIsInBoth() {

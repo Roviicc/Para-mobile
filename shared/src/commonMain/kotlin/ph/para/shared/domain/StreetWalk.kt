@@ -69,6 +69,10 @@ public fun streetWalk(
     }
 }
 
+/** The point half way along a walk, where its time stands. */
+public fun middleOf(line: List<LngLat>): LngLat =
+    Track(line).let { it.pointAt(it.lengthM / 2).point }
+
 private fun boxAround(
     from: PlanePoint,
     to: PlanePoint,
