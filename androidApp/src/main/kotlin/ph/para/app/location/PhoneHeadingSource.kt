@@ -45,7 +45,8 @@ class PhoneHeadingSource(
             val thread = HandlerThread("compass").apply { start() }
             compass()?.let {
                 val onThread = Handler(thread.looper)
-                sensors.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME, onThread)
+                // About 16 times a second. A phone that can't keep up with more would fall behind.
+                sensors.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI, onThread)
             }
             awaitClose {
                 sensors.unregisterListener(listener)
