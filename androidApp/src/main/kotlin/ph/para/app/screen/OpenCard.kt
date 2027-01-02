@@ -101,7 +101,7 @@ private fun TripSheet(
                 ?: stringResource(R.string.trip_title, card.from, card.to)
         } ?: stringResource(R.string.trip_loading)
     val scrolled = rememberScrollState()
-    // Its round Back button floats over the map at the top.
+    // A trip leaves the status bar to the map, as on the website it leaves room for its Back button.
     CardSheet(title, isDocked, sheet, list = scrolled, goesToTheTop = false) { room ->
         when {
             shown != null -> {
