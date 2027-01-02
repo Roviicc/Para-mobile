@@ -3,6 +3,7 @@
 //
 //     git clone --depth 1 https://github.com/ParaOrg/Para /tmp/para
 //     cd /tmp/para
+//     git fetch --depth 1 origin <the commit in ../README.md> && git checkout FETCH_HEAD
 //     node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs \
 //       <this repository>/parity-fixtures/street-walks/make.mjs
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';

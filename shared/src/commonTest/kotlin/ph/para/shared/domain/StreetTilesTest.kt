@@ -77,4 +77,28 @@ class StreetTilesTest {
             found.filter { it.lines == cut.lines }.map { it.tile },
         )
     }
+
+    /** Its end is there by chance: whole in both tiles, it was cut by neither. */
+    @Test
+    fun aWholeStreetThatEndsJustThereIsNotLost() {
+        val whole = street(step(4032, 100), step(4120, 100))
+        val west = street(step(3000, 100), step(4000, 100))
+        val east = street(step(4200, 100), step(5000, 100))
+
+        fun tilesIn(
+            end: LngLat,
+            loaded: List<WalkWay>,
+        ) = streetsAround(step(3900, 90), end, loaded)
+            .filter { it.lines == whole.lines }
+            .map { it.tile }
+        assertEquals(
+            listOf<TileAddress?>(tile, tile.copy(x = tile.x + 1)),
+            tilesIn(step(4300, 90), listOf(west, whole, east, whole)),
+        )
+        // With the eastern tile not in, it can only be the western one's.
+        assertEquals(
+            listOf<TileAddress?>(tile),
+            tilesIn(step(3950, 90), listOf(west, whole)),
+        )
+    }
 }
