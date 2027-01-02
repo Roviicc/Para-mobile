@@ -78,13 +78,15 @@ internal fun CommuterScreen(
         // One and the same wherever it stands, so that closing a sheet doesn't say it again.
         val currentNews by rememberUpdatedState(news)
         val movedNews = remember { movableContentOf { currentNews() } }
+        // At the screen's top a sheet is behind the status bar too, where there is no map in sight.
+        val mapTall = maxHeight - statusBar
         val ridesTo = (maxHeight - ROOM_FOR_BUTTONS).coerceAtLeast(0.dp)
         Box(Modifier.fillMaxSize().then(if (over == null) Modifier else Covered)) {
             map(
                 MapRoom(
                     left = if (isDocked) PANEL_WIDTH else 0.dp,
                     top = statusBar,
-                    bottom = if (isDocked) 0.dp else sheet.restingDp.dp,
+                    bottom = if (isDocked) 0.dp else minOf(sheet.restingDp.dp, mapTall),
                 ),
                 isDocked,
             )

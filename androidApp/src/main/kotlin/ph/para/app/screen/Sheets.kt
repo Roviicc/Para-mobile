@@ -26,9 +26,6 @@ internal class Sheets(
 /** How much of the map a list or a trip opens over, as on the website. */
 private const val CARD_SHARE = 0.45f
 
-/** The search leaves a strip of the map over it, as on the website. */
-private const val SEARCH_SHARE = 0.93f
-
 @Composable
 internal fun rememberSheets(): Sheets {
     val atShare = SheetRest.Share(CARD_SHARE)
@@ -36,7 +33,7 @@ internal fun rememberSheets(): Sheets {
     val near = rememberSheetState(atShare)
     val list = rememberSheetState(atShare)
     val route = rememberSheetState(atShare)
-    val search = rememberSheetState(SheetRest.Share(SEARCH_SHARE))
+    val search = rememberSheetState(SheetRest.Full)
     return remember(explore, near, list, route, search) {
         Sheets(explore, near, list, route, search)
     }
@@ -91,7 +88,9 @@ internal fun Sheets.glidingTo(shown: SheetState): SheetState {
     var last by remember(this) { mutableStateOf(shown) }
     // Before it is first drawn, so that it is never seen at its own height and then lower.
     DisposableEffect(this, shown) {
-        if (glidesIn(from = last, to = shown)) shown.comeFrom(last.shownDp)
+        // A tap on the search's field takes it all the way up, wherever it was let go before.
+        val to = SheetRest.Full.takeIf { shown == search }
+        if (glidesIn(from = last, to = shown)) shown.comeFrom(last.shownDp, to)
         last = shown
         onDispose {}
     }

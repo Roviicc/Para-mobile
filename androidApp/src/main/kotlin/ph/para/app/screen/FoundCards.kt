@@ -49,7 +49,7 @@ internal fun SearchCard(
         shownFor = results.typed
     }
     CardSheet(stringResource(R.string.search), isDocked, sheet, list = listState) { room ->
-        SearchField(typed, search::type, search::close, FieldRoom)
+        SearchField(typed, search::type, search::close, fieldRoom(isDocked))
         SearchResults(
             results = if (typed.isBlank()) Results() else results,
             isCurrent = results.typed == typed,

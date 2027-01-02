@@ -106,6 +106,20 @@ class SheetFollowTest {
             assertFalse(phone.follow.isMoving)
         }
 
+    /** There is no map in sight behind the status bar for what is looked at to keep clear of. */
+    @Test
+    fun theMapStandsStillWhileTheSheetGoesBehindTheStatusBar() =
+        test { phone ->
+            phone.first.measure(TALL, contentDp = null, aboveDp = 24f)
+            phone.drag(byDp = 400f)
+            val there = phone.map.camera()
+            val below = phone.map.roomBelow()
+            phone.drag(byDp = 24f)
+            assertEquals(TALL + 24, phone.shown.shownDp)
+            assertEquals(there, phone.map.camera())
+            assertEquals(below, phone.map.roomBelow())
+        }
+
     @Test
     fun theCommuterStaysInTheMiddleAsTheirDotGlides() =
         test { phone ->
