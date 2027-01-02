@@ -82,7 +82,7 @@ class LocationViewModelTest {
     fun nothingIsReadUntilTheCommuterAsks() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             assertFalse(phone.isRead)
             assertEquals(LocationState.NotAsked, viewModel.state.value)
@@ -92,7 +92,7 @@ class LocationViewModelTest {
     fun askingFindsThemAndTheMapFollowsUntilMovedByHand() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             assertTrue(viewModel.locate())
             runCurrent()
@@ -111,7 +111,7 @@ class LocationViewModelTest {
     fun aNoIsRespectedAndCanBecomeAYes() =
         test {
             val phone = FakePhone(hasPermission = false)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             assertFalse(viewModel.locate())
             viewModel.onPermissionAnswer()
@@ -129,7 +129,7 @@ class LocationViewModelTest {
     fun aYesInThePhonesSettingsTakesBackTheWordsOfTheNo() =
         test {
             val phone = FakePhone(hasPermission = false)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             val screen = show(viewModel)
             viewModel.onPermissionAnswer()
             runCurrent()
@@ -145,7 +145,7 @@ class LocationViewModelTest {
     fun aPhoneWithLocationOffSaysSo() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             viewModel.locate()
             runCurrent()
@@ -161,7 +161,7 @@ class LocationViewModelTest {
     fun leavingTheAppStopsTheReading() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             val screen = show(viewModel)
             viewModel.locate()
             runCurrent()
@@ -175,7 +175,7 @@ class LocationViewModelTest {
     fun theCompassIsReadOnceTheyAreFoundAndStopsWithTheApp() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             val screen = show(viewModel)
             viewModel.locate()
             runCurrent()
@@ -195,7 +195,7 @@ class LocationViewModelTest {
     fun theCompassRestsWhileNothingShowsIt() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             find(phone, viewModel)
             viewModel.onDotInSight(true)
@@ -219,7 +219,7 @@ class LocationViewModelTest {
     fun withNoAnimationsTheHeadingGoesInSteps() =
         test {
             val phone = FakePhone(hasPermission = true)
-            val viewModel = LocationViewModel(phone, compass)
+            val viewModel = LocationViewModel(phone, compass, dispatcher)
             show(viewModel)
             find(phone, viewModel)
             viewModel.onStillness(true)

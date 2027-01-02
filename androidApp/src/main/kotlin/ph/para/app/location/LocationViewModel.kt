@@ -2,6 +2,8 @@ package ph.para.app.location
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -27,6 +30,7 @@ private enum class Asked { NotYet, Allowed, Refused }
 class LocationViewModel(
     private val source: LocationSource,
     private val compass: HeadingSource,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val asked = MutableStateFlow(Asked.NotYet)
 
@@ -42,6 +46,9 @@ class LocationViewModel(
     val isFollowing: StateFlow<Boolean> = mutableIsFollowing.asStateFlow()
 
     private val isDotInSight = MutableStateFlow(false)
+
+    /** Read where the compass is, and not where it is told. */
+    @Volatile
     private var isStill = false
 
     /**
@@ -96,6 +103,8 @@ class LocationViewModel(
         compass
             .headings()
             .inTurns { isStill }
+            // Most readings are no turn, and go no farther than this.
+            .flowOn(dispatcher)
             .map<Float, Float?> { it }
             .onStart { emit(null) }
 
