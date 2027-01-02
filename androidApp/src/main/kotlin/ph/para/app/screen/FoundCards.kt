@@ -57,7 +57,7 @@ internal fun SearchCard(
         Unit
     }
     CardSheet(stringResource(R.string.search), isDocked, sheet, list = listState) { room ->
-        SearchField(typed, search::type, onTap = raise, search::close, fieldRoom(isDocked))
+        SearchField(typed, search::type, onTap = raise, search::close, Modifier.fieldRoom(isDocked))
         SearchResults(
             results = if (typed.isBlank()) Results() else results,
             isCurrent = results.typed == typed,

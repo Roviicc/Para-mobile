@@ -144,7 +144,7 @@ private fun ExploreCard(
     CardSheet(title, isDocked, sheet, isFitted = true) { room ->
         // It scrolls only when larger letters make it taller than the map.
         Column(Modifier.heightIn(max = room.atMost).verticalScroll(rememberScrollState())) {
-            SearchBar(onSearch, fieldRoom(isDocked))
+            SearchBar(onSearch, Modifier.fieldRoom(isDocked))
             WaysToExplore(onLocate)
             DonationCard(bottomRoom = if (isDocked) 16.dp else maxOf(16.dp, bar))
         }
